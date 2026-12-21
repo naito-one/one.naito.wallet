@@ -157,9 +157,9 @@ export default {
        */
       borrowed: 'أنا مدين لـ {payee}',
       /**
-       * What a debt that is settled or was closed says under the payee's name
+       * What a debt that is settled or was closed says, in the debts list. The payee's name is interpolated as {payee}
        */
-      closed: 'مسدَّد',
+      closed: 'مسدَّد مع {payee}',
     },
     translationNotice: {
       /**
@@ -241,11 +241,34 @@ export default {
     samePayee:
       'هل تريد أيضًا تعيين السجل الآخر من «{payee}» إلى «{category}»؟ | هل تريد أيضًا تعيين السجل الآخر من «{payee}» إلى «{category}»؟ | هل تريد أيضًا تعيين السجلين الآخرين من «{payee}» إلى «{category}»؟ | هل تريد أيضًا تعيين السجلات الـ{count} الأخرى من «{payee}» إلى «{category}»؟ | هل تريد أيضًا تعيين السجلات الـ{count} الأخرى من «{payee}» إلى «{category}»؟ | هل تريد أيضًا تعيين السجلات الـ{count} الأخرى من «{payee}» إلى «{category}»؟',
     /**
-     * Button accepting the offer to give the picked category to the other records of the same payee
+     * Offer shown after the user picks a category for a record, when planned payments of the same {payee}, with money going the same way, would take {category} too. {what} is `plannedPayments`, or `recordsAndPlanned` when other records would too
+     */
+    samePayeeAlso: 'هل تريد أيضًا تعيين {what} من «{payee}» إلى «{category}»؟',
+    /**
+     * In `samePayeeAlso`, the other records that would take the category. The number is interpolated as {count}
+     */
+    otherRecords:
+      'السجلات الأخرى | السجل الآخر | السجلين الآخرين | السجلات الـ{count} الأخرى | السجلات الـ{count} الأخرى | السجلات الـ{count} الأخرى',
+    /**
+     * In `samePayeeAlso`, the planned payments that would take the category. The number is interpolated as {count}
+     */
+    plannedPayments:
+      'الدفعات المخطّطة | الدفعة المخطّطة | الدفعتين المخطّطتين | الدفعات الـ{count} المخطّطة | الدفعات الـ{count} المخطّطة | الدفعات الـ{count} المخطّطة',
+    /**
+     * In `samePayeeAlso`, when both other records and planned payments would take the category. {records} is `otherRecords`, {planned} is `plannedPayments`
+     */
+    recordsAndPlanned: '{records} و{planned}',
+    /**
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     */
+    renameSamePayee:
+      'هل تريد أيضًا تغيير «{from}» إلى «{to}» في الإدخالات الأخرى؟ | هل تريد أيضًا تغيير «{from}» إلى «{to}» في الإدخال الآخر؟ | هل تريد أيضًا تغيير «{from}» إلى «{to}» في الإدخالين الآخرين؟ | هل تريد أيضًا تغيير «{from}» إلى «{to}» في الإدخالات الـ{count} الأخرى؟ | هل تريد أيضًا تغيير «{from}» إلى «{to}» في الإدخالات الـ{count} الأخرى؟ | هل تريد أيضًا تغيير «{from}» إلى «{to}» في الإدخالات الـ{count} الأخرى؟',
+    /**
+     * Button accepting the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     acceptSamePayee: 'نعم',
     /**
-     * Button dismissing the offer to give the picked category to the other records of the same payee
+     * Button dismissing the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     declineSamePayee: 'لا',
     offlineTrialEnded: {
@@ -415,16 +438,16 @@ export default {
        * Title of the error notification shown when deleting the account fails
        */
       failed: 'فشل حذف حسابك',
-      cardNotDeleted: {
+      paymentMethodNotDeleted: {
         /**
-         * Title of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Title of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
-        title: 'قد تكون بطاقتك ما زالت مخزّنة',
+        title: 'قد تكون وسيلة الدفع ما زالت محفوظة',
         /**
-         * Description of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Description of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
         description:
-          'حُذف حسابك، لكننا لم نتمكن من حذف البطاقة المخزّنة للدفع المتكرر. سنواصل المحاولة. تواصل معنا إن أردت التأكد من عدم الخصم منها مجددًا.',
+          'حُذف حسابك، لكن تعذّر حذف وسيلة الدفع المحفوظة لدفعتك المتكررة. سنواصل المحاولة. تواصل معنا إن أردت التأكد من عدم الخصم منها مجددًا.',
       },
       subscriptionNotCancelled: {
         /**
@@ -784,6 +807,22 @@ export default {
      */
     transferOutside: 'تحويل خارجي',
     /**
+     * Shown in the record list in place of the category of a transfer sending money to another of the user's wallets, named {wallet}
+     */
+    transferToWallet: 'تحويل إلى «{wallet}»',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another of the user's wallets, named {wallet}
+     */
+    transferFromWallet: 'تحويل من «{wallet}»',
+    /**
+     * Shown in the record list in place of the category of a transfer sending money to another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferToOtherWallet: 'تحويل إلى محفظة أخرى',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferFromOtherWallet: 'تحويل من محفظة أخرى',
+    /**
      * Option offered on both sides of a transfer, standing for somewhere the wallet does not track, so that money can be moved in from or out to it
      */
     outside: 'خارجي',
@@ -879,6 +918,32 @@ export default {
        */
       body: 'تصبح سجلًا بعد أن تسجّلها، أو من تلقاء نفسها مع «التسجيل التلقائي».',
     },
+    paymentsRecorded: {
+      /**
+       * Title of the notification shown when the iPhone app opens and records the Apple Pay transactions the Shortcuts automation queued since. The count is interpolated as {n}, and the name of the wallet they were recorded in as {wallet}
+       */
+      title:
+        'لا معاملات Apple Pay سُجّلت في «{wallet}» أثناء غيابك | معاملة Apple Pay واحدة سُجّلت في «{wallet}» أثناء غيابك | معاملتا Apple Pay سُجّلتا في «{wallet}» أثناء غيابك | {n} معاملات Apple Pay سُجّلت في «{wallet}» أثناء غيابك | {n} معاملة Apple Pay سُجّلت في «{wallet}» أثناء غيابك | {n} معاملة Apple Pay سُجّلت في «{wallet}» أثناء غيابك',
+      /**
+       * Button of that notification, opening the records page filtered to the recorded transactions
+       */
+      show: 'عرض',
+    },
+    paymentsTip: {
+      /**
+       * Title of the notification shown once in the iPhone app, after the user typed an expense by hand, suggesting the Apple Pay automation
+       */
+      title: 'أتمتة Apple Pay',
+      /**
+       * Text of the notification suggesting the Apple Pay automation
+       */
+      description:
+        'باستخدام الاختصارات، يمكنك إدخال معاملات Apple Pay في naito Wallet تلقائيًا.',
+      /**
+       * Button of that notification, opening the Apple Pay section of the settings
+       */
+      setUp: 'إعداد',
+    },
     categoriesLabelsTip: {
       /**
        * Title of the tip shown the first time the user opens the categories page or the labels page
@@ -888,6 +953,494 @@ export default {
        * Text of the tip on the categories and labels pages. A record has one category and any number of labels
        */
       body: 'تُصنّف الفئات السجلات. أما الوسوم فتتبع السجلات عبر الفئات، مثل رحلة أو مشروع أو عادة.',
+    },
+  },
+  categories: {
+    required: {
+      /**
+       * Name of the category of transfers between accounts
+       */
+      transfers: 'التحويلات',
+      /**
+       * Name of the category of opening balances and balance corrections
+       */
+      adjustments: 'التسويات',
+      /**
+       * Name of the category of debt records where money leaves the wallet, such as lending or repaying
+       */
+      loanInterests: 'قروض، فوائد',
+      /**
+       * Name of the category of debt records where money arrives, such as borrowing or being repaid
+       */
+      lendingRenting: 'إقراض، تأجير',
+      /**
+       * Name of the category of records nobody categorised yet, such as imported ones
+       */
+      missing: 'غير مصنّفة',
+    },
+    personal: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      foodDrinks: 'طعام، مشروبات',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      barCafe: 'بار، مقهى',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      groceries: 'بقالة',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      restaurantFastFood: 'مطعم، وجبات سريعة',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      shopping: 'تسوّق',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      clothesShoes: 'ملابس، أحذية',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      electronicsAccessories: 'إلكترونيات، إكسسوارات',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      homeGarden: 'منزل، حديقة',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      petsAnimals: 'حيوانات أليفة',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      stationeryTools: 'قرطاسية، أدوات',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      housing: 'سكن',
+      /**
+       * Name of a category, under "Housing"
+       */
+      energyUtilities: 'طاقة، مرافق',
+      /**
+       * Name of a category, under "Housing"
+       */
+      maintenanceRepairs: 'صيانة، إصلاحات',
+      /**
+       * Name of a category, under "Housing"
+       */
+      mortgage: 'رهن عقاري',
+      /**
+       * Name of a category, under "Housing"
+       */
+      propertyInsurance: 'تأمين العقار',
+      /**
+       * Name of a category, under "Housing"
+       */
+      rent: 'إيجار',
+      /**
+       * Name of a category, under "Housing"
+       */
+      services: 'خدمات',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      transportation: 'نقل',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      businessTrips: 'رحلات عمل',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      longDistance: 'مسافات طويلة',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      publicTransport: 'نقل عام',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      taxi: 'سيارة أجرة',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      vehicle: 'مركبة',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      fuelElectricity: 'وقود، كهرباء',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      leasing: 'تأجير تمويلي',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      parking: 'مواقف',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      rentals: 'استئجار',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleInsurance: 'تأمين المركبة',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleMaintenance: 'صيانة المركبة',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      lifeEntertainment: 'حياة، ترفيه',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      activeSportFitness: 'رياضة، لياقة',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      booksAudioSubscriptions: 'كتب، صوتيات، اشتراكات',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      charityGifts: 'تبرعات، هدايا',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      cultureSportEvents: 'فعاليات ثقافية ورياضية',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      educationDevelopment: 'تعليم، تطوير',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      healthCareDoctor: 'رعاية صحية، طبيب',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      hobbies: 'هوايات',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      holidayTripsHotels: 'عطلات، رحلات، فنادق',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lifeEvents: 'مناسبات',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lotteryGambling: 'يانصيب، مقامرة',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      tvStreaming: 'تلفاز، بث',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      wellnessBeauty: 'عافية، جمال',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      communicationPc: 'اتصالات، حاسوب',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      internet: 'إنترنت',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      phoneCellPhone: 'هاتف، جوال',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      postalServices: 'خدمات البريد',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      softwareAppsGames: 'برمجيات، تطبيقات، ألعاب',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      financialExpenses: 'مصروفات مالية',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      advisory: 'استشارات',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      chargesFees: 'رسوم، عمولات',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      fines: 'غرامات',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      insurances: 'تأمينات',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      taxes: 'ضرائب',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      investments: 'استثمارات',
+      /**
+       * Name of a category, under "Investments"
+       */
+      collections: 'مقتنيات',
+      /**
+       * Name of a category, under "Investments"
+       */
+      financialInvestments: 'استثمارات مالية',
+      /**
+       * Name of a category, under "Investments"
+       */
+      realty: 'عقارات',
+      /**
+       * Name of a category, under "Investments"
+       */
+      savings: 'مدخرات',
+      /**
+       * Name of a category, under "Investments"
+       */
+      vehiclesChattels: 'مركبات، ممتلكات منقولة',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      income: 'الدخل',
+      /**
+       * Name of a category, under "Income"
+       */
+      checksCoupons: 'شيكات، قسائم',
+      /**
+       * Name of a category, under "Income"
+       */
+      duesGrants: 'مستحقات، منح',
+      /**
+       * Name of a category, under "Income"
+       */
+      gifts: 'هدايا',
+      /**
+       * Name of a category, under "Income"
+       */
+      interestsDividends: 'فوائد، أرباح موزعة',
+      /**
+       * Name of a category, under "Income"
+       */
+      incomeLotteryGambling: 'يانصيب، مقامرة',
+      /**
+       * Name of a category, under "Income"
+       */
+      refunds: 'استردادات (ضرائب، مشتريات)',
+      /**
+       * Name of a category, under "Income"
+       */
+      rentalIncome: 'دخل الإيجار',
+      /**
+       * Name of a category, under "Income"
+       */
+      sale: 'بيع',
+      /**
+       * Name of a category, under "Income"
+       */
+      wageInvoices: 'أجور، فواتير',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      others: 'أخرى',
+    },
+    business: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      salesRevenue: 'إيرادات المبيعات',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      products: 'منتجات',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      services: 'خدمات',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherRevenue: 'إيرادات أخرى',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      interestCapitalGains: 'فوائد، أرباح رأسمالية',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      miscellaneousRevenue: 'إيرادات متنوعة',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      refunds: 'استردادات (ضرائب)',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      newFunding: 'تمويل جديد',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newEquityInvestments: 'استثمارات جديدة في رأس المال',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newNotesBonds: 'سندات وأوراق جديدة',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      spaceEquipment: 'مساحة، معدات',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      equipmentRent: 'إيجار المعدات، تأجير تمويلي',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      repairsMaintenance: 'إصلاحات، صيانة',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      spaceRent: 'إيجار المكان',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      utilities: 'مرافق',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      payrollTravel: 'رواتب، سفر',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      contractors: 'مقاولون',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      educationTeamEvents: 'تدريب، فعاليات الفريق',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      employees: 'موظفون',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      travelExpenses: 'مصروفات السفر',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      inventoryPurchase: 'شراء المخزون',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      goodsForSale: 'بضائع للبيع',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      material: 'مواد',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      otherSupplies: 'مستلزمات أخرى',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      parts: 'قطع',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      operationalServices: 'خدمات تشغيلية',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      customerServices: 'خدمة العملاء',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      logisticsServices: 'خدمات لوجستية',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      marketingSalesServices: 'خدمات التسويق والمبيعات',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      operationsComputingServices: 'العمليات، خدمات الحوسبة',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      otherKeyServices: 'خدمات رئيسية أخرى',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherBillsCharges: 'فواتير ورسوم أخرى',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      accountingLegalServices: 'خدمات المحاسبة والقانون',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      interestChargesInsurance: 'فوائد، رسوم، تأمين',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      otherAdminExpenses: 'مصروفات إدارية أخرى',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      softwareTelecom: 'برمجيات، اتصالات',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      taxes: 'ضرائب',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      loansRepayment: 'سداد القروض',
+      /**
+       * Name of a category, under "Loans repayment"
+       */
+      notesBonds: 'سندات، أوراق مالية',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      assetsPurchase: 'شراء الأصول',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      equipmentTools: 'معدات، أدوات',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      informationTechnology: 'تقنية المعلومات',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      licences: 'تراخيص',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      machinesVehicles: 'آلات، مركبات',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      propertyFurniture: 'عقارات، أثاث',
     },
   },
   pages: {
@@ -2124,6 +2677,10 @@ export default {
        */
       parentColor: 'استخدام لون الفئة الأصل',
       /**
+       * Button inside the name field of the category form, shown when the user renamed one of the categories the wallet started with. Gives it back its default name, which then follows the app's language
+       */
+      defaultName: 'استخدام الاسم الافتراضي',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'تعذّر حفظ الفئة',
@@ -2422,6 +2979,23 @@ export default {
        * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: 'سجل جديد',
+      /**
+       * Title of the question shown when the user closes, without saving, the record form the iPhone app filled from an Apple Pay payment
+       */
+      paymentClosedTitle: 'تسجيل هذه المعاملة لاحقًا؟',
+      /**
+       * Body of the question shown when the user closes, without saving, the record form filled from an Apple Pay payment
+       */
+      paymentClosedDescription:
+        '«لاحقًا» يعرض معاملة Apple Pay هذه مجددًا عند فتح التطبيق في المرة القادمة. «تجاهل» يحذفها نهائيًا.',
+      /**
+       * Button keeping the Apple Pay payment, to offer it again the next time the app opens
+       */
+      later: 'لاحقًا',
+      /**
+       * Button dropping the Apple Pay payment for good
+       */
+      discard: 'تجاهل',
     },
     recordFilter: {
       /**
@@ -2513,6 +3087,26 @@ export default {
        * Title and submit button of the form when the new entry creates a debt and is a planned payment at the same time
        */
       createDebtAndPlanned: 'إنشاء دين ودفعة مخطّطة',
+      /**
+       * Offer shown after the user edited a transfer whose other side is in their wallet {wallet}, when that side now has another date or amount. Accepting gives it the date, and the amount when both accounts have the same currency
+       */
+      matchPeer: 'هل تريد تحديث الطرف الآخر في «{wallet}» ليتطابق؟',
+      /**
+       * Button accepting the offer to update the other side of a transfer in another wallet
+       */
+      acceptMatchPeer: 'تحديث',
+      /**
+       * Offer shown after the user deleted a transfer whose other side is in their wallet {wallet}, or sent it somewhere else. Accepting deletes that other side
+       */
+      deletePeer: 'هل تريد أيضًا حذف الطرف الآخر في «{wallet}»؟',
+      /**
+       * Button accepting the offer to delete the other side of a transfer in another wallet
+       */
+      acceptDeletePeer: 'حذف',
+      /**
+       * Button dismissing the offer to update or delete the other side of a transfer in another wallet
+       */
+      declinePeer: 'إبقاء',
       /**
        * Placeholder of the payee field of the record form
        */
@@ -2637,6 +3231,10 @@ export default {
        * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
        */
       transferRate: 'سعر الصرف',
+      /**
+       * Tooltip of the amount of the other side of a transfer to another of the user's wallets, named {wallet}, when the user clicks it. That amount can only be changed in that wallet
+       */
+      peerAmount: 'غيّر هذا المبلغ في «{wallet}»',
     },
     recordFormSides: {
       /**
@@ -2651,6 +3249,27 @@ export default {
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
       sameSide: 'يجب أن يكون الطرف الآخر من التحويل',
+      /**
+       * Message shown under the second side of a transfer when neither side is an account of the wallet the form is open in, such as Outside and an account of another wallet
+       */
+      noWalletSide: 'يجب أن يكون أحد الطرفين حسابًا في هذه المحفظة',
+      /**
+       * Message shown under a side of a transfer when the user picks an account of the wallet that holds the transfer's other side, while that side hasn't downloaded to this device
+       */
+      peerNotLoaded:
+        'لم يُنزَّل الطرف الآخر في هذه المحفظة بعد، حاول مجددًا عند الاتصال بالإنترنت',
+      /**
+       * Message shown under the second side of a transfer that would become a planned payment, when one side is an account of another wallet
+       */
+      plannedOtherWallet: 'لا يمكن لتحويل مخطّط استخدام محفظة أخرى بعد',
+      /**
+       * Label above the account a transfer takes money from, when that account is in another of the user's wallets, named {wallet}
+       */
+      fromWallet: 'من {wallet}',
+      /**
+       * Label above the account a transfer puts money into, when that account is in another of the user's wallets, named {wallet}
+       */
+      toWallet: 'إلى «{wallet}»',
     },
     recordFormSchedule: {
       /**
@@ -2764,7 +3383,7 @@ export default {
        */
       iOwe: 'أدين له',
       /**
-       * Accessible name and tooltip of the button removing a share
+       * Button at the bottom of the person picker of a split share, which removes the share
        */
       remove: 'إزالة الحصة',
       /**
@@ -2991,6 +3610,104 @@ export default {
       turnedOffDescription:
         'يمكنك تفعيلها مجددًا أو إعادة تشغيلها من الإعدادات.',
     },
+    paymentUnfiledModal: {
+      /**
+       * Title of the modal listing the Apple Pay payments the iPhone app could not record by itself, because the user did not pick an account for them in Shortcuts or the account is gone
+       */
+      title: 'معاملات Apple Pay',
+      /**
+       * Below the title of the modal listing the Apple Pay payments waiting for a wallet
+       */
+      description: 'اختر محفظة كل معاملة لتسجيلها.',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the list of wallets to record it in. Also the hidden name of that list
+       */
+      choose: 'اختيار محفظة',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
+       */
+      record: 'تسجيل',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
+       */
+      discard: 'تجاهل',
+      /**
+       * Title of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardTitle: 'تجاهل هذه المعاملة؟',
+      /**
+       * Body of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardDescription: 'لن تُسجَّل ولن تُعرض مجددًا.',
+      /**
+       * Title of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeTitle: 'تسجيل هذه المعاملات لاحقًا؟',
+      /**
+       * Body of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeDescription:
+        '«لاحقًا» يعرضها مجددًا عند فتح التطبيق في المرة القادمة. «تجاهل الكل» يحذفها نهائيًا.',
+      /**
+       * Button keeping every Apple Pay payment of the list, to list them again the next time the app opens
+       */
+      later: 'لاحقًا',
+      /**
+       * Button dropping every Apple Pay payment of the list for good
+       */
+      discardAll: 'تجاهل الكل',
+      /**
+       * In place of the merchant of an Apple Pay payment, when the bank did not give one
+       */
+      noMerchant: 'تاجر غير معروف',
+      /**
+       * In place of the amount of an Apple Pay payment, when the bank did not give one
+       */
+      noAmount: 'بلا مبلغ',
+    },
+    settingsApplePay: {
+      /**
+       * Title of the settings section, shown in the iPhone app only, about recording Apple Pay transactions through a Shortcuts automation
+       */
+      title: 'Apple Pay',
+      /**
+       * Text under the title of the Apple Pay section, followed by a "Learn more" link
+       */
+      description:
+        'أدخل معاملات Apple Pay في naito Wallet تلقائيًا باستخدام الاختصارات.',
+      /**
+       * Button opening the ready-made automation in the Shortcuts app, or the steps to create it by hand. Also the title of those steps
+       */
+      add: 'إضافة الأتمتة',
+      /**
+       * Below the button adding the automation. Shortcuts adds every automation switched off
+       */
+      turnOn: 'في الاختصارات، تحقق من البطاقات التي تشغّلها، ثم فعّل الأتمتة.',
+      steps: {
+        /**
+         * First step of setting up the automation. Automation, Wallet and the + are named as in the Shortcuts app
+         */
+        trigger: 'في الاختصارات، افتح Automation، واضغط + ثم اختر Wallet.',
+        /**
+         * Second step. "Run Immediately" is named as in the Shortcuts app
+         */
+        cards: 'اختر بطاقاتك، ثم اختر Run Immediately، واضغط Next.',
+        /**
+         * Third step. "Add payment" and "Review payment" are the names of the app's actions in Shortcuts
+         */
+        action:
+          'اختر إجراء naito Wallet «Add payment» للتسجيل بصمت، أو «Review payment» لفتح التطبيق والتسجيل.',
+        /**
+         * Fourth step. "Shortcut Input", Amount, Merchant and "Card or Pass" are named as in the Shortcuts app
+         */
+        fields:
+          'اضبط Amount وMerchant وCard على Amount وMerchant وCard or Pass من Shortcut Input، واختر حساب naito Wallet.',
+      },
+      /**
+       * Button opening the Shortcuts app
+       */
+      open: 'فتح الاختصارات',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3160,6 +3877,32 @@ export default {
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
       clear: 'اختيار ملف آخر',
+      /**
+       * Label of the field of the wallet creation form choosing which set of categories the new wallet starts with
+       */
+      template: 'الفئات',
+      /**
+       * Under the categories field of the wallet creation form. The set can't be swapped for another once the wallet exists, only edited
+       */
+      templateDescription: 'الفئات التي تبدأ بها المحفظة. يمكنك تعديلها لاحقًا',
+      /**
+       * Shown in the categories field of the wallet creation form once a backup of a wallet is chosen, which brings its own categories
+       */
+      templateFromFile: 'من الملف',
+      templates: {
+        /**
+         * Option of the categories field of the wallet creation form: categories for personal finances, such as groceries or rent
+         */
+        personal: 'شخصية',
+        /**
+         * Option of the categories field of the wallet creation form: categories for a business, such as sales revenue or payroll
+         */
+        business: 'تجارية',
+        /**
+         * Option of the categories field of the wallet creation form: only the few categories every wallet needs, such as transfers
+         */
+        empty: 'فارغة',
+      },
     },
     walletExportModal: {
       /**
@@ -3345,7 +4088,11 @@ export default {
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
-        mapping: 'الحسابات والفئات والوسوم',
+        mapping: 'المطابقة',
+        /**
+         * Title of the import modal while the user turns on or off what the import does on its own, such as finding recurring payments
+         */
+        smart: 'خيارات ذكية',
         /**
          * Title of the import modal while the user picks the rows to import
          */
@@ -3459,6 +4206,11 @@ export default {
       previewDescription:
         'أول {count} صف من ملفك، للتحقق من أنه يحتوي ما تتوقعه. | أول صف من ملفك، للتحقق من أنه يحتوي ما تتوقعه. | أول صفين من ملفك، للتحقق من أنهما يحتويان ما تتوقعه. | أول {count} صفوف من ملفك، للتحقق من أنها تحتوي ما تتوقعه. | أول {count} صفًا من ملفك، للتحقق من أنها تحتوي ما تتوقعه. | أول {count} صف من ملفك، للتحقق من أنها تحتوي ما تتوقعه.',
       /**
+       * Under the heading of the preview when the file has no more rows than the preview shows, so it lists all of them. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewAll:
+        'صفوف ملفك كلها، للتحقق من أنها تحتوي ما تتوقعه. | صف ملفك الوحيد، للتحقق من أنه يحتوي ما تتوقعه. | صفا ملفك، للتحقق من أنهما يحتويان ما تتوقعه. | صفوف ملفك الـ{count}، للتحقق من أنها تحتوي ما تتوقعه. | صفوف ملفك الـ{count}، للتحقق من أنها تحتوي ما تتوقعه. | صفوف ملفك الـ{count}، للتحقق من أنها تحتوي ما تتوقعه.',
+      /**
        * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
        */
       advanced: 'متقدم',
@@ -3486,6 +4238,7 @@ export default {
         labels: 'الوسوم',
         currency: 'العملة',
         kind: 'دخل أو مصروف',
+        transfer: 'تحويل',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -3569,6 +4322,37 @@ export default {
        */
       ignore: 'تجاهل',
     },
+    importRecurring: {
+      /**
+       * Label of the switch that turns the recurring payments found in the file into planned payments
+       */
+      label: 'اكتشاف الدفعات المتكررة',
+      /**
+       * Button opening the list of recurring payments found, when all are kept. The number found is interpolated as {n}
+       */
+      detected:
+        'لا شيء مكتشف | دفعة واحدة مكتشفة | دفعتان مكتشفتان | {n} مكتشفة | {n} مكتشفة | {n} مكتشفة',
+      /**
+       * Button opening the list of recurring payments found, when the user left some out. The number kept is interpolated as {selected}, the number found as {n}
+       */
+      selected:
+        '{selected}/{n} محدّدة | {selected}/{n} محدّدة | {selected}/{n} محدّدة | {selected}/{n} محدّدة | {selected}/{n} محدّدة | {selected}/{n} محدّدة',
+      /**
+       * Title of the picker listing every recurring payment found, where the user picks those to keep
+       */
+      title: 'الدفعات المتكررة',
+    },
+    importRecurringRow: {
+      /**
+       * Under a recurring payment found, in place of how often it repeats, when the user turned off the option: its payments are imported as records, without a planned payment
+       */
+      individual: 'سجلات منفردة',
+      /**
+       * Under a recurring payment found, how many payments it holds, interpolated as {n}, and the date of the first one as {date}
+       */
+      payments:
+        'لا دفعات منذ {date} | دفعة واحدة منذ {date} | دفعتان منذ {date} | {n} دفعات منذ {date} | {n} دفعة منذ {date} | {n} دفعة منذ {date}',
+    },
     importRows: {
       tabs: {
         toImport: 'للاستيراد',
@@ -3616,6 +4400,10 @@ export default {
        * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
        */
       validates: 'يسدّد {planned}',
+      /**
+       * Badge on a row that is one payment of a recurring payment the import found. It is imported as a record linked to a new planned payment
+       */
+      recurring: 'متكرر',
       /**
        * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
        */
@@ -4333,7 +5121,7 @@ export default {
       openPaymentPage: 'فتح صفحة الدفع',
       status: {
         /**
-         * Note on a recurring card deposit whose renewal charge failed. We try again a few times
+         * Note on a recurring card or TWINT deposit whose renewal charge failed. We try again a few times
          */
         chargeFailed: 'تعذّر الخصم من وسيلة الدفع الخاصة بك.',
         /**
@@ -5263,25 +6051,55 @@ export default {
            */
           note: 'ادفع بـ TWINT في سويسرا',
         },
-        'postfinance-pay': {
+        visa: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'PostFinance Pay',
+          name: 'Visa',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: 'ادفع بحسابك في PostFinance في سويسرا',
+          note: 'الدفع عبر Visa',
         },
-        card: {
+        mastercard: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'VISA / Mastercard',
+          name: 'Mastercard',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: 'ادفع ببطاقة VISA أو Mastercard',
+          note: 'الدفع عبر Mastercard',
+        },
+        'american-express': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'American Express',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'الدفع عبر American Express',
+        },
+        alipay: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'Alipay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'الدفع عبر Alipay',
+        },
+        'wechat-pay': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'WeChat Pay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'الدفع عبر WeChat Pay',
         },
         btcpay: {
           /**
@@ -5372,7 +6190,7 @@ export default {
       save: 'حفظ بصيغة PDF',
       receipt: {
         /**
-         * Shown under the notice when the app couldn't confirm a card, TWINT or PostFinance Pay payment. {support} is a link to the support form, with the text of `support`
+         * Shown under the notice when the app couldn't confirm a payment made on a payment provider's page, such as by card or TWINT. {support} is a link to the support form, with the text of `support`
          */
         base: 'لأسباب تقنية، لن تستطيع الحصول على إيصال لاحقًا في التطبيق. إن احتجت إليه، فاطلبه من {support}.',
         /**
@@ -5430,6 +6248,60 @@ export default {
        * Label of who received the payment: name, postal address and email
        */
       payee: 'المدفوع إلى',
+    },
+  },
+  iosShortcuts: {
+    addPayment: {
+      /**
+       * Name of the Shortcuts action that records a payment without opening the app, typically run by an automation when the user pays with a card in Apple Wallet
+       */
+      title: 'إضافة دفعة',
+      /**
+       * Description of the Shortcuts action that records a payment without opening the app
+       */
+      description: 'تسجّل دفعة في naito Wallet دون فتح التطبيق.',
+    },
+    reviewPayment: {
+      /**
+       * Name of the Shortcuts action that opens the app with a new record filled in from a payment, for the user to check and save
+       */
+      title: 'مراجعة دفعة',
+      /**
+       * Description of the Shortcuts action that opens the app with a new record filled in from a payment
+       */
+      description: 'تفتح naito Wallet وقد عُبّئت بدفعتك لتعدّلها أو تسجّلها.',
+    },
+    parameters: {
+      /**
+       * Label of the Shortcuts actions' field for the amount paid
+       */
+      amount: 'المبلغ',
+      /**
+       * Label of the Shortcuts actions' field for the currency of the amount paid
+       */
+      currency: 'العملة',
+      /**
+       * Label of the Shortcuts actions' field for the shop or person paid
+       */
+      merchant: 'التاجر',
+      /**
+       * Label of the Shortcuts actions' field for the name of the card paid with, as Apple Wallet gives it
+       */
+      card: 'البطاقة',
+      /**
+       * Label of the Shortcuts actions' field for the app account the payment is recorded in. Also the name Shortcuts gives to this kind of value
+       */
+      account: 'الحساب',
+    },
+    accounts: {
+      /**
+       * Choice of the account field that lets the user pick the account in the app instead
+       */
+      other: 'أخرى',
+      /**
+       * Name shown for an account an automation was set up with, which the app no longer lists, for example because it was deleted
+       */
+      unknown: 'حساب غير معروف',
     },
   },
 } as const

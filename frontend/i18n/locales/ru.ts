@@ -160,9 +160,9 @@ export default {
        */
       borrowed: 'Я должен {payee}',
       /**
-       * What a debt that is settled or was closed says under the payee's name
+       * What a debt that is settled or was closed says, in the debts list. The payee's name is interpolated as {payee}
        */
-      closed: 'Погашен',
+      closed: 'Погашен: {payee}',
     },
     translationNotice: {
       /**
@@ -245,11 +245,35 @@ export default {
     samePayee:
       'Также установить категорию «{category}» для другой записи получателя «{payee}»? | Также установить категорию «{category}» для {count} других записей получателя «{payee}»? | Также установить категорию «{category}» для {count} других записей получателя «{payee}»?',
     /**
-     * Button accepting the offer to give the picked category to the other records of the same payee
+     * Offer shown after the user picks a category for a record, when planned payments of the same {payee}, with money going the same way, would take {category} too. {what} is `plannedPayments`, or `recordsAndPlanned` when other records would too
+     */
+    samePayeeAlso:
+      'Также указать категорию «{category}» для {what} получателя «{payee}»?',
+    /**
+     * In `samePayeeAlso`, the other records that would take the category. The number is interpolated as {count}
+     */
+    otherRecords:
+      '{count} другой записи | {count} других записей | {count} других записей',
+    /**
+     * In `samePayeeAlso`, the planned payments that would take the category. The number is interpolated as {count}
+     */
+    plannedPayments:
+      '{count} планового платежа | {count} плановых платежей | {count} плановых платежей',
+    /**
+     * In `samePayeeAlso`, when both other records and planned payments would take the category. {records} is `otherRecords`, {planned} is `plannedPayments`
+     */
+    recordsAndPlanned: '{records} и {planned}',
+    /**
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     */
+    renameSamePayee:
+      'Также переименовать «{from}» в «{to}» в {count} другой записи? | Также переименовать «{from}» в «{to}» в {count} других записях? | Также переименовать «{from}» в «{to}» в {count} других записях?',
+    /**
+     * Button accepting the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     acceptSamePayee: 'Да',
     /**
-     * Button dismissing the offer to give the picked category to the other records of the same payee
+     * Button dismissing the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     declineSamePayee: 'Нет',
     offlineTrialEnded: {
@@ -415,16 +439,16 @@ export default {
        * Title of the error notification shown when deleting the account fails
        */
       failed: 'Не удалось удалить аккаунт',
-      cardNotDeleted: {
+      paymentMethodNotDeleted: {
         /**
-         * Title of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Title of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
-        title: 'Ваша карта может остаться сохранённой',
+        title: 'Способ оплаты мог сохраниться',
         /**
-         * Description of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Description of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
         description:
-          'Аккаунт удалён, но мы не смогли удалить карту, сохранённую для регулярных платежей. Мы продолжим попытки. Свяжитесь с нами, если хотите быть уверены, что с неё больше не спишут деньги.',
+          'Ваш аккаунт удалён, но удалить сохранённый способ оплаты для регулярного платежа не удалось. Мы продолжим попытки. Если хотите быть уверены, что списаний больше не будет, свяжитесь с нами.',
       },
       subscriptionNotCancelled: {
         /**
@@ -786,6 +810,22 @@ export default {
      */
     transferOutside: 'Внешний перевод',
     /**
+     * Shown in the record list in place of the category of a transfer sending money to another of the user's wallets, named {wallet}
+     */
+    transferToWallet: 'Перевод в «{wallet}»',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another of the user's wallets, named {wallet}
+     */
+    transferFromWallet: 'Перевод из «{wallet}»',
+    /**
+     * Shown in the record list in place of the category of a transfer sending money to another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferToOtherWallet: 'Перевод в другой кошелёк',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferFromOtherWallet: 'Перевод из другого кошелька',
+    /**
      * Option offered on both sides of a transfer, standing for somewhere the wallet does not track, so that money can be moved in from or out to it
      */
     outside: 'Вне кошелька',
@@ -881,6 +921,32 @@ export default {
        */
       body: 'Он станет записью, когда вы его запишете, или сам, с «Автоподтверждением».',
     },
+    paymentsRecorded: {
+      /**
+       * Title of the notification shown when the iPhone app opens and records the Apple Pay transactions the Shortcuts automation queued since. The count is interpolated as {n}, and the name of the wallet they were recorded in as {wallet}
+       */
+      title:
+        '{n} транзакция Apple Pay записана в «{wallet}», пока вас не было | {n} транзакции Apple Pay записаны в «{wallet}», пока вас не было | {n} транзакций Apple Pay записано в «{wallet}», пока вас не было',
+      /**
+       * Button of that notification, opening the records page filtered to the recorded transactions
+       */
+      show: 'Показать',
+    },
+    paymentsTip: {
+      /**
+       * Title of the notification shown once in the iPhone app, after the user typed an expense by hand, suggesting the Apple Pay automation
+       */
+      title: 'Автоматизация Apple Pay',
+      /**
+       * Text of the notification suggesting the Apple Pay automation
+       */
+      description:
+        'С помощью «Быстрых команд» транзакции Apple Pay можно вносить в naito Wallet автоматически.',
+      /**
+       * Button of that notification, opening the Apple Pay section of the settings
+       */
+      setUp: 'Настроить',
+    },
     categoriesLabelsTip: {
       /**
        * Title of the tip shown the first time the user opens the categories page or the labels page
@@ -890,6 +956,494 @@ export default {
        * Text of the tip on the categories and labels pages. A record has one category and any number of labels
        */
       body: 'Категории сортируют записи. Метки идут за записями по всем категориям, например поездка, проект или привычка.',
+    },
+  },
+  categories: {
+    required: {
+      /**
+       * Name of the category of transfers between accounts
+       */
+      transfers: 'Переводы',
+      /**
+       * Name of the category of opening balances and balance corrections
+       */
+      adjustments: 'Корректировки',
+      /**
+       * Name of the category of debt records where money leaves the wallet, such as lending or repaying
+       */
+      loanInterests: 'Займы, проценты',
+      /**
+       * Name of the category of debt records where money arrives, such as borrowing or being repaid
+       */
+      lendingRenting: 'Аренда, займы',
+      /**
+       * Name of the category of records nobody categorised yet, such as imported ones
+       */
+      missing: 'Без категории',
+    },
+    personal: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      foodDrinks: 'Еда, напитки',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      barCafe: 'Бар, кафе',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      groceries: 'Продукты',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      restaurantFastFood: 'Рестораны, фастфуд',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      shopping: 'Покупки',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      clothesShoes: 'Одежда, обувь',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      electronicsAccessories: 'Электроника, аксессуары',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      homeGarden: 'Дом, сад',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      petsAnimals: 'Питомцы, животные',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      stationeryTools: 'Канцтовары, инструменты',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      housing: 'Жильё',
+      /**
+       * Name of a category, under "Housing"
+       */
+      energyUtilities: 'Энергия, коммуналка',
+      /**
+       * Name of a category, under "Housing"
+       */
+      maintenanceRepairs: 'Обслуживание, ремонт',
+      /**
+       * Name of a category, under "Housing"
+       */
+      mortgage: 'Ипотека',
+      /**
+       * Name of a category, under "Housing"
+       */
+      propertyInsurance: 'Страхование имущества',
+      /**
+       * Name of a category, under "Housing"
+       */
+      rent: 'Аренда',
+      /**
+       * Name of a category, under "Housing"
+       */
+      services: 'Услуги',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      transportation: 'Транспорт',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      businessTrips: 'Командировки',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      longDistance: 'Дальние поездки',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      publicTransport: 'Общественный транспорт',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      taxi: 'Такси',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      vehicle: 'Автомобиль',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      fuelElectricity: 'Топливо, зарядка',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      leasing: 'Лизинг',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      parking: 'Парковка',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      rentals: 'Прокат',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleInsurance: 'Автострахование',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleMaintenance: 'Обслуживание авто',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      lifeEntertainment: 'Жизнь, развлечения',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      activeSportFitness: 'Активный спорт, фитнес',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      booksAudioSubscriptions: 'Книги, аудио, подписки',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      charityGifts: 'Благотворительность, подарки',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      cultureSportEvents: 'Культура, спортивные события',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      educationDevelopment: 'Образование, развитие',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      healthCareDoctor: 'Здоровье, врачи',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      hobbies: 'Хобби',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      holidayTripsHotels: 'Отпуск, поездки, отели',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lifeEvents: 'События жизни',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lotteryGambling: 'Лотереи, азартные игры',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      tvStreaming: 'ТВ, стриминг',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      wellnessBeauty: 'Здоровье, красота',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      communicationPc: 'Связь, компьютер',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      internet: 'Интернет',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      phoneCellPhone: 'Телефон, мобильная связь',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      postalServices: 'Почтовые услуги',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      softwareAppsGames: 'ПО, приложения, игры',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      financialExpenses: 'Финансовые расходы',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      advisory: 'Консультации',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      chargesFees: 'Сборы, комиссии',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      fines: 'Штрафы',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      insurances: 'Страхование',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      taxes: 'Налоги',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      investments: 'Инвестиции',
+      /**
+       * Name of a category, under "Investments"
+       */
+      collections: 'Коллекции',
+      /**
+       * Name of a category, under "Investments"
+       */
+      financialInvestments: 'Финансовые вложения',
+      /**
+       * Name of a category, under "Investments"
+       */
+      realty: 'Недвижимость',
+      /**
+       * Name of a category, under "Investments"
+       */
+      savings: 'Сбережения',
+      /**
+       * Name of a category, under "Investments"
+       */
+      vehiclesChattels: 'Транспорт, движимое имущество',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      income: 'Доходы',
+      /**
+       * Name of a category, under "Income"
+       */
+      checksCoupons: 'Чеки, купоны',
+      /**
+       * Name of a category, under "Income"
+       */
+      duesGrants: 'Взносы, гранты',
+      /**
+       * Name of a category, under "Income"
+       */
+      gifts: 'Подарки',
+      /**
+       * Name of a category, under "Income"
+       */
+      interestsDividends: 'Проценты, дивиденды',
+      /**
+       * Name of a category, under "Income"
+       */
+      incomeLotteryGambling: 'Лотереи, азартные игры',
+      /**
+       * Name of a category, under "Income"
+       */
+      refunds: 'Возвраты (налоги, покупки)',
+      /**
+       * Name of a category, under "Income"
+       */
+      rentalIncome: 'Доход от аренды',
+      /**
+       * Name of a category, under "Income"
+       */
+      sale: 'Продажа',
+      /**
+       * Name of a category, under "Income"
+       */
+      wageInvoices: 'Зарплата, счета',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      others: 'Прочее',
+    },
+    business: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      salesRevenue: 'Выручка от продаж',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      products: 'Товары',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      services: 'Услуги',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherRevenue: 'Прочая выручка',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      interestCapitalGains: 'Проценты, прирост капитала',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      miscellaneousRevenue: 'Разная выручка',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      refunds: 'Возвраты (налоги)',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      newFunding: 'Новое финансирование',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newEquityInvestments: 'Новые вложения в капитал',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newNotesBonds: 'Новые векселя, облигации',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      spaceEquipment: 'Помещения, оборудование',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      equipmentRent: 'Аренда, лизинг оборудования',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      repairsMaintenance: 'Ремонт, обслуживание',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      spaceRent: 'Аренда помещений',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      utilities: 'Коммунальные услуги',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      payrollTravel: 'Зарплаты, поездки',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      contractors: 'Подрядчики',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      educationTeamEvents: 'Обучение, командные события',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      employees: 'Сотрудники',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      travelExpenses: 'Командировочные расходы',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      inventoryPurchase: 'Закупка запасов',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      goodsForSale: 'Товары для продажи',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      material: 'Материалы',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      otherSupplies: 'Прочие поставки',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      parts: 'Комплектующие',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      operationalServices: 'Операционные услуги',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      customerServices: 'Поддержка клиентов',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      logisticsServices: 'Логистика',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      marketingSalesServices: 'Маркетинг, продажи',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      operationsComputingServices: 'Операции, ИТ-услуги',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      otherKeyServices: 'Прочие ключевые услуги',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherBillsCharges: 'Прочие счета, сборы',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      accountingLegalServices: 'Бухгалтерия, юридические услуги',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      interestChargesInsurance: 'Проценты, сборы, страхование',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      otherAdminExpenses: 'Прочие админрасходы',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      softwareTelecom: 'ПО, телеком',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      taxes: 'Налоги',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      loansRepayment: 'Погашение займов',
+      /**
+       * Name of a category, under "Loans repayment"
+       */
+      notesBonds: 'Векселя, облигации',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      assetsPurchase: 'Покупка активов',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      equipmentTools: 'Оборудование, инструменты',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      informationTechnology: 'Информационные технологии',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      licences: 'Лицензии',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      machinesVehicles: 'Машины, транспорт',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      propertyFurniture: 'Недвижимость, мебель',
     },
   },
   pages: {
@@ -2137,6 +2691,10 @@ export default {
        */
       parentColor: 'Взять цвет родительской категории',
       /**
+       * Button inside the name field of the category form, shown when the user renamed one of the categories the wallet started with. Gives it back its default name, which then follows the app's language
+       */
+      defaultName: 'Вернуть название по умолчанию',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'Не удалось сохранить категорию',
@@ -2431,6 +2989,23 @@ export default {
        * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: 'Новая запись',
+      /**
+       * Title of the question shown when the user closes, without saving, the record form the iPhone app filled from an Apple Pay payment
+       */
+      paymentClosedTitle: 'Записать транзакцию позже?',
+      /**
+       * Body of the question shown when the user closes, without saving, the record form filled from an Apple Pay payment
+       */
+      paymentClosedDescription:
+        '«Позже» предложит эту транзакцию Apple Pay снова при следующем открытии приложения. «Отменить» удалит её насовсем.',
+      /**
+       * Button keeping the Apple Pay payment, to offer it again the next time the app opens
+       */
+      later: 'Позже',
+      /**
+       * Button dropping the Apple Pay payment for good
+       */
+      discard: 'Отменить',
     },
     recordFilter: {
       /**
@@ -2521,6 +3096,26 @@ export default {
        * Title and submit button of the form when the new entry creates a debt and is a planned payment at the same time
        */
       createDebtAndPlanned: 'Создать долг и плановый платёж',
+      /**
+       * Offer shown after the user edited a transfer whose other side is in their wallet {wallet}, when that side now has another date or amount. Accepting gives it the date, and the amount when both accounts have the same currency
+       */
+      matchPeer: 'Обновить вторую сторону в «{wallet}» так же?',
+      /**
+       * Button accepting the offer to update the other side of a transfer in another wallet
+       */
+      acceptMatchPeer: 'Обновить',
+      /**
+       * Offer shown after the user deleted a transfer whose other side is in their wallet {wallet}, or sent it somewhere else. Accepting deletes that other side
+       */
+      deletePeer: 'Удалить и вторую сторону в «{wallet}»?',
+      /**
+       * Button accepting the offer to delete the other side of a transfer in another wallet
+       */
+      acceptDeletePeer: 'Удалить',
+      /**
+       * Button dismissing the offer to update or delete the other side of a transfer in another wallet
+       */
+      declinePeer: 'Оставить',
       /**
        * Placeholder of the payee field of the record form
        */
@@ -2646,6 +3241,10 @@ export default {
        * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
        */
       transferRate: 'Курс обмена',
+      /**
+       * Tooltip of the amount of the other side of a transfer to another of the user's wallets, named {wallet}, when the user clicks it. That amount can only be changed in that wallet
+       */
+      peerAmount: 'Изменить эту сумму в «{wallet}»',
     },
     recordFormSides: {
       /**
@@ -2660,6 +3259,28 @@ export default {
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
       sameSide: 'Должна быть другая сторона перевода',
+      /**
+       * Message shown under the second side of a transfer when neither side is an account of the wallet the form is open in, such as Outside and an account of another wallet
+       */
+      noWalletSide: 'Одна из сторон должна быть счётом этого кошелька',
+      /**
+       * Message shown under a side of a transfer when the user picks an account of the wallet that holds the transfer's other side, while that side hasn't downloaded to this device
+       */
+      peerNotLoaded:
+        'Вторая сторона в этом кошельке ещё не загружена, повторите, когда появится сеть',
+      /**
+       * Message shown under the second side of a transfer that would become a planned payment, when one side is an account of another wallet
+       */
+      plannedOtherWallet:
+        'Плановый перевод пока нельзя делать с другим кошельком',
+      /**
+       * Label above the account a transfer takes money from, when that account is in another of the user's wallets, named {wallet}
+       */
+      fromWallet: 'Из {wallet}',
+      /**
+       * Label above the account a transfer puts money into, when that account is in another of the user's wallets, named {wallet}
+       */
+      toWallet: 'В «{wallet}»',
     },
     recordFormSchedule: {
       /**
@@ -2774,7 +3395,7 @@ export default {
        */
       iOwe: 'мой долг',
       /**
-       * Accessible name and tooltip of the button removing a share
+       * Button at the bottom of the person picker of a split share, which removes the share
        */
       remove: 'Удалить долю',
       /**
@@ -3000,6 +3621,107 @@ export default {
       turnedOffDescription:
         'Включить их снова или начать заново можно в настройках.',
     },
+    paymentUnfiledModal: {
+      /**
+       * Title of the modal listing the Apple Pay payments the iPhone app could not record by itself, because the user did not pick an account for them in Shortcuts or the account is gone
+       */
+      title: 'Транзакции Apple Pay',
+      /**
+       * Below the title of the modal listing the Apple Pay payments waiting for a wallet
+       */
+      description: 'Выберите кошелёк для каждой транзакции, чтобы записать её.',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the list of wallets to record it in. Also the hidden name of that list
+       */
+      choose: 'Выбрать кошелёк',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
+       */
+      record: 'Записать',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
+       */
+      discard: 'Отменить',
+      /**
+       * Title of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardTitle: 'Отменить эту транзакцию?',
+      /**
+       * Body of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardDescription: 'Она не будет записана и больше не появится.',
+      /**
+       * Title of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeTitle: 'Записать эти транзакции позже?',
+      /**
+       * Body of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeDescription:
+        '«Позже» покажет их снова при следующем открытии приложения. «Отменить все» удалит их насовсем.',
+      /**
+       * Button keeping every Apple Pay payment of the list, to list them again the next time the app opens
+       */
+      later: 'Позже',
+      /**
+       * Button dropping every Apple Pay payment of the list for good
+       */
+      discardAll: 'Отменить все',
+      /**
+       * In place of the merchant of an Apple Pay payment, when the bank did not give one
+       */
+      noMerchant: 'Неизвестный продавец',
+      /**
+       * In place of the amount of an Apple Pay payment, when the bank did not give one
+       */
+      noAmount: 'Без суммы',
+    },
+    settingsApplePay: {
+      /**
+       * Title of the settings section, shown in the iPhone app only, about recording Apple Pay transactions through a Shortcuts automation
+       */
+      title: 'Apple Pay',
+      /**
+       * Text under the title of the Apple Pay section, followed by a "Learn more" link
+       */
+      description:
+        'Вносите транзакции Apple Pay в naito Wallet автоматически с помощью «Быстрых команд».',
+      /**
+       * Button opening the ready-made automation in the Shortcuts app, or the steps to create it by hand. Also the title of those steps
+       */
+      add: 'Добавить автоматизацию',
+      /**
+       * Below the button adding the automation. Shortcuts adds every automation switched off
+       */
+      turnOn:
+        'В «Быстрых командах» проверьте, какие карты её запускают, и включите автоматизацию.',
+      steps: {
+        /**
+         * First step of setting up the automation. Automation, Wallet and the + are named as in the Shortcuts app
+         */
+        trigger:
+          'В «Быстрых командах» откройте «Автоматизация», нажмите + и выберите «Wallet».',
+        /**
+         * Second step. "Run Immediately" is named as in the Shortcuts app
+         */
+        cards:
+          'Выберите свои карты, затем «Выполнять сразу» и нажмите «Далее».',
+        /**
+         * Third step. "Add payment" and "Review payment" are the names of the app's actions in Shortcuts
+         */
+        action:
+          'Выберите действие naito Wallet «Add payment», чтобы записывать тихо, или «Review payment», чтобы открыть приложение и подтвердить.',
+        /**
+         * Fourth step. "Shortcut Input", Amount, Merchant and "Card or Pass" are named as in the Shortcuts app
+         */
+        fields:
+          'Укажите «Сумма», «Продавец» и «Карта» из «Входных данных команды» (Amount, Merchant, Card or Pass) и выберите счёт naito Wallet.',
+      },
+      /**
+       * Button opening the Shortcuts app
+       */
+      open: 'Открыть «Быстрые команды»',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3170,6 +3892,33 @@ export default {
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
       clear: 'Выбрать другой файл',
+      /**
+       * Label of the field of the wallet creation form choosing which set of categories the new wallet starts with
+       */
+      template: 'Категории',
+      /**
+       * Under the categories field of the wallet creation form. The set can't be swapped for another once the wallet exists, only edited
+       */
+      templateDescription:
+        'Категории, с которых начнётся кошелёк. Позже их можно изменить',
+      /**
+       * Shown in the categories field of the wallet creation form once a backup of a wallet is chosen, which brings its own categories
+       */
+      templateFromFile: 'Из файла',
+      templates: {
+        /**
+         * Option of the categories field of the wallet creation form: categories for personal finances, such as groceries or rent
+         */
+        personal: 'Личный',
+        /**
+         * Option of the categories field of the wallet creation form: categories for a business, such as sales revenue or payroll
+         */
+        business: 'Бизнес',
+        /**
+         * Option of the categories field of the wallet creation form: only the few categories every wallet needs, such as transfers
+         */
+        empty: 'Пустой',
+      },
     },
     walletExportModal: {
       /**
@@ -3357,6 +4106,10 @@ export default {
          */
         mapping: 'Счета, категории и метки',
         /**
+         * Title of the import modal while the user turns on or off what the import does on its own, such as finding recurring payments
+         */
+        smart: 'Умные настройки',
+        /**
          * Title of the import modal while the user picks the rows to import
          */
         rows: 'Строки',
@@ -3469,6 +4222,11 @@ export default {
       previewDescription:
         'Первая строка вашего файла ({count}), чтобы проверить, что в ней есть ожидаемое. | Первые строки вашего файла ({count}), чтобы проверить, что в них есть ожидаемое. | Первые строки вашего файла ({count}), чтобы проверить, что в них есть ожидаемое.',
       /**
+       * Under the heading of the preview when the file has no more rows than the preview shows, so it lists all of them. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewAll:
+        '{count} строка вашего файла: проверьте, что в ней всё как нужно. | {count} строки вашего файла: проверьте, что в них всё как нужно. | {count} строк вашего файла: проверьте, что в них всё как нужно.',
+      /**
        * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
        */
       advanced: 'Дополнительно',
@@ -3496,6 +4254,7 @@ export default {
         labels: 'Метки',
         currency: 'Валюта',
         kind: 'Доход или расход',
+        transfer: 'Перевод',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -3580,6 +4339,36 @@ export default {
        */
       ignore: 'Игнорировать',
     },
+    importRecurring: {
+      /**
+       * Label of the switch that turns the recurring payments found in the file into planned payments
+       */
+      label: 'Находить регулярные платежи',
+      /**
+       * Button opening the list of recurring payments found, when all are kept. The number found is interpolated as {n}
+       */
+      detected: 'Найдено: {n} | Найдено: {n} | Найдено: {n}',
+      /**
+       * Button opening the list of recurring payments found, when the user left some out. The number kept is interpolated as {selected}, the number found as {n}
+       */
+      selected:
+        'Выбрано {selected} из {n} | Выбрано {selected} из {n} | Выбрано {selected} из {n}',
+      /**
+       * Title of the picker listing every recurring payment found, where the user picks those to keep
+       */
+      title: 'Регулярные платежи',
+    },
+    importRecurringRow: {
+      /**
+       * Under a recurring payment found, in place of how often it repeats, when the user turned off the option: its payments are imported as records, without a planned payment
+       */
+      individual: 'Отдельные записи',
+      /**
+       * Under a recurring payment found, how many payments it holds, interpolated as {n}, and the date of the first one as {date}
+       */
+      payments:
+        '{n} платёж с {date} | {n} платежа с {date} | {n} платежей с {date}',
+    },
     importRows: {
       tabs: {
         toImport: 'К импорту',
@@ -3628,6 +4417,10 @@ export default {
        * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
        */
       validates: 'Оплачивает {planned}',
+      /**
+       * Badge on a row that is one payment of a recurring payment the import found. It is imported as a record linked to a new planned payment
+       */
+      recurring: 'Регулярный',
       /**
        * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
        */
@@ -4349,7 +5142,7 @@ export default {
       openPaymentPage: 'Открыть страницу оплаты',
       status: {
         /**
-         * Note on a recurring card deposit whose renewal charge failed. We try again a few times
+         * Note on a recurring card or TWINT deposit whose renewal charge failed. We try again a few times
          */
         chargeFailed: 'Не удалось списать средства с вашего способа оплаты.',
         /**
@@ -5287,25 +6080,55 @@ export default {
            */
           note: 'Оплата через TWINT в Швейцарии',
         },
-        'postfinance-pay': {
+        visa: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'PostFinance Pay',
+          name: 'Visa',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: 'Оплата счётом PostFinance в Швейцарии',
+          note: 'Оплата через Visa',
         },
-        card: {
+        mastercard: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'VISA / Mastercard',
+          name: 'Mastercard',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: 'Оплата картой VISA или Mastercard',
+          note: 'Оплата через Mastercard',
+        },
+        'american-express': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'American Express',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'Оплата через American Express',
+        },
+        alipay: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'Alipay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'Оплата через Alipay',
+        },
+        'wechat-pay': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'WeChat Pay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'Оплата через WeChat Pay',
         },
         btcpay: {
           /**
@@ -5399,7 +6222,7 @@ export default {
       save: 'Сохранить как PDF',
       receipt: {
         /**
-         * Shown under the notice when the app couldn't confirm a card, TWINT or PostFinance Pay payment. {support} is a link to the support form, with the text of `support`
+         * Shown under the notice when the app couldn't confirm a payment made on a payment provider's page, such as by card or TWINT. {support} is a link to the support form, with the text of `support`
          */
         base: 'По техническим причинам позже получить квитанцию в приложении не удастся. Если она нужна, обратитесь в {support}.',
         /**
@@ -5457,6 +6280,61 @@ export default {
        * Label of who received the payment: name, postal address and email
        */
       payee: 'Получатель платежа',
+    },
+  },
+  iosShortcuts: {
+    addPayment: {
+      /**
+       * Name of the Shortcuts action that records a payment without opening the app, typically run by an automation when the user pays with a card in Apple Wallet
+       */
+      title: 'Добавить платёж',
+      /**
+       * Description of the Shortcuts action that records a payment without opening the app
+       */
+      description: 'Записывает платёж в naito Wallet, не открывая приложение.',
+    },
+    reviewPayment: {
+      /**
+       * Name of the Shortcuts action that opens the app with a new record filled in from a payment, for the user to check and save
+       */
+      title: 'Проверить платёж',
+      /**
+       * Description of the Shortcuts action that opens the app with a new record filled in from a payment
+       */
+      description:
+        'Открывает naito Wallet с готовым платежом, чтобы вы изменили или подтвердили его.',
+    },
+    parameters: {
+      /**
+       * Label of the Shortcuts actions' field for the amount paid
+       */
+      amount: 'Сумма',
+      /**
+       * Label of the Shortcuts actions' field for the currency of the amount paid
+       */
+      currency: 'Валюта',
+      /**
+       * Label of the Shortcuts actions' field for the shop or person paid
+       */
+      merchant: 'Продавец',
+      /**
+       * Label of the Shortcuts actions' field for the name of the card paid with, as Apple Wallet gives it
+       */
+      card: 'Карта',
+      /**
+       * Label of the Shortcuts actions' field for the app account the payment is recorded in. Also the name Shortcuts gives to this kind of value
+       */
+      account: 'Счёт',
+    },
+    accounts: {
+      /**
+       * Choice of the account field that lets the user pick the account in the app instead
+       */
+      other: 'Другой',
+      /**
+       * Name shown for an account an automation was set up with, which the app no longer lists, for example because it was deleted
+       */
+      unknown: 'Неизвестный счёт',
     },
   },
 } as const

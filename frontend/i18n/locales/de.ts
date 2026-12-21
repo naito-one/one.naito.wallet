@@ -164,9 +164,9 @@ export default {
        */
       borrowed: 'Ich schulde {payee}',
       /**
-       * What a debt that is settled or was closed says under the payee's name
+       * What a debt that is settled or was closed says, in the debts list. The payee's name is interpolated as {payee}
        */
-      closed: 'Beglichen',
+      closed: 'Beglichen mit {payee}',
     },
     translationNotice: {
       /**
@@ -249,11 +249,32 @@ export default {
     samePayee:
       'Auch die andere Buchung von „{payee}“ auf „{category}“ setzen? | Auch die {count} anderen Buchungen von „{payee}“ auf „{category}“ setzen?',
     /**
-     * Button accepting the offer to give the picked category to the other records of the same payee
+     * Offer shown after the user picks a category for a record, when planned payments of the same {payee}, with money going the same way, would take {category} too. {what} is `plannedPayments`, or `recordsAndPlanned` when other records would too
+     */
+    samePayeeAlso: 'Auch {what} von „{payee}“ auf „{category}“ setzen?',
+    /**
+     * In `samePayeeAlso`, the other records that would take the category. The number is interpolated as {count}
+     */
+    otherRecords: 'die andere Buchung | die {count} anderen Buchungen',
+    /**
+     * In `samePayeeAlso`, the planned payments that would take the category. The number is interpolated as {count}
+     */
+    plannedPayments: 'die geplante Zahlung | die {count} geplanten Zahlungen',
+    /**
+     * In `samePayeeAlso`, when both other records and planned payments would take the category. {records} is `otherRecords`, {planned} is `plannedPayments`
+     */
+    recordsAndPlanned: '{records} und {planned}',
+    /**
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     */
+    renameSamePayee:
+      '„{from}“ auch im anderen Eintrag in „{to}“ umbenennen? | „{from}“ auch in den {count} anderen Einträgen in „{to}“ umbenennen?',
+    /**
+     * Button accepting the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     acceptSamePayee: 'Ja',
     /**
-     * Button dismissing the offer to give the picked category to the other records of the same payee
+     * Button dismissing the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     declineSamePayee: 'Nein',
     offlineTrialEnded: {
@@ -419,16 +440,16 @@ export default {
        * Title of the error notification shown when deleting the account fails
        */
       failed: 'Konto konnte nicht gelöscht werden',
-      cardNotDeleted: {
+      paymentMethodNotDeleted: {
         /**
-         * Title of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Title of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
-        title: 'Ihre Karte ist möglicherweise noch gespeichert',
+        title: 'Ihre Zahlungsmethode ist eventuell noch gespeichert',
         /**
-         * Description of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Description of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
         description:
-          'Ihr Konto ist gelöscht, aber wir konnten die für Ihre wiederkehrende Zahlung gespeicherte Karte nicht löschen. Wir versuchen es weiter. Kontaktieren Sie uns, wenn Sie sichergehen möchten, dass sie nie wieder belastet wird.',
+          'Ihr Konto ist gelöscht, aber wir konnten die für Ihre wiederkehrende Zahlung gespeicherte Zahlungsmethode nicht löschen. Wir versuchen es weiter. Kontaktieren Sie uns, wenn Sie sichergehen möchten, dass sie nie wieder belastet wird.',
       },
       subscriptionNotCancelled: {
         /**
@@ -791,6 +812,22 @@ export default {
      */
     transferOutside: 'Externe Umbuchung',
     /**
+     * Shown in the record list in place of the category of a transfer sending money to another of the user's wallets, named {wallet}
+     */
+    transferToWallet: 'Umbuchung nach „{wallet}“',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another of the user's wallets, named {wallet}
+     */
+    transferFromWallet: 'Umbuchung von „{wallet}“',
+    /**
+     * Shown in the record list in place of the category of a transfer sending money to another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferToOtherWallet: 'Umbuchung in ein anderes Wallet',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferFromOtherWallet: 'Umbuchung aus einem anderen Wallet',
+    /**
      * Option offered on both sides of a transfer, standing for somewhere the wallet does not track, so that money can be moved in from or out to it
      */
     outside: 'Extern',
@@ -886,6 +923,32 @@ export default {
        */
       body: 'Sobald Sie sie buchen, wird daraus eine Buchung – oder von selbst mit „Automatisch bestätigen“.',
     },
+    paymentsRecorded: {
+      /**
+       * Title of the notification shown when the iPhone app opens and records the Apple Pay transactions the Shortcuts automation queued since. The count is interpolated as {n}, and the name of the wallet they were recorded in as {wallet}
+       */
+      title:
+        '{n} Apple-Pay-Transaktion in „{wallet}“ erfasst, während Sie weg waren | {n} Apple-Pay-Transaktionen in „{wallet}“ erfasst, während Sie weg waren',
+      /**
+       * Button of that notification, opening the records page filtered to the recorded transactions
+       */
+      show: 'Anzeigen',
+    },
+    paymentsTip: {
+      /**
+       * Title of the notification shown once in the iPhone app, after the user typed an expense by hand, suggesting the Apple Pay automation
+       */
+      title: 'Apple-Pay-Automatisierung',
+      /**
+       * Text of the notification suggesting the Apple Pay automation
+       */
+      description:
+        'Mit Kurzbefehle können Sie Apple-Pay-Transaktionen automatisch in naito Wallet eintragen.',
+      /**
+       * Button of that notification, opening the Apple Pay section of the settings
+       */
+      setUp: 'Einrichten',
+    },
     categoriesLabelsTip: {
       /**
        * Title of the tip shown the first time the user opens the categories page or the labels page
@@ -895,6 +958,494 @@ export default {
        * Text of the tip on the categories and labels pages. A record has one category and any number of labels
        */
       body: 'Kategorien ordnen Buchungen. Labels begleiten Buchungen über Kategorien hinweg, etwa eine Reise, ein Projekt oder eine Gewohnheit.',
+    },
+  },
+  categories: {
+    required: {
+      /**
+       * Name of the category of transfers between accounts
+       */
+      transfers: 'Umbuchungen',
+      /**
+       * Name of the category of opening balances and balance corrections
+       */
+      adjustments: 'Korrekturen',
+      /**
+       * Name of the category of debt records where money leaves the wallet, such as lending or repaying
+       */
+      loanInterests: 'Darlehen, Zinsen',
+      /**
+       * Name of the category of debt records where money arrives, such as borrowing or being repaid
+       */
+      lendingRenting: 'Verleih, Vermietung',
+      /**
+       * Name of the category of records nobody categorised yet, such as imported ones
+       */
+      missing: 'Fehlend',
+    },
+    personal: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      foodDrinks: 'Essen, Trinken',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      barCafe: 'Bar, Café',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      groceries: 'Lebensmittel',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      restaurantFastFood: 'Restaurant, Fast Food',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      shopping: 'Einkäufe',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      clothesShoes: 'Kleidung, Schuhe',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      electronicsAccessories: 'Elektronik, Zubehör',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      homeGarden: 'Haus, Garten',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      petsAnimals: 'Haustiere, Tiere',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      stationeryTools: 'Schreibwaren, Werkzeug',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      housing: 'Wohnen',
+      /**
+       * Name of a category, under "Housing"
+       */
+      energyUtilities: 'Energie, Nebenkosten',
+      /**
+       * Name of a category, under "Housing"
+       */
+      maintenanceRepairs: 'Instandhaltung, Reparaturen',
+      /**
+       * Name of a category, under "Housing"
+       */
+      mortgage: 'Hypothek',
+      /**
+       * Name of a category, under "Housing"
+       */
+      propertyInsurance: 'Gebäudeversicherung',
+      /**
+       * Name of a category, under "Housing"
+       */
+      rent: 'Miete',
+      /**
+       * Name of a category, under "Housing"
+       */
+      services: 'Dienstleistungen',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      transportation: 'Transport',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      businessTrips: 'Geschäftsreisen',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      longDistance: 'Fernverkehr',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      publicTransport: 'Öffentlicher Verkehr',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      taxi: 'Taxi',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      vehicle: 'Fahrzeug',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      fuelElectricity: 'Treibstoff, Strom',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      leasing: 'Leasing',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      parking: 'Parken',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      rentals: 'Mietfahrzeuge',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleInsurance: 'Fahrzeugversicherung',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleMaintenance: 'Fahrzeugwartung',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      lifeEntertainment: 'Leben, Unterhaltung',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      activeSportFitness: 'Aktiver Sport, Fitness',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      booksAudioSubscriptions: 'Bücher, Audio, Abos',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      charityGifts: 'Spenden, Geschenke',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      cultureSportEvents: 'Kultur, Sportveranstaltungen',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      educationDevelopment: 'Bildung, Weiterentwicklung',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      healthCareDoctor: 'Gesundheit, Arzt',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      hobbies: 'Hobbys',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      holidayTripsHotels: 'Urlaub, Reisen, Hotels',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lifeEvents: 'Lebensereignisse',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lotteryGambling: 'Lotterie, Glücksspiel',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      tvStreaming: 'TV, Streaming',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      wellnessBeauty: 'Wellness, Schönheit',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      communicationPc: 'Kommunikation, PC',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      internet: 'Internet',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      phoneCellPhone: 'Telefon, Handy',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      postalServices: 'Postdienste',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      softwareAppsGames: 'Software, Apps, Spiele',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      financialExpenses: 'Finanzausgaben',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      advisory: 'Beratung',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      chargesFees: 'Gebühren, Spesen',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      fines: 'Bussen',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      insurances: 'Versicherungen',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      taxes: 'Steuern',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      investments: 'Anlagen',
+      /**
+       * Name of a category, under "Investments"
+       */
+      collections: 'Sammlungen',
+      /**
+       * Name of a category, under "Investments"
+       */
+      financialInvestments: 'Finanzanlagen',
+      /**
+       * Name of a category, under "Investments"
+       */
+      realty: 'Immobilien',
+      /**
+       * Name of a category, under "Investments"
+       */
+      savings: 'Ersparnisse',
+      /**
+       * Name of a category, under "Investments"
+       */
+      vehiclesChattels: 'Fahrzeuge, Wertgegenstände',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      income: 'Einnahmen',
+      /**
+       * Name of a category, under "Income"
+       */
+      checksCoupons: 'Schecks, Gutscheine',
+      /**
+       * Name of a category, under "Income"
+       */
+      duesGrants: 'Beiträge, Zuschüsse',
+      /**
+       * Name of a category, under "Income"
+       */
+      gifts: 'Geschenke',
+      /**
+       * Name of a category, under "Income"
+       */
+      interestsDividends: 'Zinsen, Dividenden',
+      /**
+       * Name of a category, under "Income"
+       */
+      incomeLotteryGambling: 'Lotterie, Glücksspiel',
+      /**
+       * Name of a category, under "Income"
+       */
+      refunds: 'Rückerstattungen (Steuer, Kauf)',
+      /**
+       * Name of a category, under "Income"
+       */
+      rentalIncome: 'Mieteinnahmen',
+      /**
+       * Name of a category, under "Income"
+       */
+      sale: 'Verkauf',
+      /**
+       * Name of a category, under "Income"
+       */
+      wageInvoices: 'Lohn, Rechnungen',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      others: 'Sonstiges',
+    },
+    business: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      salesRevenue: 'Verkaufserlöse',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      products: 'Produkte',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      services: 'Dienstleistungen',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherRevenue: 'Sonstige Erlöse',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      interestCapitalGains: 'Zinsen, Kapitalgewinne',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      miscellaneousRevenue: 'Verschiedene Erlöse',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      refunds: 'Rückerstattungen (Steuer)',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      newFunding: 'Neue Finanzierung',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newEquityInvestments: 'Neue Beteiligungen',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newNotesBonds: 'Neue Schuldscheine, Anleihen',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      spaceEquipment: 'Räume, Ausrüstung',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      equipmentRent: 'Gerätemiete, Leasing',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      repairsMaintenance: 'Reparaturen, Wartung',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      spaceRent: 'Raummiete',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      utilities: 'Nebenkosten',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      payrollTravel: 'Löhne, Reisen',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      contractors: 'Auftragnehmer',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      educationTeamEvents: 'Weiterbildung, Teamanlässe',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      employees: 'Angestellte',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      travelExpenses: 'Reisespesen',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      inventoryPurchase: 'Wareneinkauf',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      goodsForSale: 'Handelswaren',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      material: 'Material',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      otherSupplies: 'Sonstiger Bedarf',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      parts: 'Teile',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      operationalServices: 'Betriebliche Dienstleistungen',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      customerServices: 'Kundendienst',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      logisticsServices: 'Logistik',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      marketingSalesServices: 'Marketing, Vertrieb',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      operationsComputingServices: 'Betrieb, IT-Dienste',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      otherKeyServices: 'Weitere Kerndienste',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherBillsCharges: 'Weitere Rechnungen, Gebühren',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      accountingLegalServices: 'Buchhaltung, Rechtsdienste',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      interestChargesInsurance: 'Zinsen, Gebühren, Versicherung',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      otherAdminExpenses: 'Sonstige Verwaltungskosten',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      softwareTelecom: 'Software, Telekommunikation',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      taxes: 'Steuern',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      loansRepayment: 'Darlehensrückzahlung',
+      /**
+       * Name of a category, under "Loans repayment"
+       */
+      notesBonds: 'Schuldscheine, Anleihen',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      assetsPurchase: 'Anschaffungen',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      equipmentTools: 'Ausrüstung, Werkzeug',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      informationTechnology: 'Informationstechnik',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      licences: 'Lizenzen',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      machinesVehicles: 'Maschinen, Fahrzeuge',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      propertyFurniture: 'Immobilien, Möbel',
     },
   },
   pages: {
@@ -2148,6 +2699,10 @@ export default {
        */
       parentColor: 'Farbe der übergeordneten Kategorie verwenden',
       /**
+       * Button inside the name field of the category form, shown when the user renamed one of the categories the wallet started with. Gives it back its default name, which then follows the app's language
+       */
+      defaultName: 'Standardnamen verwenden',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'Kategorie konnte nicht gespeichert werden',
@@ -2441,6 +2996,23 @@ export default {
        * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: 'Neue Buchung',
+      /**
+       * Title of the question shown when the user closes, without saving, the record form the iPhone app filled from an Apple Pay payment
+       */
+      paymentClosedTitle: 'Diese Transaktion später erfassen?',
+      /**
+       * Body of the question shown when the user closes, without saving, the record form filled from an Apple Pay payment
+       */
+      paymentClosedDescription:
+        '„Später“ bietet diese Apple-Pay-Transaktion beim nächsten Öffnen der App erneut an. „Verwerfen“ löscht sie endgültig.',
+      /**
+       * Button keeping the Apple Pay payment, to offer it again the next time the app opens
+       */
+      later: 'Später',
+      /**
+       * Button dropping the Apple Pay payment for good
+       */
+      discard: 'Verwerfen',
     },
     recordFilter: {
       /**
@@ -2531,6 +3103,26 @@ export default {
        * Title and submit button of the form when the new entry creates a debt and is a planned payment at the same time
        */
       createDebtAndPlanned: 'Schuld und geplante Zahlung erstellen',
+      /**
+       * Offer shown after the user edited a transfer whose other side is in their wallet {wallet}, when that side now has another date or amount. Accepting gives it the date, and the amount when both accounts have the same currency
+       */
+      matchPeer: 'Die andere Seite in „{wallet}“ angleichen?',
+      /**
+       * Button accepting the offer to update the other side of a transfer in another wallet
+       */
+      acceptMatchPeer: 'Angleichen',
+      /**
+       * Offer shown after the user deleted a transfer whose other side is in their wallet {wallet}, or sent it somewhere else. Accepting deletes that other side
+       */
+      deletePeer: 'Auch die andere Seite in „{wallet}“ löschen?',
+      /**
+       * Button accepting the offer to delete the other side of a transfer in another wallet
+       */
+      acceptDeletePeer: 'Löschen',
+      /**
+       * Button dismissing the offer to update or delete the other side of a transfer in another wallet
+       */
+      declinePeer: 'Behalten',
       /**
        * Placeholder of the payee field of the record form
        */
@@ -2656,6 +3248,10 @@ export default {
        * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
        */
       transferRate: 'Wechselkurs',
+      /**
+       * Tooltip of the amount of the other side of a transfer to another of the user's wallets, named {wallet}, when the user clicks it. That amount can only be changed in that wallet
+       */
+      peerAmount: 'Diesen Betrag in „{wallet}“ ändern',
     },
     recordFormSides: {
       /**
@@ -2670,6 +3266,28 @@ export default {
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
       sameSide: 'Muss die andere Seite der Umbuchung sein',
+      /**
+       * Message shown under the second side of a transfer when neither side is an account of the wallet the form is open in, such as Outside and an account of another wallet
+       */
+      noWalletSide: 'Eine Seite muss ein Konto dieses Wallets sein',
+      /**
+       * Message shown under a side of a transfer when the user picks an account of the wallet that holds the transfer's other side, while that side hasn't downloaded to this device
+       */
+      peerNotLoaded:
+        'Die andere Seite in diesem Wallet ist noch nicht heruntergeladen, versuchen Sie es online erneut',
+      /**
+       * Message shown under the second side of a transfer that would become a planned payment, when one side is an account of another wallet
+       */
+      plannedOtherWallet:
+        'Eine geplante Umbuchung kann noch kein anderes Wallet nutzen',
+      /**
+       * Label above the account a transfer takes money from, when that account is in another of the user's wallets, named {wallet}
+       */
+      fromWallet: 'Von {wallet}',
+      /**
+       * Label above the account a transfer puts money into, when that account is in another of the user's wallets, named {wallet}
+       */
+      toWallet: 'Auf „{wallet}“',
     },
     recordFormSchedule: {
       /**
@@ -2786,7 +3404,7 @@ export default {
        */
       iOwe: 'schulde ich',
       /**
-       * Accessible name and tooltip of the button removing a share
+       * Button at the bottom of the person picker of a split share, which removes the share
        */
       remove: 'Anteil entfernen',
       /**
@@ -3013,6 +3631,108 @@ export default {
       turnedOffDescription:
         'Sie können sie in den Einstellungen wieder einschalten oder neu starten.',
     },
+    paymentUnfiledModal: {
+      /**
+       * Title of the modal listing the Apple Pay payments the iPhone app could not record by itself, because the user did not pick an account for them in Shortcuts or the account is gone
+       */
+      title: 'Apple-Pay-Transaktionen',
+      /**
+       * Below the title of the modal listing the Apple Pay payments waiting for a wallet
+       */
+      description:
+        'Wählen Sie für jede Transaktion das Wallet, in dem sie erfasst werden soll.',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the list of wallets to record it in. Also the hidden name of that list
+       */
+      choose: 'Wallet wählen',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
+       */
+      record: 'Erfassen',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
+       */
+      discard: 'Verwerfen',
+      /**
+       * Title of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardTitle: 'Diese Transaktion verwerfen?',
+      /**
+       * Body of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardDescription: 'Sie wird weder erfasst noch erneut angeboten.',
+      /**
+       * Title of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeTitle: 'Diese Transaktionen später erfassen?',
+      /**
+       * Body of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeDescription:
+        '„Später“ listet sie beim nächsten Öffnen der App erneut auf. „Alle verwerfen“ löscht sie endgültig.',
+      /**
+       * Button keeping every Apple Pay payment of the list, to list them again the next time the app opens
+       */
+      later: 'Später',
+      /**
+       * Button dropping every Apple Pay payment of the list for good
+       */
+      discardAll: 'Alle verwerfen',
+      /**
+       * In place of the merchant of an Apple Pay payment, when the bank did not give one
+       */
+      noMerchant: 'Unbekannter Händler',
+      /**
+       * In place of the amount of an Apple Pay payment, when the bank did not give one
+       */
+      noAmount: 'Kein Betrag',
+    },
+    settingsApplePay: {
+      /**
+       * Title of the settings section, shown in the iPhone app only, about recording Apple Pay transactions through a Shortcuts automation
+       */
+      title: 'Apple Pay',
+      /**
+       * Text under the title of the Apple Pay section, followed by a "Learn more" link
+       */
+      description:
+        'Tragen Sie Apple-Pay-Transaktionen mit Kurzbefehle automatisch in naito Wallet ein.',
+      /**
+       * Button opening the ready-made automation in the Shortcuts app, or the steps to create it by hand. Also the title of those steps
+       */
+      add: 'Automatisierung hinzufügen',
+      /**
+       * Below the button adding the automation. Shortcuts adds every automation switched off
+       */
+      turnOn:
+        'Prüfen Sie in Kurzbefehle, welche Karten sie auslösen, und schalten Sie die Automatisierung dann ein.',
+      steps: {
+        /**
+         * First step of setting up the automation. Automation, Wallet and the + are named as in the Shortcuts app
+         */
+        trigger:
+          'Öffnen Sie in Kurzbefehle den Tab Automation, tippen Sie auf + und wählen Sie Wallet.',
+        /**
+         * Second step. "Run Immediately" is named as in the Shortcuts app
+         */
+        cards:
+          'Wählen Sie Ihre Karten und „Sofort ausführen“ und tippen Sie dann auf Weiter.',
+        /**
+         * Third step. "Add payment" and "Review payment" are the names of the app's actions in Shortcuts
+         */
+        action:
+          'Wählen Sie die naito-Wallet-Aktion „Zahlung hinzufügen“ zum stillen Erfassen oder „Zahlung prüfen“, um die App zu öffnen und zu bestätigen.',
+        /**
+         * Fourth step. "Shortcut Input", Amount, Merchant and "Card or Pass" are named as in the Shortcuts app
+         */
+        fields:
+          'Setzen Sie Betrag, Händler und Karte auf Betrag, Händler und Karte oder Pass der Kurzbefehl-Eingabe und wählen Sie das naito-Wallet-Konto.',
+      },
+      /**
+       * Button opening the Shortcuts app
+       */
+      open: 'Kurzbefehle öffnen',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3184,6 +3904,33 @@ export default {
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
       clear: 'Andere Datei wählen',
+      /**
+       * Label of the field of the wallet creation form choosing which set of categories the new wallet starts with
+       */
+      template: 'Kategorien',
+      /**
+       * Under the categories field of the wallet creation form. The set can't be swapped for another once the wallet exists, only edited
+       */
+      templateDescription:
+        'Die Kategorien, mit denen das Wallet startet. Sie können sie später bearbeiten',
+      /**
+       * Shown in the categories field of the wallet creation form once a backup of a wallet is chosen, which brings its own categories
+       */
+      templateFromFile: 'Aus der Datei',
+      templates: {
+        /**
+         * Option of the categories field of the wallet creation form: categories for personal finances, such as groceries or rent
+         */
+        personal: 'Privat',
+        /**
+         * Option of the categories field of the wallet creation form: categories for a business, such as sales revenue or payroll
+         */
+        business: 'Geschäftlich',
+        /**
+         * Option of the categories field of the wallet creation form: only the few categories every wallet needs, such as transfers
+         */
+        empty: 'Leer',
+      },
     },
     walletExportModal: {
       /**
@@ -3370,7 +4117,11 @@ export default {
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
-        mapping: 'Konten, Kategorien und Labels',
+        mapping: 'Zuordnung',
+        /**
+         * Title of the import modal while the user turns on or off what the import does on its own, such as finding recurring payments
+         */
+        smart: 'Smarte Optionen',
         /**
          * Title of the import modal while the user picks the rows to import
          */
@@ -3485,6 +4236,11 @@ export default {
       previewDescription:
         '{count} Zeile vom Anfang Ihrer Datei, damit Sie sehen, ob sie enthält, was Sie erwarten. | {count} Zeilen vom Anfang Ihrer Datei, damit Sie sehen, ob sie enthalten, was Sie erwarten.',
       /**
+       * Under the heading of the preview when the file has no more rows than the preview shows, so it lists all of them. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewAll:
+        'Die {count} Zeile Ihrer Datei, damit Sie sehen, ob sie enthält, was Sie erwarten. | Die {count} Zeilen Ihrer Datei, damit Sie sehen, ob sie enthalten, was Sie erwarten.',
+      /**
        * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
        */
       advanced: 'Erweitert',
@@ -3512,6 +4268,7 @@ export default {
         labels: 'Labels',
         currency: 'Währung',
         kind: 'Einnahme oder Ausgabe',
+        transfer: 'Umbuchung',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -3596,6 +4353,34 @@ export default {
        */
       ignore: 'Ignorieren',
     },
+    importRecurring: {
+      /**
+       * Label of the switch that turns the recurring payments found in the file into planned payments
+       */
+      label: 'Wiederkehrende Zahlungen erkennen',
+      /**
+       * Button opening the list of recurring payments found, when all are kept. The number found is interpolated as {n}
+       */
+      detected: '{n} erkannt | {n} erkannt',
+      /**
+       * Button opening the list of recurring payments found, when the user left some out. The number kept is interpolated as {selected}, the number found as {n}
+       */
+      selected: '{selected}/{n} ausgewählt | {selected}/{n} ausgewählt',
+      /**
+       * Title of the picker listing every recurring payment found, where the user picks those to keep
+       */
+      title: 'Wiederkehrende Zahlungen',
+    },
+    importRecurringRow: {
+      /**
+       * Under a recurring payment found, in place of how often it repeats, when the user turned off the option: its payments are imported as records, without a planned payment
+       */
+      individual: 'Einzelne Buchungen',
+      /**
+       * Under a recurring payment found, how many payments it holds, interpolated as {n}, and the date of the first one as {date}
+       */
+      payments: '{n} Zahlung seit {date} | {n} Zahlungen seit {date}',
+    },
     importRows: {
       tabs: {
         toImport: 'Zum Importieren',
@@ -3644,6 +4429,10 @@ export default {
        * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
        */
       validates: 'Zahlt {planned}',
+      /**
+       * Badge on a row that is one payment of a recurring payment the import found. It is imported as a record linked to a new planned payment
+       */
+      recurring: 'Wiederkehrend',
       /**
        * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
        */
@@ -4372,7 +5161,7 @@ export default {
       openPaymentPage: 'Zahlungsseite öffnen',
       status: {
         /**
-         * Note on a recurring card deposit whose renewal charge failed. We try again a few times
+         * Note on a recurring card or TWINT deposit whose renewal charge failed. We try again a few times
          */
         chargeFailed: 'Wir konnten Ihre Zahlungsmethode nicht belasten.',
         /**
@@ -5306,25 +6095,55 @@ export default {
            */
           note: 'In der Schweiz mit TWINT zahlen',
         },
-        'postfinance-pay': {
+        visa: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'PostFinance Pay',
+          name: 'Visa',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: 'In der Schweiz mit Ihrem PostFinance-Konto zahlen',
+          note: 'Mit Visa bezahlen',
         },
-        card: {
+        mastercard: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'VISA / Mastercard',
+          name: 'Mastercard',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: 'Mit VISA oder Mastercard zahlen',
+          note: 'Mit Mastercard bezahlen',
+        },
+        'american-express': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'American Express',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'Mit American Express bezahlen',
+        },
+        alipay: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'Alipay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'Mit Alipay bezahlen',
+        },
+        'wechat-pay': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'WeChat Pay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'Mit WeChat Pay bezahlen',
         },
         btcpay: {
           /**
@@ -5419,7 +6238,7 @@ export default {
       save: 'Als PDF speichern',
       receipt: {
         /**
-         * Shown under the notice when the app couldn't confirm a card, TWINT or PostFinance Pay payment. {support} is a link to the support form, with the text of `support`
+         * Shown under the notice when the app couldn't confirm a payment made on a payment provider's page, such as by card or TWINT. {support} is a link to the support form, with the text of `support`
          */
         base: 'Aus technischen Gründen können Sie später in der App keine Quittung abrufen. Falls Sie eine brauchen, fragen Sie bitte {support}.',
         /**
@@ -5477,6 +6296,62 @@ export default {
        * Label of who received the payment: name, postal address and email
        */
       payee: 'Bezahlt an',
+    },
+  },
+  iosShortcuts: {
+    addPayment: {
+      /**
+       * Name of the Shortcuts action that records a payment without opening the app, typically run by an automation when the user pays with a card in Apple Wallet
+       */
+      title: 'Zahlung hinzufügen',
+      /**
+       * Description of the Shortcuts action that records a payment without opening the app
+       */
+      description:
+        'Erfasst eine Zahlung in naito Wallet, ohne die App zu öffnen.',
+    },
+    reviewPayment: {
+      /**
+       * Name of the Shortcuts action that opens the app with a new record filled in from a payment, for the user to check and save
+       */
+      title: 'Zahlung prüfen',
+      /**
+       * Description of the Shortcuts action that opens the app with a new record filled in from a payment
+       */
+      description:
+        'Öffnet naito Wallet mit Ihrer Zahlung vorausgefüllt, damit Sie sie bearbeiten oder bestätigen können.',
+    },
+    parameters: {
+      /**
+       * Label of the Shortcuts actions' field for the amount paid
+       */
+      amount: 'Betrag',
+      /**
+       * Label of the Shortcuts actions' field for the currency of the amount paid
+       */
+      currency: 'Währung',
+      /**
+       * Label of the Shortcuts actions' field for the shop or person paid
+       */
+      merchant: 'Händler',
+      /**
+       * Label of the Shortcuts actions' field for the name of the card paid with, as Apple Wallet gives it
+       */
+      card: 'Karte',
+      /**
+       * Label of the Shortcuts actions' field for the app account the payment is recorded in. Also the name Shortcuts gives to this kind of value
+       */
+      account: 'Konto',
+    },
+    accounts: {
+      /**
+       * Choice of the account field that lets the user pick the account in the app instead
+       */
+      other: 'Andere',
+      /**
+       * Name shown for an account an automation was set up with, which the app no longer lists, for example because it was deleted
+       */
+      unknown: 'Unbekanntes Konto',
     },
   },
 } as const

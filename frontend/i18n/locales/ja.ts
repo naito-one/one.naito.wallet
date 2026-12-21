@@ -162,9 +162,9 @@ export default {
        */
       borrowed: '{payee}さんに返済予定',
       /**
-       * What a debt that is settled or was closed says under the payee's name
+       * What a debt that is settled or was closed says, in the debts list. The payee's name is interpolated as {payee}
        */
-      closed: '精算済み',
+      closed: '{payee}さんと精算済み',
     },
     translationNotice: {
       /**
@@ -247,11 +247,33 @@ export default {
     samePayee:
       '同じ支払先「{payee}」の他の{count}件の記録も「{category}」に設定しますか?',
     /**
-     * Button accepting the offer to give the picked category to the other records of the same payee
+     * Offer shown after the user picks a category for a record, when planned payments of the same {payee}, with money going the same way, would take {category} too. {what} is `plannedPayments`, or `recordsAndPlanned` when other records would too
+     */
+    samePayeeAlso:
+      '同じ支払先「{payee}」の{what}も「{category}」に設定しますか?',
+    /**
+     * In `samePayeeAlso`, the other records that would take the category. The number is interpolated as {count}
+     */
+    otherRecords: '他の{count}件の記録',
+    /**
+     * In `samePayeeAlso`, the planned payments that would take the category. The number is interpolated as {count}
+     */
+    plannedPayments: '他の{count}件の予定支払い',
+    /**
+     * In `samePayeeAlso`, when both other records and planned payments would take the category. {records} is `otherRecords`, {planned} is `plannedPayments`
+     */
+    recordsAndPlanned: '{records}と{planned}',
+    /**
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     */
+    renameSamePayee:
+      '他の{count}件の項目でも「{from}」を「{to}」に変更しますか?',
+    /**
+     * Button accepting the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     acceptSamePayee: 'はい',
     /**
-     * Button dismissing the offer to give the picked category to the other records of the same payee
+     * Button dismissing the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     declineSamePayee: 'いいえ',
     offlineTrialEnded: {
@@ -416,16 +438,16 @@ export default {
        * Title of the error notification shown when deleting the account fails
        */
       failed: 'アカウントを削除できませんでした',
-      cardNotDeleted: {
+      paymentMethodNotDeleted: {
         /**
-         * Title of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Title of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
-        title: 'カードが保存されたままの可能性があります',
+        title: 'お支払い方法が保存されたままの可能性があります',
         /**
-         * Description of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Description of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
         description:
-          'アカウントは削除されましたが、定期払い用に保存されたカードを削除できませんでした。引き続き削除を試みます。今後の請求を確実に止めたい場合はご連絡ください。',
+          'アカウントは削除されましたが、定期支払い用に保存されたお支払い方法を削除できませんでした。引き続き削除を試みます。今後請求されないことを確実にしたい場合は、ご連絡ください。',
       },
       subscriptionNotCancelled: {
         /**
@@ -783,6 +805,22 @@ export default {
      */
     transferOutside: '外部への振替',
     /**
+     * Shown in the record list in place of the category of a transfer sending money to another of the user's wallets, named {wallet}
+     */
+    transferToWallet: '「{wallet}」への振替',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another of the user's wallets, named {wallet}
+     */
+    transferFromWallet: '「{wallet}」からの振替',
+    /**
+     * Shown in the record list in place of the category of a transfer sending money to another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferToOtherWallet: '別のウォレットへの振替',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferFromOtherWallet: '別のウォレットからの振替',
+    /**
      * Option offered on both sides of a transfer, standing for somewhere the wallet does not track, so that money can be moved in from or out to it
      */
     outside: '外部',
@@ -878,6 +916,31 @@ export default {
        */
       body: '承認すると記録になります。「自動承認」なら、自動的に記録されます。',
     },
+    paymentsRecorded: {
+      /**
+       * Title of the notification shown when the iPhone app opens and records the Apple Pay transactions the Shortcuts automation queued since. The count is interpolated as {n}, and the name of the wallet they were recorded in as {wallet}
+       */
+      title: '不在中に{n}件のApple Pay取引を「{wallet}」に記録しました',
+      /**
+       * Button of that notification, opening the records page filtered to the recorded transactions
+       */
+      show: '表示',
+    },
+    paymentsTip: {
+      /**
+       * Title of the notification shown once in the iPhone app, after the user typed an expense by hand, suggesting the Apple Pay automation
+       */
+      title: 'Apple Payの自動化',
+      /**
+       * Text of the notification suggesting the Apple Pay automation
+       */
+      description:
+        'ショートカットを使えば、Apple Payの取引をnaito Walletに自動で入力できます。',
+      /**
+       * Button of that notification, opening the Apple Pay section of the settings
+       */
+      setUp: '設定する',
+    },
     categoriesLabelsTip: {
       /**
        * Title of the tip shown the first time the user opens the categories page or the labels page
@@ -887,6 +950,494 @@ export default {
        * Text of the tip on the categories and labels pages. A record has one category and any number of labels
        */
       body: 'カテゴリは記録を分類します。ラベルは旅行やプロジェクト、習慣など、カテゴリをまたいで記録に付けることができます。',
+    },
+  },
+  categories: {
+    required: {
+      /**
+       * Name of the category of transfers between accounts
+       */
+      transfers: '振替',
+      /**
+       * Name of the category of opening balances and balance corrections
+       */
+      adjustments: '調整',
+      /**
+       * Name of the category of debt records where money leaves the wallet, such as lending or repaying
+       */
+      loanInterests: '貸付・利息',
+      /**
+       * Name of the category of debt records where money arrives, such as borrowing or being repaid
+       */
+      lendingRenting: '借入・賃借',
+      /**
+       * Name of the category of records nobody categorised yet, such as imported ones
+       */
+      missing: '未分類',
+    },
+    personal: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      foodDrinks: '飲食',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      barCafe: 'バー・カフェ',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      groceries: '食料品',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      restaurantFastFood: 'レストラン・ファストフード',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      shopping: '買い物',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      clothesShoes: '衣類・靴',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      electronicsAccessories: '電子機器・アクセサリー',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      homeGarden: '住まい・庭',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      petsAnimals: 'ペット・動物',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      stationeryTools: '文房具・工具',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      housing: '住居',
+      /**
+       * Name of a category, under "Housing"
+       */
+      energyUtilities: '光熱費',
+      /**
+       * Name of a category, under "Housing"
+       */
+      maintenanceRepairs: 'メンテナンス・修理',
+      /**
+       * Name of a category, under "Housing"
+       */
+      mortgage: '住宅ローン',
+      /**
+       * Name of a category, under "Housing"
+       */
+      propertyInsurance: '住宅保険',
+      /**
+       * Name of a category, under "Housing"
+       */
+      rent: '家賃',
+      /**
+       * Name of a category, under "Housing"
+       */
+      services: 'サービス',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      transportation: '交通',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      businessTrips: '出張',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      longDistance: '長距離移動',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      publicTransport: '公共交通機関',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      taxi: 'タクシー',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      vehicle: '車両',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      fuelElectricity: '燃料・電気',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      leasing: 'リース',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      parking: '駐車場',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      rentals: 'レンタル',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleInsurance: '車両保険',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleMaintenance: '車両のメンテナンス',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      lifeEntertainment: '生活・娯楽',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      activeSportFitness: 'スポーツ・フィットネス',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      booksAudioSubscriptions: '本・音声・定期購読',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      charityGifts: '寄付・贈り物',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      cultureSportEvents: '文化・スポーツイベント',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      educationDevelopment: '教育・自己啓発',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      healthCareDoctor: '医療・診察',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      hobbies: '趣味',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      holidayTripsHotels: '休暇・旅行・ホテル',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lifeEvents: '冠婚葬祭',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lotteryGambling: '宝くじ・ギャンブル',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      tvStreaming: 'テレビ・配信',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      wellnessBeauty: '健康・美容',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      communicationPc: '通信・PC',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      internet: 'インターネット',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      phoneCellPhone: '電話・携帯電話',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      postalServices: '郵便サービス',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      softwareAppsGames: 'ソフトウェア・アプリ・ゲーム',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      financialExpenses: '金融費用',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      advisory: '相談料',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      chargesFees: '手数料',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      fines: '罰金',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      insurances: '保険',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      taxes: '税金',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      investments: '投資',
+      /**
+       * Name of a category, under "Investments"
+       */
+      collections: 'コレクション',
+      /**
+       * Name of a category, under "Investments"
+       */
+      financialInvestments: '金融投資',
+      /**
+       * Name of a category, under "Investments"
+       */
+      realty: '不動産',
+      /**
+       * Name of a category, under "Investments"
+       */
+      savings: '貯蓄',
+      /**
+       * Name of a category, under "Investments"
+       */
+      vehiclesChattels: '車両・動産',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      income: '収入',
+      /**
+       * Name of a category, under "Income"
+       */
+      checksCoupons: '小切手・クーポン',
+      /**
+       * Name of a category, under "Income"
+       */
+      duesGrants: '会費・助成金',
+      /**
+       * Name of a category, under "Income"
+       */
+      gifts: '贈与',
+      /**
+       * Name of a category, under "Income"
+       */
+      interestsDividends: '利息・配当',
+      /**
+       * Name of a category, under "Income"
+       */
+      incomeLotteryGambling: '宝くじ・ギャンブル',
+      /**
+       * Name of a category, under "Income"
+       */
+      refunds: '還付・返金(税金、購入)',
+      /**
+       * Name of a category, under "Income"
+       */
+      rentalIncome: '賃貸収入',
+      /**
+       * Name of a category, under "Income"
+       */
+      sale: '売却',
+      /**
+       * Name of a category, under "Income"
+       */
+      wageInvoices: '給与・請求',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      others: 'その他',
+    },
+    business: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      salesRevenue: '売上',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      products: '商品',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      services: 'サービス',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherRevenue: 'その他の収益',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      interestCapitalGains: '利息・譲渡益',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      miscellaneousRevenue: '雑収入',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      refunds: '還付(税金)',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      newFunding: '新規調達',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newEquityInvestments: '新規の出資',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newNotesBonds: '新規の手形・社債',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      spaceEquipment: '場所・設備',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      equipmentRent: '設備の賃借・リース',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      repairsMaintenance: '修理・メンテナンス',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      spaceRent: '場所の賃料',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      utilities: '光熱費',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      payrollTravel: '人件費・出張',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      contractors: '外注先',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      educationTeamEvents: '研修・チームイベント',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      employees: '従業員',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      travelExpenses: '出張費',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      inventoryPurchase: '仕入れ',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      goodsForSale: '販売用商品',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      material: '材料',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      otherSupplies: 'その他の消耗品',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      parts: '部品',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      operationalServices: '業務サービス',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      customerServices: 'カスタマーサービス',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      logisticsServices: '物流サービス',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      marketingSalesServices: 'マーケティング・営業サービス',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      operationsComputingServices: '運用・IT サービス',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      otherKeyServices: 'その他の主要サービス',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherBillsCharges: 'その他の請求・費用',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      accountingLegalServices: '会計・法務サービス',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      interestChargesInsurance: '利息・手数料・保険',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      otherAdminExpenses: 'その他の管理費',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      softwareTelecom: 'ソフトウェア・通信',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      taxes: '税金',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      loansRepayment: '借入の返済',
+      /**
+       * Name of a category, under "Loans repayment"
+       */
+      notesBonds: '手形・社債',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      assetsPurchase: '資産の購入',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      equipmentTools: '設備・工具',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      informationTechnology: '情報技術',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      licences: 'ライセンス',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      machinesVehicles: '機械・車両',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      propertyFurniture: '不動産・家具',
     },
   },
   pages: {
@@ -2129,6 +2680,10 @@ export default {
        */
       parentColor: '親カテゴリの色を使う',
       /**
+       * Button inside the name field of the category form, shown when the user renamed one of the categories the wallet started with. Gives it back its default name, which then follows the app's language
+       */
+      defaultName: '既定の名前を使う',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'カテゴリを保存できませんでした',
@@ -2417,6 +2972,23 @@ export default {
        * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: '新しい記録',
+      /**
+       * Title of the question shown when the user closes, without saving, the record form the iPhone app filled from an Apple Pay payment
+       */
+      paymentClosedTitle: 'この取引はあとで記録しますか?',
+      /**
+       * Body of the question shown when the user closes, without saving, the record form filled from an Apple Pay payment
+       */
+      paymentClosedDescription:
+        '「あとで」を選ぶと、次回アプリを開いたときにこのApple Pay取引が再び表示されます。「破棄」を選ぶと完全に削除されます。',
+      /**
+       * Button keeping the Apple Pay payment, to offer it again the next time the app opens
+       */
+      later: 'あとで',
+      /**
+       * Button dropping the Apple Pay payment for good
+       */
+      discard: '破棄',
     },
     recordFilter: {
       /**
@@ -2507,6 +3079,26 @@ export default {
        * Title and submit button of the form when the new entry creates a debt and is a planned payment at the same time
        */
       createDebtAndPlanned: '債務と予定支払いを作成',
+      /**
+       * Offer shown after the user edited a transfer whose other side is in their wallet {wallet}, when that side now has another date or amount. Accepting gives it the date, and the amount when both accounts have the same currency
+       */
+      matchPeer: '「{wallet}」のもう一方の記録も合わせて更新しますか?',
+      /**
+       * Button accepting the offer to update the other side of a transfer in another wallet
+       */
+      acceptMatchPeer: '更新',
+      /**
+       * Offer shown after the user deleted a transfer whose other side is in their wallet {wallet}, or sent it somewhere else. Accepting deletes that other side
+       */
+      deletePeer: '「{wallet}」のもう一方の記録も削除しますか?',
+      /**
+       * Button accepting the offer to delete the other side of a transfer in another wallet
+       */
+      acceptDeletePeer: '削除',
+      /**
+       * Button dismissing the offer to update or delete the other side of a transfer in another wallet
+       */
+      declinePeer: '残す',
       /**
        * Placeholder of the payee field of the record form
        */
@@ -2632,6 +3224,10 @@ export default {
        * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
        */
       transferRate: '為替レート',
+      /**
+       * Tooltip of the amount of the other side of a transfer to another of the user's wallets, named {wallet}, when the user clicks it. That amount can only be changed in that wallet
+       */
+      peerAmount: 'この金額は「{wallet}」で変更してください',
     },
     recordFormSides: {
       /**
@@ -2646,6 +3242,27 @@ export default {
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
       sameSide: '振替の反対側を選んでください',
+      /**
+       * Message shown under the second side of a transfer when neither side is an account of the wallet the form is open in, such as Outside and an account of another wallet
+       */
+      noWalletSide: 'どちらか一方は、このウォレットの口座にしてください',
+      /**
+       * Message shown under a side of a transfer when the user picks an account of the wallet that holds the transfer's other side, while that side hasn't downloaded to this device
+       */
+      peerNotLoaded:
+        'このウォレット側の記録はまだダウンロードされていません。オンラインになってからもう一度お試しください',
+      /**
+       * Message shown under the second side of a transfer that would become a planned payment, when one side is an account of another wallet
+       */
+      plannedOtherWallet: '予定の振替では、まだ別のウォレットを使えません',
+      /**
+       * Label above the account a transfer takes money from, when that account is in another of the user's wallets, named {wallet}
+       */
+      fromWallet: '「{wallet}」から',
+      /**
+       * Label above the account a transfer puts money into, when that account is in another of the user's wallets, named {wallet}
+       */
+      toWallet: '「{wallet}」へ',
     },
     recordFormSchedule: {
       /**
@@ -2760,7 +3377,7 @@ export default {
        */
       iOwe: '自分が借りる',
       /**
-       * Accessible name and tooltip of the button removing a share
+       * Button at the bottom of the person picker of a split share, which removes the share
        */
       remove: '分担を削除',
       /**
@@ -2985,6 +3602,106 @@ export default {
        */
       turnedOffDescription: '設定で再度オンにするか、最初からやり直せます。',
     },
+    paymentUnfiledModal: {
+      /**
+       * Title of the modal listing the Apple Pay payments the iPhone app could not record by itself, because the user did not pick an account for them in Shortcuts or the account is gone
+       */
+      title: 'Apple Pay取引',
+      /**
+       * Below the title of the modal listing the Apple Pay payments waiting for a wallet
+       */
+      description: '各取引のウォレットを選ぶと記録されます。',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the list of wallets to record it in. Also the hidden name of that list
+       */
+      choose: 'ウォレットを選択',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
+       */
+      record: '記録',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
+       */
+      discard: '破棄',
+      /**
+       * Title of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardTitle: 'この取引を破棄しますか?',
+      /**
+       * Body of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardDescription: '記録されず、再び表示されることもありません。',
+      /**
+       * Title of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeTitle: 'これらの取引はあとで記録しますか?',
+      /**
+       * Body of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeDescription:
+        '「あとで」を選ぶと、次回アプリを開いたときに再び一覧に表示されます。「すべて破棄」を選ぶと完全に削除されます。',
+      /**
+       * Button keeping every Apple Pay payment of the list, to list them again the next time the app opens
+       */
+      later: 'あとで',
+      /**
+       * Button dropping every Apple Pay payment of the list for good
+       */
+      discardAll: 'すべて破棄',
+      /**
+       * In place of the merchant of an Apple Pay payment, when the bank did not give one
+       */
+      noMerchant: '不明な店舗',
+      /**
+       * In place of the amount of an Apple Pay payment, when the bank did not give one
+       */
+      noAmount: '金額なし',
+    },
+    settingsApplePay: {
+      /**
+       * Title of the settings section, shown in the iPhone app only, about recording Apple Pay transactions through a Shortcuts automation
+       */
+      title: 'Apple Pay',
+      /**
+       * Text under the title of the Apple Pay section, followed by a "Learn more" link
+       */
+      description:
+        'ショートカットを使えば、Apple Payの取引をnaito Walletに自動で入力できます。',
+      /**
+       * Button opening the ready-made automation in the Shortcuts app, or the steps to create it by hand. Also the title of those steps
+       */
+      add: 'オートメーションを追加',
+      /**
+       * Below the button adding the automation. Shortcuts adds every automation switched off
+       */
+      turnOn:
+        'ショートカットで、実行するカードを確認してからオートメーションをオンにしてください。',
+      steps: {
+        /**
+         * First step of setting up the automation. Automation, Wallet and the + are named as in the Shortcuts app
+         */
+        trigger:
+          'ショートカットで「オートメーション」を開き、+をタップして「Wallet」を選びます。',
+        /**
+         * Second step. "Run Immediately" is named as in the Shortcuts app
+         */
+        cards: 'カードを選び、「即時実行」を選んでから「次へ」をタップします。',
+        /**
+         * Third step. "Add payment" and "Review payment" are the names of the app's actions in Shortcuts
+         */
+        action:
+          'naito Walletのアクションから、そのまま記録するなら「支払いを追加」、アプリを開いて承認するなら「支払いを確認」を選びます。',
+        /**
+         * Fourth step. "Shortcut Input", Amount, Merchant and "Card or Pass" are named as in the Shortcuts app
+         */
+        fields:
+          '金額、店舗、カードを、ショートカットの入力の金額、店舗、カードまたはパスに設定し、naito Walletの口座を選びます。',
+      },
+      /**
+       * Button opening the Shortcuts app
+       */
+      open: 'ショートカットを開く',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3153,6 +3870,33 @@ export default {
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
       clear: '別のファイルを選ぶ',
+      /**
+       * Label of the field of the wallet creation form choosing which set of categories the new wallet starts with
+       */
+      template: 'カテゴリ',
+      /**
+       * Under the categories field of the wallet creation form. The set can't be swapped for another once the wallet exists, only edited
+       */
+      templateDescription:
+        'ウォレットの開始時のカテゴリです。あとから編集できます',
+      /**
+       * Shown in the categories field of the wallet creation form once a backup of a wallet is chosen, which brings its own categories
+       */
+      templateFromFile: 'ファイルから',
+      templates: {
+        /**
+         * Option of the categories field of the wallet creation form: categories for personal finances, such as groceries or rent
+         */
+        personal: '個人',
+        /**
+         * Option of the categories field of the wallet creation form: categories for a business, such as sales revenue or payroll
+         */
+        business: 'ビジネス',
+        /**
+         * Option of the categories field of the wallet creation form: only the few categories every wallet needs, such as transfers
+         */
+        empty: '空',
+      },
     },
     walletExportModal: {
       /**
@@ -3337,7 +4081,11 @@ export default {
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
-        mapping: '口座・カテゴリ・ラベル',
+        mapping: '対応付け',
+        /**
+         * Title of the import modal while the user turns on or off what the import does on its own, such as finding recurring payments
+         */
+        smart: 'スマートオプション',
         /**
          * Title of the import modal while the user picks the rows to import
          */
@@ -3449,6 +4197,11 @@ export default {
       previewDescription:
         'ファイルの最初の{count}行です。内容が想定どおりか確認してください。',
       /**
+       * Under the heading of the preview when the file has no more rows than the preview shows, so it lists all of them. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewAll:
+        'ファイルの{count}行すべてです。内容が想定どおりか確認してください。',
+      /**
        * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
        */
       advanced: '詳細設定',
@@ -3476,6 +4229,7 @@ export default {
         labels: 'ラベル',
         currency: '通貨',
         kind: '収入か支出か',
+        transfer: '振替',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -3560,6 +4314,34 @@ export default {
        */
       ignore: '無視',
     },
+    importRecurring: {
+      /**
+       * Label of the switch that turns the recurring payments found in the file into planned payments
+       */
+      label: '繰り返しの支払いを検出',
+      /**
+       * Button opening the list of recurring payments found, when all are kept. The number found is interpolated as {n}
+       */
+      detected: '{n}件検出',
+      /**
+       * Button opening the list of recurring payments found, when the user left some out. The number kept is interpolated as {selected}, the number found as {n}
+       */
+      selected: '{n}件中{selected}件を選択',
+      /**
+       * Title of the picker listing every recurring payment found, where the user picks those to keep
+       */
+      title: '繰り返しの支払い',
+    },
+    importRecurringRow: {
+      /**
+       * Under a recurring payment found, in place of how often it repeats, when the user turned off the option: its payments are imported as records, without a planned payment
+       */
+      individual: '個別の記録',
+      /**
+       * Under a recurring payment found, how many payments it holds, interpolated as {n}, and the date of the first one as {date}
+       */
+      payments: '{date}以降の{n}件の支払い',
+    },
     importRows: {
       tabs: {
         toImport: 'インポート対象',
@@ -3608,6 +4390,10 @@ export default {
        * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
        */
       validates: '「{planned}」への支払い',
+      /**
+       * Badge on a row that is one payment of a recurring payment the import found. It is imported as a record linked to a new planned payment
+       */
+      recurring: '繰り返し',
       /**
        * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
        */
@@ -4330,7 +5116,7 @@ export default {
       openPaymentPage: '支払いページを開く',
       status: {
         /**
-         * Note on a recurring card deposit whose renewal charge failed. We try again a few times
+         * Note on a recurring card or TWINT deposit whose renewal charge failed. We try again a few times
          */
         chargeFailed: 'お支払い方法で請求できませんでした。',
         /**
@@ -5261,25 +6047,55 @@ export default {
            */
           note: 'スイス国内でTWINTで支払う',
         },
-        'postfinance-pay': {
+        visa: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'PostFinance Pay',
+          name: 'Visa',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: 'スイス国内でPostFinanceの口座で支払う',
+          note: 'Visaで支払う',
         },
-        card: {
+        mastercard: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'VISA / Mastercard',
+          name: 'Mastercard',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: 'VISAまたはMastercardで支払う',
+          note: 'Mastercardで支払う',
+        },
+        'american-express': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'American Express',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'American Expressで支払う',
+        },
+        alipay: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'Alipay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'Alipayで支払う',
+        },
+        'wechat-pay': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'WeChat Pay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'WeChat Payで支払う',
         },
         btcpay: {
           /**
@@ -5373,7 +6189,7 @@ export default {
       save: 'PDFで保存',
       receipt: {
         /**
-         * Shown under the notice when the app couldn't confirm a card, TWINT or PostFinance Pay payment. {support} is a link to the support form, with the text of `support`
+         * Shown under the notice when the app couldn't confirm a payment made on a payment provider's page, such as by card or TWINT. {support} is a link to the support form, with the text of `support`
          */
         base: '技術的な理由により、後からアプリで領収書を取得することはできません。必要な場合は{support}までお問い合わせください。',
         /**
@@ -5431,6 +6247,61 @@ export default {
        * Label of who received the payment: name, postal address and email
        */
       payee: '支払先',
+    },
+  },
+  iosShortcuts: {
+    addPayment: {
+      /**
+       * Name of the Shortcuts action that records a payment without opening the app, typically run by an automation when the user pays with a card in Apple Wallet
+       */
+      title: '支払いを追加',
+      /**
+       * Description of the Shortcuts action that records a payment without opening the app
+       */
+      description: 'アプリを開かずに、naito Walletに支払いを記録します。',
+    },
+    reviewPayment: {
+      /**
+       * Name of the Shortcuts action that opens the app with a new record filled in from a payment, for the user to check and save
+       */
+      title: '支払いを確認',
+      /**
+       * Description of the Shortcuts action that opens the app with a new record filled in from a payment
+       */
+      description:
+        '支払い内容が入力された状態でnaito Walletを開きます。編集や承認ができます。',
+    },
+    parameters: {
+      /**
+       * Label of the Shortcuts actions' field for the amount paid
+       */
+      amount: '金額',
+      /**
+       * Label of the Shortcuts actions' field for the currency of the amount paid
+       */
+      currency: '通貨',
+      /**
+       * Label of the Shortcuts actions' field for the shop or person paid
+       */
+      merchant: '店舗',
+      /**
+       * Label of the Shortcuts actions' field for the name of the card paid with, as Apple Wallet gives it
+       */
+      card: 'カード',
+      /**
+       * Label of the Shortcuts actions' field for the app account the payment is recorded in. Also the name Shortcuts gives to this kind of value
+       */
+      account: '口座',
+    },
+    accounts: {
+      /**
+       * Choice of the account field that lets the user pick the account in the app instead
+       */
+      other: 'その他',
+      /**
+       * Name shown for an account an automation was set up with, which the app no longer lists, for example because it was deleted
+       */
+      unknown: '不明な口座',
     },
   },
 } as const

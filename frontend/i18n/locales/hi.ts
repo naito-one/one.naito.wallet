@@ -160,9 +160,9 @@ export default {
        */
       borrowed: 'मुझ पर {payee} का बकाया',
       /**
-       * What a debt that is settled or was closed says under the payee's name
+       * What a debt that is settled or was closed says, in the debts list. The payee's name is interpolated as {payee}
        */
-      closed: 'चुकता',
+      closed: '{payee} के साथ चुकता',
     },
     translationNotice: {
       /**
@@ -245,11 +245,32 @@ export default {
     samePayee:
       'क्या "{payee}" की दूसरे रिकॉर्ड को भी "{category}" पर सेट करें? | क्या "{payee}" की बाकी {count} रिकॉर्ड को भी "{category}" पर सेट करें?',
     /**
-     * Button accepting the offer to give the picked category to the other records of the same payee
+     * Offer shown after the user picks a category for a record, when planned payments of the same {payee}, with money going the same way, would take {category} too. {what} is `plannedPayments`, or `recordsAndPlanned` when other records would too
+     */
+    samePayeeAlso: 'क्या "{payee}" वाले {what} को भी "{category}" पर सेट करें?',
+    /**
+     * In `samePayeeAlso`, the other records that would take the category. The number is interpolated as {count}
+     */
+    otherRecords: 'दूसरे रिकॉर्ड | बाकी {count} रिकॉर्ड',
+    /**
+     * In `samePayeeAlso`, the planned payments that would take the category. The number is interpolated as {count}
+     */
+    plannedPayments: 'नियोजित भुगतान | {count} नियोजित भुगतान',
+    /**
+     * In `samePayeeAlso`, when both other records and planned payments would take the category. {records} is `otherRecords`, {planned} is `plannedPayments`
+     */
+    recordsAndPlanned: '{records} और {planned}',
+    /**
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     */
+    renameSamePayee:
+      'क्या दूसरी प्रविष्टि में भी "{from}" का नाम बदलकर "{to}" करें? | क्या बाकी {count} प्रविष्टियों में भी "{from}" का नाम बदलकर "{to}" करें?',
+    /**
+     * Button accepting the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     acceptSamePayee: 'हाँ',
     /**
-     * Button dismissing the offer to give the picked category to the other records of the same payee
+     * Button dismissing the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     declineSamePayee: 'नहीं',
     offlineTrialEnded: {
@@ -414,16 +435,16 @@ export default {
        * Title of the error notification shown when deleting the account fails
        */
       failed: 'आपका खाता हटाया नहीं जा सका',
-      cardNotDeleted: {
+      paymentMethodNotDeleted: {
         /**
-         * Title of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Title of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
-        title: 'आपका कार्ड अब भी सहेजा हुआ हो सकता है',
+        title: 'आपकी भुगतान विधि अब भी सहेजी हो सकती है',
         /**
-         * Description of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Description of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
         description:
-          'आपका खाता हट गया है, लेकिन आवर्ती भुगतान के लिए सहेजा गया कार्ड हम हटा नहीं सके। हम कोशिश करते रहेंगे। यह पक्का करना चाहें कि उससे दोबारा शुल्क न लगे, तो हमसे संपर्क करें।',
+          'आपका खाता हट गया है, पर आपके आवर्ती भुगतान के लिए सहेजी भुगतान विधि हम नहीं हटा सके। हम कोशिश करते रहेंगे। पक्का करना हो कि उससे दोबारा शुल्क न लगे, तो हमसे संपर्क करें।',
       },
       subscriptionNotCancelled: {
         /**
@@ -784,6 +805,22 @@ export default {
      */
     transferOutside: 'बाहर ट्रांसफ़र',
     /**
+     * Shown in the record list in place of the category of a transfer sending money to another of the user's wallets, named {wallet}
+     */
+    transferToWallet: '"{wallet}" में ट्रांसफ़र',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another of the user's wallets, named {wallet}
+     */
+    transferFromWallet: '"{wallet}" से ट्रांसफ़र',
+    /**
+     * Shown in the record list in place of the category of a transfer sending money to another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferToOtherWallet: 'दूसरे वॉलेट में ट्रांसफ़र',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferFromOtherWallet: 'दूसरे वॉलेट से ट्रांसफ़र',
+    /**
      * Option offered on both sides of a transfer, standing for somewhere the wallet does not track, so that money can be moved in from or out to it
      */
     outside: 'बाहर',
@@ -879,6 +916,32 @@ export default {
        */
       body: 'जैसे ही आप इसे सत्यापित करेंगे यह रिकॉर्ड बन जाएगा, या "स्वतः सत्यापित करें" से अपने आप बन जाएगा।',
     },
+    paymentsRecorded: {
+      /**
+       * Title of the notification shown when the iPhone app opens and records the Apple Pay transactions the Shortcuts automation queued since. The count is interpolated as {n}, and the name of the wallet they were recorded in as {wallet}
+       */
+      title:
+        'आपकी गैरमौजूदगी में "{wallet}" में {n} Apple Pay लेन-देन दर्ज हुआ | आपकी गैरमौजूदगी में "{wallet}" में {n} Apple Pay लेन-देन दर्ज हुए',
+      /**
+       * Button of that notification, opening the records page filtered to the recorded transactions
+       */
+      show: 'दिखाएँ',
+    },
+    paymentsTip: {
+      /**
+       * Title of the notification shown once in the iPhone app, after the user typed an expense by hand, suggesting the Apple Pay automation
+       */
+      title: 'Apple Pay ऑटोमेशन',
+      /**
+       * Text of the notification suggesting the Apple Pay automation
+       */
+      description:
+        'शॉर्टकट्स से आप Apple Pay लेन-देन naito Wallet में अपने आप दर्ज कर सकते हैं।',
+      /**
+       * Button of that notification, opening the Apple Pay section of the settings
+       */
+      setUp: 'सेट अप करें',
+    },
     categoriesLabelsTip: {
       /**
        * Title of the tip shown the first time the user opens the categories page or the labels page
@@ -888,6 +951,494 @@ export default {
        * Text of the tip on the categories and labels pages. A record has one category and any number of labels
        */
       body: 'श्रेणियाँ रिकॉर्ड को छाँटती हैं। लेबल श्रेणियों के पार रिकॉर्ड के साथ चलते हैं, जैसे किसी यात्रा, प्रोजेक्ट या आदत के।',
+    },
+  },
+  categories: {
+    required: {
+      /**
+       * Name of the category of transfers between accounts
+       */
+      transfers: 'ट्रांसफ़र',
+      /**
+       * Name of the category of opening balances and balance corrections
+       */
+      adjustments: 'समायोजन',
+      /**
+       * Name of the category of debt records where money leaves the wallet, such as lending or repaying
+       */
+      loanInterests: 'ऋण, ब्याज',
+      /**
+       * Name of the category of debt records where money arrives, such as borrowing or being repaid
+       */
+      lendingRenting: 'उधार देना, किराये पर देना',
+      /**
+       * Name of the category of records nobody categorised yet, such as imported ones
+       */
+      missing: 'अवर्गीकृत',
+    },
+    personal: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      foodDrinks: 'खान-पान',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      barCafe: 'बार, कैफ़े',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      groceries: 'किराना',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      restaurantFastFood: 'रेस्टोरेंट, फ़ास्ट फ़ूड',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      shopping: 'खरीदारी',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      clothesShoes: 'कपड़े, जूते',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      electronicsAccessories: 'इलेक्ट्रॉनिक्स, एक्सेसरी',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      homeGarden: 'घर, बगीचा',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      petsAnimals: 'पालतू, जानवर',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      stationeryTools: 'स्टेशनरी, औज़ार',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      housing: 'आवास',
+      /**
+       * Name of a category, under "Housing"
+       */
+      energyUtilities: 'ऊर्जा, उपयोगिताएँ',
+      /**
+       * Name of a category, under "Housing"
+       */
+      maintenanceRepairs: 'रखरखाव, मरम्मत',
+      /**
+       * Name of a category, under "Housing"
+       */
+      mortgage: 'गृह ऋण',
+      /**
+       * Name of a category, under "Housing"
+       */
+      propertyInsurance: 'संपत्ति बीमा',
+      /**
+       * Name of a category, under "Housing"
+       */
+      rent: 'किराया',
+      /**
+       * Name of a category, under "Housing"
+       */
+      services: 'सेवाएँ',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      transportation: 'परिवहन',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      businessTrips: 'व्यावसायिक यात्राएँ',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      longDistance: 'लंबी दूरी',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      publicTransport: 'सार्वजनिक परिवहन',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      taxi: 'टैक्सी',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      vehicle: 'वाहन',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      fuelElectricity: 'ईंधन, बिजली',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      leasing: 'लीज़िंग',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      parking: 'पार्किंग',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      rentals: 'किराये पर वाहन',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleInsurance: 'वाहन बीमा',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleMaintenance: 'वाहन रखरखाव',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      lifeEntertainment: 'जीवन, मनोरंजन',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      activeSportFitness: 'खेल, फ़िटनेस',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      booksAudioSubscriptions: 'किताबें, ऑडियो, सब्सक्रिप्शन',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      charityGifts: 'दान, उपहार',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      cultureSportEvents: 'संस्कृति, खेल आयोजन',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      educationDevelopment: 'शिक्षा, विकास',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      healthCareDoctor: 'स्वास्थ्य सेवा, डॉक्टर',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      hobbies: 'शौक',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      holidayTripsHotels: 'छुट्टी, यात्राएँ, होटल',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lifeEvents: 'जीवन के आयोजन',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lotteryGambling: 'लॉटरी, जुआ',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      tvStreaming: 'टीवी, स्ट्रीमिंग',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      wellnessBeauty: 'सेहत, सौंदर्य',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      communicationPc: 'संचार, पीसी',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      internet: 'इंटरनेट',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      phoneCellPhone: 'फ़ोन, मोबाइल',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      postalServices: 'डाक सेवाएँ',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      softwareAppsGames: 'सॉफ़्टवेयर, ऐप, गेम',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      financialExpenses: 'वित्तीय खर्च',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      advisory: 'परामर्श',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      chargesFees: 'शुल्क, फ़ीस',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      fines: 'जुर्माने',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      insurances: 'बीमा',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      taxes: 'कर',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      investments: 'निवेश',
+      /**
+       * Name of a category, under "Investments"
+       */
+      collections: 'संग्रह',
+      /**
+       * Name of a category, under "Investments"
+       */
+      financialInvestments: 'वित्तीय निवेश',
+      /**
+       * Name of a category, under "Investments"
+       */
+      realty: 'अचल संपत्ति',
+      /**
+       * Name of a category, under "Investments"
+       */
+      savings: 'बचत',
+      /**
+       * Name of a category, under "Investments"
+       */
+      vehiclesChattels: 'वाहन, चल संपत्ति',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      income: 'आय',
+      /**
+       * Name of a category, under "Income"
+       */
+      checksCoupons: 'चेक, कूपन',
+      /**
+       * Name of a category, under "Income"
+       */
+      duesGrants: 'बकाया, अनुदान',
+      /**
+       * Name of a category, under "Income"
+       */
+      gifts: 'उपहार',
+      /**
+       * Name of a category, under "Income"
+       */
+      interestsDividends: 'ब्याज, लाभांश',
+      /**
+       * Name of a category, under "Income"
+       */
+      incomeLotteryGambling: 'लॉटरी, जुआ',
+      /**
+       * Name of a category, under "Income"
+       */
+      refunds: 'रिफ़ंड (कर, खरीद)',
+      /**
+       * Name of a category, under "Income"
+       */
+      rentalIncome: 'किराये की आय',
+      /**
+       * Name of a category, under "Income"
+       */
+      sale: 'बिक्री',
+      /**
+       * Name of a category, under "Income"
+       */
+      wageInvoices: 'वेतन, इनवॉइस',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      others: 'अन्य',
+    },
+    business: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      salesRevenue: 'बिक्री से आय',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      products: 'उत्पाद',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      services: 'सेवाएँ',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherRevenue: 'अन्य आय',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      interestCapitalGains: 'ब्याज, पूंजीगत लाभ',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      miscellaneousRevenue: 'विविध आय',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      refunds: 'रिफ़ंड (कर)',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      newFunding: 'नई फ़ंडिंग',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newEquityInvestments: 'नया इक्विटी निवेश',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newNotesBonds: 'नए नोट, बॉन्ड',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      spaceEquipment: 'जगह, उपकरण',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      equipmentRent: 'उपकरण किराया, लीज़िंग',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      repairsMaintenance: 'मरम्मत, रखरखाव',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      spaceRent: 'जगह का किराया',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      utilities: 'उपयोगिताएँ',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      payrollTravel: 'वेतन, यात्रा',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      contractors: 'ठेकेदार',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      educationTeamEvents: 'शिक्षा, टीम आयोजन',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      employees: 'कर्मचारी',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      travelExpenses: 'यात्रा खर्च',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      inventoryPurchase: 'माल की खरीद',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      goodsForSale: 'बिक्री का सामान',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      material: 'सामग्री',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      otherSupplies: 'अन्य आपूर्ति',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      parts: 'पुर्ज़े',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      operationalServices: 'परिचालन सेवाएँ',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      customerServices: 'ग्राहक सेवाएँ',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      logisticsServices: 'लॉजिस्टिक्स सेवाएँ',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      marketingSalesServices: 'मार्केटिंग, बिक्री सेवाएँ',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      operationsComputingServices: 'ऑपरेशन, कंप्यूटिंग सेवाएँ',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      otherKeyServices: 'अन्य मुख्य सेवाएँ',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherBillsCharges: 'अन्य बिल, शुल्क',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      accountingLegalServices: 'लेखा, कानूनी सेवाएँ',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      interestChargesInsurance: 'ब्याज, शुल्क, बीमा',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      otherAdminExpenses: 'अन्य प्रशासनिक खर्च',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      softwareTelecom: 'सॉफ़्टवेयर, दूरसंचार',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      taxes: 'कर',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      loansRepayment: 'ऋण चुकौती',
+      /**
+       * Name of a category, under "Loans repayment"
+       */
+      notesBonds: 'नोट, बॉन्ड',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      assetsPurchase: 'संपत्ति की खरीद',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      equipmentTools: 'उपकरण, औज़ार',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      informationTechnology: 'सूचना प्रौद्योगिकी',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      licences: 'लाइसेंस',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      machinesVehicles: 'मशीनें, वाहन',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      propertyFurniture: 'संपत्ति, फ़र्नीचर',
     },
   },
   pages: {
@@ -2132,6 +2683,10 @@ export default {
        */
       parentColor: 'ऊपरी श्रेणी का रंग इस्तेमाल करें',
       /**
+       * Button inside the name field of the category form, shown when the user renamed one of the categories the wallet started with. Gives it back its default name, which then follows the app's language
+       */
+      defaultName: 'डिफ़ॉल्ट नाम इस्तेमाल करें',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: 'श्रेणी सहेजी नहीं जा सकी',
@@ -2423,6 +2978,23 @@ export default {
        * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: 'नया रिकॉर्ड',
+      /**
+       * Title of the question shown when the user closes, without saving, the record form the iPhone app filled from an Apple Pay payment
+       */
+      paymentClosedTitle: 'यह लेन-देन बाद में दर्ज करें?',
+      /**
+       * Body of the question shown when the user closes, without saving, the record form filled from an Apple Pay payment
+       */
+      paymentClosedDescription:
+        '"बाद में" चुनने पर यह Apple Pay लेन-देन ऐप खोलने पर फिर दिखेगा। "छोड़ दें" इसे हमेशा के लिए हटा देता है।',
+      /**
+       * Button keeping the Apple Pay payment, to offer it again the next time the app opens
+       */
+      later: 'बाद में',
+      /**
+       * Button dropping the Apple Pay payment for good
+       */
+      discard: 'छोड़ दें',
     },
     recordFilter: {
       /**
@@ -2513,6 +3085,26 @@ export default {
        * Title and submit button of the form when the new entry creates a debt and is a planned payment at the same time
        */
       createDebtAndPlanned: 'उधार और नियोजित भुगतान बनाएँ',
+      /**
+       * Offer shown after the user edited a transfer whose other side is in their wallet {wallet}, when that side now has another date or amount. Accepting gives it the date, and the amount when both accounts have the same currency
+       */
+      matchPeer: '"{wallet}" में दूसरा हिस्सा भी इसके मुताबिक बदलें?',
+      /**
+       * Button accepting the offer to update the other side of a transfer in another wallet
+       */
+      acceptMatchPeer: 'बदलें',
+      /**
+       * Offer shown after the user deleted a transfer whose other side is in their wallet {wallet}, or sent it somewhere else. Accepting deletes that other side
+       */
+      deletePeer: '"{wallet}" में दूसरा हिस्सा भी हटाएँ?',
+      /**
+       * Button accepting the offer to delete the other side of a transfer in another wallet
+       */
+      acceptDeletePeer: 'हटाएँ',
+      /**
+       * Button dismissing the offer to update or delete the other side of a transfer in another wallet
+       */
+      declinePeer: 'रहने दें',
       /**
        * Placeholder of the payee field of the record form
        */
@@ -2637,6 +3229,10 @@ export default {
        * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
        */
       transferRate: 'विनिमय दर',
+      /**
+       * Tooltip of the amount of the other side of a transfer to another of the user's wallets, named {wallet}, when the user clicks it. That amount can only be changed in that wallet
+       */
+      peerAmount: '"{wallet}" में यह राशि बदलें',
     },
     recordFormSides: {
       /**
@@ -2651,6 +3247,28 @@ export default {
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
       sameSide: 'ट्रांसफ़र का दूसरा पक्ष होना चाहिए',
+      /**
+       * Message shown under the second side of a transfer when neither side is an account of the wallet the form is open in, such as Outside and an account of another wallet
+       */
+      noWalletSide: 'एक पक्ष इस वॉलेट का खाता होना चाहिए',
+      /**
+       * Message shown under a side of a transfer when the user picks an account of the wallet that holds the transfer's other side, while that side hasn't downloaded to this device
+       */
+      peerNotLoaded:
+        'इस वॉलेट में दूसरा हिस्सा अभी डाउनलोड नहीं हुआ है, ऑनलाइन होने पर फिर कोशिश करें',
+      /**
+       * Message shown under the second side of a transfer that would become a planned payment, when one side is an account of another wallet
+       */
+      plannedOtherWallet:
+        'नियोजित ट्रांसफ़र अभी दूसरे वॉलेट के साथ नहीं हो सकता',
+      /**
+       * Label above the account a transfer takes money from, when that account is in another of the user's wallets, named {wallet}
+       */
+      fromWallet: '{wallet} से',
+      /**
+       * Label above the account a transfer puts money into, when that account is in another of the user's wallets, named {wallet}
+       */
+      toWallet: '"{wallet}" में',
     },
     recordFormSchedule: {
       /**
@@ -2765,7 +3383,7 @@ export default {
        */
       iOwe: 'मुझे देना है',
       /**
-       * Accessible name and tooltip of the button removing a share
+       * Button at the bottom of the person picker of a split share, which removes the share
        */
       remove: 'हिस्सा हटाएँ',
       /**
@@ -2991,6 +3609,105 @@ export default {
       turnedOffDescription:
         'आप इसे सेटिंग्स में दोबारा चालू या फिर से शुरू कर सकते हैं।',
     },
+    paymentUnfiledModal: {
+      /**
+       * Title of the modal listing the Apple Pay payments the iPhone app could not record by itself, because the user did not pick an account for them in Shortcuts or the account is gone
+       */
+      title: 'Apple Pay लेन-देन',
+      /**
+       * Below the title of the modal listing the Apple Pay payments waiting for a wallet
+       */
+      description: 'दर्ज करने के लिए हर लेन-देन का वॉलेट चुनें।',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the list of wallets to record it in. Also the hidden name of that list
+       */
+      choose: 'वॉलेट चुनें',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
+       */
+      record: 'रिकॉर्ड करें',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
+       */
+      discard: 'छोड़ दें',
+      /**
+       * Title of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardTitle: 'यह लेन-देन छोड़ दें?',
+      /**
+       * Body of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardDescription: 'यह न दर्ज होगा, न दोबारा दिखेगा।',
+      /**
+       * Title of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeTitle: 'ये लेन-देन बाद में दर्ज करें?',
+      /**
+       * Body of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeDescription:
+        '"बाद में" चुनने पर ये ऐप खोलने पर फिर दिखेंगे। "सभी छोड़ दें" इन्हें हमेशा के लिए हटा देता है।',
+      /**
+       * Button keeping every Apple Pay payment of the list, to list them again the next time the app opens
+       */
+      later: 'बाद में',
+      /**
+       * Button dropping every Apple Pay payment of the list for good
+       */
+      discardAll: 'सभी छोड़ दें',
+      /**
+       * In place of the merchant of an Apple Pay payment, when the bank did not give one
+       */
+      noMerchant: 'अज्ञात विक्रेता',
+      /**
+       * In place of the amount of an Apple Pay payment, when the bank did not give one
+       */
+      noAmount: 'राशि नहीं',
+    },
+    settingsApplePay: {
+      /**
+       * Title of the settings section, shown in the iPhone app only, about recording Apple Pay transactions through a Shortcuts automation
+       */
+      title: 'Apple Pay',
+      /**
+       * Text under the title of the Apple Pay section, followed by a "Learn more" link
+       */
+      description:
+        'शॉर्टकट्स से Apple Pay लेन-देन naito Wallet में अपने आप दर्ज करें।',
+      /**
+       * Button opening the ready-made automation in the Shortcuts app, or the steps to create it by hand. Also the title of those steps
+       */
+      add: 'ऑटोमेशन जोड़ें',
+      /**
+       * Below the button adding the automation. Shortcuts adds every automation switched off
+       */
+      turnOn:
+        'शॉर्टकट्स में देखें कि कौन से कार्ड इसे चलाएँ, फिर ऑटोमेशन चालू करें।',
+      steps: {
+        /**
+         * First step of setting up the automation. Automation, Wallet and the + are named as in the Shortcuts app
+         */
+        trigger: 'शॉर्टकट्स में ऑटोमेशन खोलें, + पर टैप करें और वॉलेट चुनें।',
+        /**
+         * Second step. "Run Immediately" is named as in the Shortcuts app
+         */
+        cards: 'अपने कार्ड चुनें, तुरंत चलाएँ चुनें, फिर आगे पर टैप करें।',
+        /**
+         * Third step. "Add payment" and "Review payment" are the names of the app's actions in Shortcuts
+         */
+        action:
+          'naito Wallet की कार्रवाई "Add payment" चुनें ताकि भुगतान चुपचाप दर्ज हो, या "Review payment" ताकि ऐप खुले और आप उसे सत्यापित करें।',
+        /**
+         * Fourth step. "Shortcut Input", Amount, Merchant and "Card or Pass" are named as in the Shortcuts app
+         */
+        fields:
+          'राशि, विक्रेता और कार्ड को शॉर्टकट इनपुट की राशि, विक्रेता और कार्ड या पास पर सेट करें, और naito Wallet का खाता चुनें।',
+      },
+      /**
+       * Button opening the Shortcuts app
+       */
+      open: 'शॉर्टकट्स खोलें',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3160,6 +3877,33 @@ export default {
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
       clear: 'दूसरी फ़ाइल चुनें',
+      /**
+       * Label of the field of the wallet creation form choosing which set of categories the new wallet starts with
+       */
+      template: 'श्रेणियाँ',
+      /**
+       * Under the categories field of the wallet creation form. The set can't be swapped for another once the wallet exists, only edited
+       */
+      templateDescription:
+        'वॉलेट जिन श्रेणियों के साथ शुरू होता है। इन्हें बाद में बदला जा सकता है',
+      /**
+       * Shown in the categories field of the wallet creation form once a backup of a wallet is chosen, which brings its own categories
+       */
+      templateFromFile: 'फ़ाइल से',
+      templates: {
+        /**
+         * Option of the categories field of the wallet creation form: categories for personal finances, such as groceries or rent
+         */
+        personal: 'निजी',
+        /**
+         * Option of the categories field of the wallet creation form: categories for a business, such as sales revenue or payroll
+         */
+        business: 'व्यवसाय',
+        /**
+         * Option of the categories field of the wallet creation form: only the few categories every wallet needs, such as transfers
+         */
+        empty: 'खाली',
+      },
     },
     walletExportModal: {
       /**
@@ -3345,7 +4089,11 @@ export default {
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
-        mapping: 'खाते, श्रेणियाँ और लेबल',
+        mapping: 'मैपिंग',
+        /**
+         * Title of the import modal while the user turns on or off what the import does on its own, such as finding recurring payments
+         */
+        smart: 'स्मार्ट विकल्प',
         /**
          * Title of the import modal while the user picks the rows to import
          */
@@ -3458,6 +4206,11 @@ export default {
       previewDescription:
         'आपकी फ़ाइल की पहली {count} पंक्ति, यह जाँचने के लिए कि उसमें वही है जिसकी आपको उम्मीद है। | आपकी फ़ाइल की पहली {count} पंक्तियाँ, यह जाँचने के लिए कि उनमें वही है जिसकी आपको उम्मीद है।',
       /**
+       * Under the heading of the preview when the file has no more rows than the preview shows, so it lists all of them. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewAll:
+        'आपकी फ़ाइल की {count} पंक्ति, यह जाँचने के लिए कि उसमें वही है जिसकी आपको उम्मीद है। | आपकी फ़ाइल की सभी {count} पंक्तियाँ, यह जाँचने के लिए कि उनमें वही है जिसकी आपको उम्मीद है।',
+      /**
        * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
        */
       advanced: 'विस्तृत',
@@ -3485,6 +4238,7 @@ export default {
         labels: 'लेबल',
         currency: 'मुद्रा',
         kind: 'आय या खर्च',
+        transfer: 'ट्रांसफ़र',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -3569,6 +4323,34 @@ export default {
        */
       ignore: 'अनदेखा करें',
     },
+    importRecurring: {
+      /**
+       * Label of the switch that turns the recurring payments found in the file into planned payments
+       */
+      label: 'आवर्ती भुगतान पहचानें',
+      /**
+       * Button opening the list of recurring payments found, when all are kept. The number found is interpolated as {n}
+       */
+      detected: '{n} मिला | {n} मिले',
+      /**
+       * Button opening the list of recurring payments found, when the user left some out. The number kept is interpolated as {selected}, the number found as {n}
+       */
+      selected: '{selected}/{n} चुना गया | {selected}/{n} चुने गए',
+      /**
+       * Title of the picker listing every recurring payment found, where the user picks those to keep
+       */
+      title: 'आवर्ती भुगतान',
+    },
+    importRecurringRow: {
+      /**
+       * Under a recurring payment found, in place of how often it repeats, when the user turned off the option: its payments are imported as records, without a planned payment
+       */
+      individual: 'अलग-अलग रिकॉर्ड',
+      /**
+       * Under a recurring payment found, how many payments it holds, interpolated as {n}, and the date of the first one as {date}
+       */
+      payments: '{date} से {n} भुगतान | {date} से {n} भुगतान',
+    },
     importRows: {
       tabs: {
         toImport: 'इम्पोर्ट होने वाली',
@@ -3618,6 +4400,10 @@ export default {
        * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
        */
       validates: '{planned} का भुगतान',
+      /**
+       * Badge on a row that is one payment of a recurring payment the import found. It is imported as a record linked to a new planned payment
+       */
+      recurring: 'आवर्ती',
       /**
        * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
        */
@@ -4338,7 +5124,7 @@ export default {
       openPaymentPage: 'भुगतान पेज खोलें',
       status: {
         /**
-         * Note on a recurring card deposit whose renewal charge failed. We try again a few times
+         * Note on a recurring card or TWINT deposit whose renewal charge failed. We try again a few times
          */
         chargeFailed: 'हम आपकी भुगतान विधि से शुल्क नहीं ले सके।',
         /**
@@ -5272,25 +6058,55 @@ export default {
            */
           note: 'स्विट्ज़रलैंड में TWINT से भुगतान करें',
         },
-        'postfinance-pay': {
+        visa: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'PostFinance Pay',
+          name: 'Visa',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: 'स्विट्ज़रलैंड में अपने PostFinance खाते से भुगतान करें',
+          note: 'Visa से भुगतान करें',
         },
-        card: {
+        mastercard: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'VISA / Mastercard',
+          name: 'Mastercard',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: 'VISA या Mastercard से भुगतान करें',
+          note: 'Mastercard से भुगतान करें',
+        },
+        'american-express': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'American Express',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'American Express से भुगतान करें',
+        },
+        alipay: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'Alipay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'Alipay से भुगतान करें',
+        },
+        'wechat-pay': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'WeChat Pay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: 'WeChat Pay से भुगतान करें',
         },
         btcpay: {
           /**
@@ -5384,7 +6200,7 @@ export default {
       save: 'PDF के रूप में सहेजें',
       receipt: {
         /**
-         * Shown under the notice when the app couldn't confirm a card, TWINT or PostFinance Pay payment. {support} is a link to the support form, with the text of `support`
+         * Shown under the notice when the app couldn't confirm a payment made on a payment provider's page, such as by card or TWINT. {support} is a link to the support form, with the text of `support`
          */
         base: 'तकनीकी कारणों से, आप बाद में ऐप में रसीद नहीं पा सकेंगे। ज़रूरत हो तो {support} से माँगें।',
         /**
@@ -5442,6 +6258,61 @@ export default {
        * Label of who received the payment: name, postal address and email
        */
       payee: 'प्राप्तकर्ता',
+    },
+  },
+  iosShortcuts: {
+    addPayment: {
+      /**
+       * Name of the Shortcuts action that records a payment without opening the app, typically run by an automation when the user pays with a card in Apple Wallet
+       */
+      title: 'भुगतान जोड़ें',
+      /**
+       * Description of the Shortcuts action that records a payment without opening the app
+       */
+      description: 'ऐप खोले बिना naito Wallet में भुगतान दर्ज करता है।',
+    },
+    reviewPayment: {
+      /**
+       * Name of the Shortcuts action that opens the app with a new record filled in from a payment, for the user to check and save
+       */
+      title: 'भुगतान की समीक्षा करें',
+      /**
+       * Description of the Shortcuts action that opens the app with a new record filled in from a payment
+       */
+      description:
+        'naito Wallet को आपके भुगतान के साथ भरकर खोलता है, ताकि आप उसे संपादित या सत्यापित कर सकें।',
+    },
+    parameters: {
+      /**
+       * Label of the Shortcuts actions' field for the amount paid
+       */
+      amount: 'राशि',
+      /**
+       * Label of the Shortcuts actions' field for the currency of the amount paid
+       */
+      currency: 'मुद्रा',
+      /**
+       * Label of the Shortcuts actions' field for the shop or person paid
+       */
+      merchant: 'विक्रेता',
+      /**
+       * Label of the Shortcuts actions' field for the name of the card paid with, as Apple Wallet gives it
+       */
+      card: 'कार्ड',
+      /**
+       * Label of the Shortcuts actions' field for the app account the payment is recorded in. Also the name Shortcuts gives to this kind of value
+       */
+      account: 'खाता',
+    },
+    accounts: {
+      /**
+       * Choice of the account field that lets the user pick the account in the app instead
+       */
+      other: 'अन्य',
+      /**
+       * Name shown for an account an automation was set up with, which the app no longer lists, for example because it was deleted
+       */
+      unknown: 'अज्ञात खाता',
     },
   },
 } as const

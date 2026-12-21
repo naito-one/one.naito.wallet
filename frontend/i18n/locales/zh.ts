@@ -155,9 +155,9 @@ export default {
        */
       borrowed: '我欠{payee}',
       /**
-       * What a debt that is settled or was closed says under the payee's name
+       * What a debt that is settled or was closed says, in the debts list. The payee's name is interpolated as {payee}
        */
-      closed: '已结清',
+      closed: '已与{payee}结清',
     },
     translationNotice: {
       /**
@@ -238,11 +238,31 @@ export default {
      */
     samePayee: '是否也将“{payee}”的其他 {count} 条记录设为“{category}”？',
     /**
-     * Button accepting the offer to give the picked category to the other records of the same payee
+     * Offer shown after the user picks a category for a record, when planned payments of the same {payee}, with money going the same way, would take {category} too. {what} is `plannedPayments`, or `recordsAndPlanned` when other records would too
+     */
+    samePayeeAlso: '是否也将来自“{payee}”的{what}设为“{category}”？',
+    /**
+     * In `samePayeeAlso`, the other records that would take the category. The number is interpolated as {count}
+     */
+    otherRecords: '其他 {count} 条记录',
+    /**
+     * In `samePayeeAlso`, the planned payments that would take the category. The number is interpolated as {count}
+     */
+    plannedPayments: '{count} 笔计划付款',
+    /**
+     * In `samePayeeAlso`, when both other records and planned payments would take the category. {records} is `otherRecords`, {planned} is `plannedPayments`
+     */
+    recordsAndPlanned: '{records}和{planned}',
+    /**
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     */
+    renameSamePayee: '是否也将其他 {count} 个条目中的“{from}”改为“{to}”？',
+    /**
+     * Button accepting the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     acceptSamePayee: '是',
     /**
-     * Button dismissing the offer to give the picked category to the other records of the same payee
+     * Button dismissing the offer to give the picked category, or the new spelling, to the other records of the same payee
      */
     declineSamePayee: '否',
     offlineTrialEnded: {
@@ -405,16 +425,16 @@ export default {
        * Title of the error notification shown when deleting the account fails
        */
       failed: '删除账户失败',
-      cardNotDeleted: {
+      paymentMethodNotDeleted: {
         /**
-         * Title of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Title of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
-        title: '您的银行卡可能仍被保存',
+        title: '您的付款方式可能仍被保存',
         /**
-         * Description of the notification shown after the account was deleted, when the card stored for its recurring payment could not be deleted at the payment provider
+         * Description of the notification shown after the account was deleted, when the card or TWINT account saved for its recurring payment could not be deleted at the payment provider
          */
         description:
-          '您的账户已删除，但我们未能删除为循环付款保存的银行卡。我们会继续尝试。如需确保不再被扣款，请联系我们。',
+          '您的账户已删除，但我们未能删除为定期付款保存的付款方式。我们会继续尝试。如需确保不再被扣款，请联系我们。',
       },
       subscriptionNotCancelled: {
         /**
@@ -767,6 +787,22 @@ export default {
      */
     transferOutside: '外部转账',
     /**
+     * Shown in the record list in place of the category of a transfer sending money to another of the user's wallets, named {wallet}
+     */
+    transferToWallet: '转账至“{wallet}”',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another of the user's wallets, named {wallet}
+     */
+    transferFromWallet: '来自“{wallet}”的转账',
+    /**
+     * Shown in the record list in place of the category of a transfer sending money to another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferToOtherWallet: '转账至其他钱包',
+    /**
+     * Shown in the record list in place of the category of a transfer receiving money from another wallet this device doesn't hold, such as a personal wallet of the person who shared this one
+     */
+    transferFromOtherWallet: '来自其他钱包的转账',
+    /**
      * Option offered on both sides of a transfer, standing for somewhere the wallet does not track, so that money can be moved in from or out to it
      */
     outside: '外部',
@@ -861,6 +897,30 @@ export default {
        */
       body: '您确认后它就会变成一条记录；开启“自动确认”后则会自动生成。',
     },
+    paymentsRecorded: {
+      /**
+       * Title of the notification shown when the iPhone app opens and records the Apple Pay transactions the Shortcuts automation queued since. The count is interpolated as {n}, and the name of the wallet they were recorded in as {wallet}
+       */
+      title: '您离开期间，已在“{wallet}”中记录 {n} 笔 Apple Pay 交易',
+      /**
+       * Button of that notification, opening the records page filtered to the recorded transactions
+       */
+      show: '查看',
+    },
+    paymentsTip: {
+      /**
+       * Title of the notification shown once in the iPhone app, after the user typed an expense by hand, suggesting the Apple Pay automation
+       */
+      title: 'Apple Pay 自动化',
+      /**
+       * Text of the notification suggesting the Apple Pay automation
+       */
+      description: '借助快捷指令，可将 Apple Pay 交易自动录入 naito Wallet。',
+      /**
+       * Button of that notification, opening the Apple Pay section of the settings
+       */
+      setUp: '去设置',
+    },
     categoriesLabelsTip: {
       /**
        * Title of the tip shown the first time the user opens the categories page or the labels page
@@ -870,6 +930,494 @@ export default {
        * Text of the tip on the categories and labels pages. A record has one category and any number of labels
        */
       body: '分类用于归整记录。标签则可以跨分类跟随记录，比如一次旅行、一个项目或一种习惯。',
+    },
+  },
+  categories: {
+    required: {
+      /**
+       * Name of the category of transfers between accounts
+       */
+      transfers: '转账',
+      /**
+       * Name of the category of opening balances and balance corrections
+       */
+      adjustments: '调整',
+      /**
+       * Name of the category of debt records where money leaves the wallet, such as lending or repaying
+       */
+      loanInterests: '贷款、利息',
+      /**
+       * Name of the category of debt records where money arrives, such as borrowing or being repaid
+       */
+      lendingRenting: '借入、租出',
+      /**
+       * Name of the category of records nobody categorised yet, such as imported ones
+       */
+      missing: '未分类',
+    },
+    personal: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      foodDrinks: '餐饮',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      barCafe: '酒吧、咖啡馆',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      groceries: '日常采购',
+      /**
+       * Name of a category, under "Food, drinks"
+       */
+      restaurantFastFood: '餐厅、快餐',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      shopping: '购物',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      clothesShoes: '服饰、鞋靴',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      electronicsAccessories: '电子产品、配件',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      homeGarden: '家居、园艺',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      petsAnimals: '宠物、动物',
+      /**
+       * Name of a category, under "Shopping"
+       */
+      stationeryTools: '文具、工具',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      housing: '住房',
+      /**
+       * Name of a category, under "Housing"
+       */
+      energyUtilities: '能源、水电',
+      /**
+       * Name of a category, under "Housing"
+       */
+      maintenanceRepairs: '维护、维修',
+      /**
+       * Name of a category, under "Housing"
+       */
+      mortgage: '房贷',
+      /**
+       * Name of a category, under "Housing"
+       */
+      propertyInsurance: '财产保险',
+      /**
+       * Name of a category, under "Housing"
+       */
+      rent: '房租',
+      /**
+       * Name of a category, under "Housing"
+       */
+      services: '服务',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      transportation: '交通',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      businessTrips: '出差',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      longDistance: '长途',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      publicTransport: '公共交通',
+      /**
+       * Name of a category, under "Transportation"
+       */
+      taxi: '出租车',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      vehicle: '车辆',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      fuelElectricity: '燃油、电费',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      leasing: '租赁',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      parking: '停车',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      rentals: '租车',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleInsurance: '车辆保险',
+      /**
+       * Name of a category, under "Vehicle"
+       */
+      vehicleMaintenance: '车辆保养',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      lifeEntertainment: '生活、娱乐',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      activeSportFitness: '运动、健身',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      booksAudioSubscriptions: '图书、音频、订阅',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      charityGifts: '慈善、礼品',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      cultureSportEvents: '文化、体育活动',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      educationDevelopment: '教育、进修',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      healthCareDoctor: '医疗保健',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      hobbies: '兴趣爱好',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      holidayTripsHotels: '假期、旅行、酒店',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lifeEvents: '人生大事',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      lotteryGambling: '彩票、博彩',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      tvStreaming: '电视、流媒体',
+      /**
+       * Name of a category, under "Life, entertainement"
+       */
+      wellnessBeauty: '养生、美容',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      communicationPc: '通信、电脑',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      internet: '网络',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      phoneCellPhone: '电话、手机',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      postalServices: '邮政服务',
+      /**
+       * Name of a category, under "Communication, PC"
+       */
+      softwareAppsGames: '软件、应用、游戏',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      financialExpenses: '财务支出',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      advisory: '咨询',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      chargesFees: '手续费、费用',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      fines: '罚款',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      insurances: '保险',
+      /**
+       * Name of a category, under "Financial expenses"
+       */
+      taxes: '税费',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      investments: '投资',
+      /**
+       * Name of a category, under "Investments"
+       */
+      collections: '收藏品',
+      /**
+       * Name of a category, under "Investments"
+       */
+      financialInvestments: '金融投资',
+      /**
+       * Name of a category, under "Investments"
+       */
+      realty: '不动产',
+      /**
+       * Name of a category, under "Investments"
+       */
+      savings: '储蓄',
+      /**
+       * Name of a category, under "Investments"
+       */
+      vehiclesChattels: '车辆、动产',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      income: '收入',
+      /**
+       * Name of a category, under "Income"
+       */
+      checksCoupons: '支票、优惠券',
+      /**
+       * Name of a category, under "Income"
+       */
+      duesGrants: '会费、补助',
+      /**
+       * Name of a category, under "Income"
+       */
+      gifts: '礼金',
+      /**
+       * Name of a category, under "Income"
+       */
+      interestsDividends: '利息、股息',
+      /**
+       * Name of a category, under "Income"
+       */
+      incomeLotteryGambling: '彩票、博彩',
+      /**
+       * Name of a category, under "Income"
+       */
+      refunds: '退款（税款、购物）',
+      /**
+       * Name of a category, under "Income"
+       */
+      rentalIncome: '租金收入',
+      /**
+       * Name of a category, under "Income"
+       */
+      sale: '出售',
+      /**
+       * Name of a category, under "Income"
+       */
+      wageInvoices: '工资、发票',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      others: '其他',
+    },
+    business: {
+      /**
+       * Name of a category, at the root of the tree
+       */
+      salesRevenue: '销售收入',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      products: '产品',
+      /**
+       * Name of a category, under "Sales revenue"
+       */
+      services: '服务',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherRevenue: '其他收入',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      interestCapitalGains: '利息、资本收益',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      miscellaneousRevenue: '杂项收入',
+      /**
+       * Name of a category, under "Other revenue"
+       */
+      refunds: '退款（税款）',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      newFunding: '新增资金',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newEquityInvestments: '新增股权投资',
+      /**
+       * Name of a category, under "New funding"
+       */
+      newNotesBonds: '新增票据、债券',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      spaceEquipment: '场地、设备',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      equipmentRent: '设备租赁',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      repairsMaintenance: '维修、保养',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      spaceRent: '场地租金',
+      /**
+       * Name of a category, under "Space, equipment"
+       */
+      utilities: '水电费',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      payrollTravel: '薪酬、差旅',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      contractors: '外包人员',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      educationTeamEvents: '培训、团队活动',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      employees: '员工',
+      /**
+       * Name of a category, under "Payroll, travel"
+       */
+      travelExpenses: '差旅费',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      inventoryPurchase: '库存采购',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      goodsForSale: '待售商品',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      material: '材料',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      otherSupplies: '其他物资',
+      /**
+       * Name of a category, under "Inventory purchase"
+       */
+      parts: '零部件',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      operationalServices: '运营服务',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      customerServices: '客户服务',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      logisticsServices: '物流服务',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      marketingSalesServices: '营销、销售服务',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      operationsComputingServices: '运维、计算服务',
+      /**
+       * Name of a category, under "Operational services"
+       */
+      otherKeyServices: '其他关键服务',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      otherBillsCharges: '其他账单、费用',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      accountingLegalServices: '会计、法律服务',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      interestChargesInsurance: '利息、手续费、保险',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      otherAdminExpenses: '其他行政支出',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      softwareTelecom: '软件、电信',
+      /**
+       * Name of a category, under "Other bills, charges"
+       */
+      taxes: '税费',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      loansRepayment: '贷款还款',
+      /**
+       * Name of a category, under "Loans repayment"
+       */
+      notesBonds: '票据、债券',
+      /**
+       * Name of a category, at the root of the tree
+       */
+      assetsPurchase: '资产购置',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      equipmentTools: '设备、工具',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      informationTechnology: '信息技术',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      licences: '许可证',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      machinesVehicles: '机器、车辆',
+      /**
+       * Name of a category, under "Assets purchase"
+       */
+      propertyFurniture: '房产、家具',
     },
   },
   pages: {
@@ -2089,6 +2637,10 @@ export default {
        */
       parentColor: '使用上级的颜色',
       /**
+       * Button inside the name field of the category form, shown when the user renamed one of the categories the wallet started with. Gives it back its default name, which then follows the app's language
+       */
+      defaultName: '使用默认名称',
+      /**
        * Error toast shown when a category could not be saved
        */
       failed: '无法保存分类',
@@ -2377,6 +2929,23 @@ export default {
        * Tooltip and accessible name of the button that opens the menu offering to create a record or a transfer
        */
       open: '新记录',
+      /**
+       * Title of the question shown when the user closes, without saving, the record form the iPhone app filled from an Apple Pay payment
+       */
+      paymentClosedTitle: '稍后再记录这笔交易？',
+      /**
+       * Body of the question shown when the user closes, without saving, the record form filled from an Apple Pay payment
+       */
+      paymentClosedDescription:
+        '选择“稍后”，下次打开应用时会再次提示这笔 Apple Pay 交易；选择“放弃”则永久丢弃。',
+      /**
+       * Button keeping the Apple Pay payment, to offer it again the next time the app opens
+       */
+      later: '稍后',
+      /**
+       * Button dropping the Apple Pay payment for good
+       */
+      discard: '放弃',
     },
     recordFilter: {
       /**
@@ -2467,6 +3036,26 @@ export default {
        * Title and submit button of the form when the new entry creates a debt and is a planned payment at the same time
        */
       createDebtAndPlanned: '创建债务和计划付款',
+      /**
+       * Offer shown after the user edited a transfer whose other side is in their wallet {wallet}, when that side now has another date or amount. Accepting gives it the date, and the amount when both accounts have the same currency
+       */
+      matchPeer: '是否同步更新“{wallet}”中的另一方？',
+      /**
+       * Button accepting the offer to update the other side of a transfer in another wallet
+       */
+      acceptMatchPeer: '更新',
+      /**
+       * Offer shown after the user deleted a transfer whose other side is in their wallet {wallet}, or sent it somewhere else. Accepting deletes that other side
+       */
+      deletePeer: '是否也删除“{wallet}”中的另一方？',
+      /**
+       * Button accepting the offer to delete the other side of a transfer in another wallet
+       */
+      acceptDeletePeer: '删除',
+      /**
+       * Button dismissing the offer to update or delete the other side of a transfer in another wallet
+       */
+      declinePeer: '保留',
       /**
        * Placeholder of the payee field of the record form
        */
@@ -2591,6 +3180,10 @@ export default {
        * Label of the exchange rate of a transfer between accounts of different currencies: how much arrives for one unit sent. Changing it doesn't change the rate of the accounts
        */
       transferRate: '汇率',
+      /**
+       * Tooltip of the amount of the other side of a transfer to another of the user's wallets, named {wallet}, when the user clicks it. That amount can only be changed in that wallet
+       */
+      peerAmount: '请在“{wallet}”中更改此金额',
     },
     recordFormSides: {
       /**
@@ -2605,6 +3198,26 @@ export default {
        * Message shown under the second side of a transfer when it names the same thing as the first, which would move no money: the same account twice, or Outside on both sides
        */
       sameSide: '必须是转账的另一方',
+      /**
+       * Message shown under the second side of a transfer when neither side is an account of the wallet the form is open in, such as Outside and an account of another wallet
+       */
+      noWalletSide: '其中一方必须是此钱包的账户',
+      /**
+       * Message shown under a side of a transfer when the user picks an account of the wallet that holds the transfer's other side, while that side hasn't downloaded to this device
+       */
+      peerNotLoaded: '此钱包中的另一方尚未下载，请联网后重试',
+      /**
+       * Message shown under the second side of a transfer that would become a planned payment, when one side is an account of another wallet
+       */
+      plannedOtherWallet: '计划转账暂不支持其他钱包',
+      /**
+       * Label above the account a transfer takes money from, when that account is in another of the user's wallets, named {wallet}
+       */
+      fromWallet: '来自 {wallet}',
+      /**
+       * Label above the account a transfer puts money into, when that account is in another of the user's wallets, named {wallet}
+       */
+      toWallet: '转入“{wallet}”',
     },
     recordFormSchedule: {
       /**
@@ -2718,7 +3331,7 @@ export default {
        */
       iOwe: '我欠',
       /**
-       * Accessible name and tooltip of the button removing a share
+       * Button at the bottom of the person picker of a split share, which removes the share
        */
       remove: '移除分摊',
       /**
@@ -2943,6 +3556,103 @@ export default {
        */
       turnedOffDescription: '您可以在设置中重新开启或重新开始导览。',
     },
+    paymentUnfiledModal: {
+      /**
+       * Title of the modal listing the Apple Pay payments the iPhone app could not record by itself, because the user did not pick an account for them in Shortcuts or the account is gone
+       */
+      title: 'Apple Pay 交易',
+      /**
+       * Below the title of the modal listing the Apple Pay payments waiting for a wallet
+       */
+      description: '为每笔交易选择钱包，即可记录。',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the list of wallets to record it in. Also the hidden name of that list
+       */
+      choose: '选择钱包',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
+       */
+      record: '记录',
+      /**
+       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
+       */
+      discard: '放弃',
+      /**
+       * Title of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardTitle: '放弃这笔交易？',
+      /**
+       * Body of the confirmation before dropping one Apple Pay payment of the list
+       */
+      discardDescription: '它将不会被记录，也不会再次提示。',
+      /**
+       * Title of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeTitle: '稍后再记录这些交易？',
+      /**
+       * Body of the question shown when the user closes the list of Apple Pay payments waiting for a wallet
+       */
+      closeDescription:
+        '选择“稍后”，下次打开应用时会再次列出；选择“全部放弃”则永久丢弃。',
+      /**
+       * Button keeping every Apple Pay payment of the list, to list them again the next time the app opens
+       */
+      later: '稍后',
+      /**
+       * Button dropping every Apple Pay payment of the list for good
+       */
+      discardAll: '全部放弃',
+      /**
+       * In place of the merchant of an Apple Pay payment, when the bank did not give one
+       */
+      noMerchant: '未知商户',
+      /**
+       * In place of the amount of an Apple Pay payment, when the bank did not give one
+       */
+      noAmount: '无金额',
+    },
+    settingsApplePay: {
+      /**
+       * Title of the settings section, shown in the iPhone app only, about recording Apple Pay transactions through a Shortcuts automation
+       */
+      title: 'Apple Pay',
+      /**
+       * Text under the title of the Apple Pay section, followed by a "Learn more" link
+       */
+      description: '通过快捷指令，将 Apple Pay 交易自动录入 naito Wallet。',
+      /**
+       * Button opening the ready-made automation in the Shortcuts app, or the steps to create it by hand. Also the title of those steps
+       */
+      add: '添加自动化',
+      /**
+       * Below the button adding the automation. Shortcuts adds every automation switched off
+       */
+      turnOn: '请在快捷指令中确认运行的卡片，然后开启该自动化。',
+      steps: {
+        /**
+         * First step of setting up the automation. Automation, Wallet and the + are named as in the Shortcuts app
+         */
+        trigger: '在快捷指令中打开“自动化”，点按 +，然后选择“钱包”。',
+        /**
+         * Second step. "Run Immediately" is named as in the Shortcuts app
+         */
+        cards: '选择您的卡片，选择“立即运行”，然后点按“下一步”。',
+        /**
+         * Third step. "Add payment" and "Review payment" are the names of the app's actions in Shortcuts
+         */
+        action:
+          '选择 naito Wallet 操作“添加付款”以静默记录，或选择“查看付款”以打开应用并确认。',
+        /**
+         * Fourth step. "Shortcut Input", Amount, Merchant and "Card or Pass" are named as in the Shortcuts app
+         */
+        fields:
+          '将“金额”、“商户”和“卡片”设为快捷指令输入的“金额”、“商户”和“卡片或通行证”，并选择 naito Wallet 账户。',
+      },
+      /**
+       * Button opening the Shortcuts app
+       */
+      open: '打开快捷指令',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3108,6 +3818,32 @@ export default {
        * Tooltip of the button that forgets the chosen file, so another one can be chosen
        */
       clear: '选择其他文件',
+      /**
+       * Label of the field of the wallet creation form choosing which set of categories the new wallet starts with
+       */
+      template: '分类',
+      /**
+       * Under the categories field of the wallet creation form. The set can't be swapped for another once the wallet exists, only edited
+       */
+      templateDescription: '钱包初始使用的分类，之后可以编辑',
+      /**
+       * Shown in the categories field of the wallet creation form once a backup of a wallet is chosen, which brings its own categories
+       */
+      templateFromFile: '来自文件',
+      templates: {
+        /**
+         * Option of the categories field of the wallet creation form: categories for personal finances, such as groceries or rent
+         */
+        personal: '个人',
+        /**
+         * Option of the categories field of the wallet creation form: categories for a business, such as sales revenue or payroll
+         */
+        business: '企业',
+        /**
+         * Option of the categories field of the wallet creation form: only the few categories every wallet needs, such as transfers
+         */
+        empty: '空白',
+      },
     },
     walletExportModal: {
       /**
@@ -3289,7 +4025,11 @@ export default {
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
-        mapping: '账户、分类和标签',
+        mapping: '匹配',
+        /**
+         * Title of the import modal while the user turns on or off what the import does on its own, such as finding recurring payments
+         */
+        smart: '智能选项',
         /**
          * Title of the import modal while the user picks the rows to import
          */
@@ -3399,6 +4139,10 @@ export default {
        */
       previewDescription: '您文件的前 {count} 行，方便您确认内容是否符合预期。',
       /**
+       * Under the heading of the preview when the file has no more rows than the preview shows, so it lists all of them. The number of rows is interpolated as {count}. Branches are separated by pipes, one per plural form of the language, in the order its rule in i18n.config.ts returns them
+       */
+      previewAll: '您文件中的 {count} 行，请检查内容是否符合预期。',
+      /**
        * Button showing every setting of how we read the file: the sheet, the header row, the formats and what each column holds
        */
       advanced: '高级',
@@ -3426,6 +4170,7 @@ export default {
         labels: '标签',
         currency: '货币',
         kind: '收入或支出',
+        transfer: '转账',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -3510,6 +4255,34 @@ export default {
        */
       ignore: '忽略',
     },
+    importRecurring: {
+      /**
+       * Label of the switch that turns the recurring payments found in the file into planned payments
+       */
+      label: '识别重复付款',
+      /**
+       * Button opening the list of recurring payments found, when all are kept. The number found is interpolated as {n}
+       */
+      detected: '已识别 {n} 项',
+      /**
+       * Button opening the list of recurring payments found, when the user left some out. The number kept is interpolated as {selected}, the number found as {n}
+       */
+      selected: '已选 {selected}/{n} 项',
+      /**
+       * Title of the picker listing every recurring payment found, where the user picks those to keep
+       */
+      title: '重复付款',
+    },
+    importRecurringRow: {
+      /**
+       * Under a recurring payment found, in place of how often it repeats, when the user turned off the option: its payments are imported as records, without a planned payment
+       */
+      individual: '单独的记录',
+      /**
+       * Under a recurring payment found, how many payments it holds, interpolated as {n}, and the date of the first one as {date}
+       */
+      payments: '自 {date} 起共 {n} 笔付款',
+    },
     importRows: {
       tabs: {
         toImport: '待导入',
@@ -3557,6 +4330,10 @@ export default {
        * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
        */
       validates: '支付 {planned}',
+      /**
+       * Badge on a row that is one payment of a recurring payment the import found. It is imported as a record linked to a new planned payment
+       */
+      recurring: '重复付款',
       /**
        * Under a row that may duplicate an existing record, followed by that record's amount. The record's date is interpolated as {date}, its payee or description as {text}
        */
@@ -4262,7 +5039,7 @@ export default {
       openPaymentPage: '打开付款页面',
       status: {
         /**
-         * Note on a recurring card deposit whose renewal charge failed. We try again a few times
+         * Note on a recurring card or TWINT deposit whose renewal charge failed. We try again a few times
          */
         chargeFailed: '我们无法从您的付款方式扣款。',
         /**
@@ -5186,25 +5963,55 @@ export default {
            */
           note: '在瑞士使用 TWINT 付款',
         },
-        'postfinance-pay': {
+        visa: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'PostFinance Pay',
+          name: 'Visa',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: '在瑞士使用 PostFinance 账户付款',
+          note: '使用 Visa 付款',
         },
-        card: {
+        mastercard: {
           /**
            * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
            */
-          name: 'VISA / Mastercard',
+          name: 'Mastercard',
           /**
            * Shown in the deposit modal above the logos of the payment methods while this one is selected
            */
-          note: '使用 VISA 或 Mastercard 付款',
+          note: '使用 Mastercard 付款',
+        },
+        'american-express': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'American Express',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: '使用 American Express 付款',
+        },
+        alipay: {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'Alipay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: '使用支付宝付款',
+        },
+        'wechat-pay': {
+          /**
+           * Name of a payment method, shown as the tooltip of its logo in the deposit modal and in the submit button, which reads "Proceed with {method}". Brand name, don't translate
+           */
+          name: 'WeChat Pay',
+          /**
+           * Shown in the deposit modal above the logos of the payment methods while this one is selected
+           */
+          note: '使用微信支付付款',
         },
         btcpay: {
           /**
@@ -5295,7 +6102,7 @@ export default {
       save: '保存为 PDF',
       receipt: {
         /**
-         * Shown under the notice when the app couldn't confirm a card, TWINT or PostFinance Pay payment. {support} is a link to the support form, with the text of `support`
+         * Shown under the notice when the app couldn't confirm a payment made on a payment provider's page, such as by card or TWINT. {support} is a link to the support form, with the text of `support`
          */
         base: '出于技术原因，您之后无法在应用中获取收据。如需收据，请联系{support}。',
         /**
@@ -5353,6 +6160,60 @@ export default {
        * Label of who received the payment: name, postal address and email
        */
       payee: '收款方',
+    },
+  },
+  iosShortcuts: {
+    addPayment: {
+      /**
+       * Name of the Shortcuts action that records a payment without opening the app, typically run by an automation when the user pays with a card in Apple Wallet
+       */
+      title: '添加付款',
+      /**
+       * Description of the Shortcuts action that records a payment without opening the app
+       */
+      description: '无需打开应用，即可在 naito Wallet 中记录一笔付款。',
+    },
+    reviewPayment: {
+      /**
+       * Name of the Shortcuts action that opens the app with a new record filled in from a payment, for the user to check and save
+       */
+      title: '查看付款',
+      /**
+       * Description of the Shortcuts action that opens the app with a new record filled in from a payment
+       */
+      description: '打开 naito Wallet 并预填您的付款信息，供您编辑或确认。',
+    },
+    parameters: {
+      /**
+       * Label of the Shortcuts actions' field for the amount paid
+       */
+      amount: '金额',
+      /**
+       * Label of the Shortcuts actions' field for the currency of the amount paid
+       */
+      currency: '货币',
+      /**
+       * Label of the Shortcuts actions' field for the shop or person paid
+       */
+      merchant: '商户',
+      /**
+       * Label of the Shortcuts actions' field for the name of the card paid with, as Apple Wallet gives it
+       */
+      card: '卡片',
+      /**
+       * Label of the Shortcuts actions' field for the app account the payment is recorded in. Also the name Shortcuts gives to this kind of value
+       */
+      account: '账户',
+    },
+    accounts: {
+      /**
+       * Choice of the account field that lets the user pick the account in the app instead
+       */
+      other: '其他',
+      /**
+       * Name shown for an account an automation was set up with, which the app no longer lists, for example because it was deleted
+       */
+      unknown: '未知账户',
     },
   },
 } as const
