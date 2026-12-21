@@ -12,3 +12,13 @@ export const PGLITE_BREAKING_VERSION = '0.5'
  * Carries the PGlite breaking version that writes it. A newer version finds the older database to upgrade by its name
  */
 export const DB_NAME = `one.naito.wallet@${PGLITE_BREAKING_VERSION}`
+
+/**
+ * Arguments of `initdb` for a new database. 1 MB WAL files rather than 16 MB, since every flush that wrote anything rewrites the current one whole
+ */
+export const INITDB_PARAMS = ['--wal-segsize=1']
+
+/**
+ * Path the native apps serve the new database from, as a tarball, so their first boot skips `initdb`
+ */
+export const DATA_DIR_TARBALL = '/pglite-data.tar.gz'

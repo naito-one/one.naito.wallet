@@ -956,6 +956,22 @@ export default {
        */
       body: 'Las categorías ordenan los registros. Las etiquetas acompañan a los registros entre categorías, como un viaje, un proyecto o un hábito.',
     },
+    demo: {
+      kinds: {
+        /**
+         * Name of a demo wallet of made-up personal finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        personal: 'Personal',
+        /**
+         * Name of a demo wallet of a small business's made-up finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        business: 'Pequeño negocio',
+      },
+      /**
+       * Title of the error toast shown when a demo wallet could not be created
+       */
+      failed: 'No se pudo crear la cartera de demostración',
+    },
   },
   categories: {
     required: {
@@ -2525,6 +2541,10 @@ export default {
        */
       importTitle: 'Importar',
       /**
+       * Shown under the disabled file drop zone of a demo wallet, a wallet of made-up data
+       */
+      demo: 'Los datos de una cartera de demostración son inventados, así que no se puede importar nada en ella.',
+      /**
        * Under the import heading, saying which files the dropzone takes
        */
       importDescription:
@@ -3593,6 +3613,42 @@ export default {
        */
       continue: 'Continuar',
     },
+    unsupportedDeviceModal: {
+      /**
+       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
+       */
+      warningTitle: 'Dispositivo probablemente no compatible',
+      /**
+       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
+       */
+      warningDescription:
+        'Es probable que este dispositivo no tenga memoria suficiente para que la app funcione, y puede que no llegue a cargar.',
+      /**
+       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedTitle: 'Dispositivo no compatible',
+      /**
+       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedDescription:
+        'La app se cerró al cargar. Este dispositivo no tiene memoria suficiente.',
+      /**
+       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       */
+      firefox: 'Le recomendamos usar la app web en Firefox Mobile.',
+      /**
+       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       */
+      openWebApp: 'Abrir la app web',
+      /**
+       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
+       */
+      tryAnyway: 'Intentar de todos modos',
+      /**
+       * Button of the modal shown after the app closed while loading the local database, loading it again
+       */
+      tryAgain: 'Intentar de nuevo',
+    },
     tipHost: {
       /**
        * Accessible name of the button closing a tip, which then never shows again
@@ -3724,6 +3780,21 @@ export default {
        */
       open: 'Abrir Atajos',
     },
+    settingsDemoWallets: {
+      /**
+       * Title of the settings section creating a demo wallet, a wallet of made-up data that stays on this device
+       */
+      title: 'Carteras de demostración',
+      /**
+       * Text of the settings section creating a demo wallet, a wallet of made-up data, above one button per kind of demo wallet
+       */
+      description:
+        'Explore la app con una cartera de datos inventados. Se queda en este dispositivo y puede eliminarla cuando quiera.',
+      /**
+       * Tooltip of the button of a kind of demo wallet this device already has, since there can only be one of each
+       */
+      exists: 'Ya tiene esta cartera de demostración',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3779,6 +3850,10 @@ export default {
         'Ya no tiene acceso a {count} cartera que sigue guardada en este dispositivo, y se perderá. Conserve antes una copia. | Ya no tiene acceso a {count} carteras que siguen guardadas en este dispositivo, y se perderán. Conserve antes una copia.',
     },
     walletEntry: {
+      /**
+       * Badge next to the name of a demo wallet, a wallet of made-up data
+       */
+      demo: 'Demo',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -3851,6 +3926,43 @@ export default {
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
        */
       issuerTooltip: 'Compartida con usted por "{nickname}"',
+    },
+    walletLeaveDemoModal: {
+      /**
+       * Title of the modal shown when the user leaves a demo wallet, a wallet of made-up data, for any other page
+       */
+      title: '¿Eliminar la cartera de demostración?',
+      /**
+       * Text of the modal shown when the user leaves a demo wallet, a wallet of made-up data, asking whether to delete it
+       */
+      body: 'Está saliendo de la cartera de demostración. Puede eliminarla ahora y crear otra desde los ajustes si vuelve a necesitarla.',
+      /**
+       * Button of the modal shown when the user leaves a demo wallet, keeping the demo wallet and going on to the page the user asked for
+       */
+      keep: 'Conservarla',
+      /**
+       * Title of the error toast shown when the demo wallet could not be deleted
+       */
+      failed: 'No se pudo eliminar la cartera de demostración',
+    },
+    walletDemoModal: {
+      /**
+       * Title of the modal offering a demo wallet when the user creates their first wallet
+       */
+      title: '¿Probar primero una cartera de demostración?',
+      /**
+       * Text of the modal offering a demo wallet when the user creates their first wallet. A demo wallet is a wallet of made-up data, which stays on this device
+       */
+      body: 'A algunas personas les resulta más fácil explorar con ejemplos. Una cartera de demostración viene con cuentas, registros y presupuestos inventados que se quedan en este dispositivo, y puede eliminarla cuando quiera.',
+      /**
+       * Button of the modal offering a demo wallet, declining the demo and going on to create an empty wallet
+       */
+      decline: 'No, crear una cartera vacía',
+      /**
+       * Toast shown after the user declined the demo wallet
+       */
+      declined:
+        'Puede crear una cartera de demostración cuando quiera desde los ajustes.',
     },
     walletCreateModal: {
       /**
@@ -4939,6 +5051,16 @@ export default {
       base: 'Acepte saludos solo de personas que conozca, transmitidos por canales seguros. {more}',
     },
     alertSubscription: {
+      demo: {
+        /**
+         * Title of the banner shown on every page of a demo wallet, a wallet of made-up data, in place of any other banner
+         */
+        title: 'Cartera de demostración',
+        /**
+         * Text of the banner shown on every page of a demo wallet, a wallet of made-up data
+         */
+        description: 'Sus datos son inventados para explorar la app.',
+      },
       /**
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */

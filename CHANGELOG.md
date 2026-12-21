@@ -8,6 +8,18 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Added
+
+- A warning on devices who probably lack memory for the local database, recommending the web app in Firefox Mobile
+
+### Changed
+
+- The Android and iOS apps open their local database faster the first time
+
+### Fixed
+
+- The Android app shows that the device isn't supported instead of closing when it runs out of memory
+
 ## [1.1.3] - 2026-12-21
 
 ### Added

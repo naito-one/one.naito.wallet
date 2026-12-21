@@ -959,6 +959,22 @@ export default {
        */
       body: 'Kategorien ordnen Buchungen. Labels begleiten Buchungen über Kategorien hinweg, etwa eine Reise, ein Projekt oder eine Gewohnheit.',
     },
+    demo: {
+      kinds: {
+        /**
+         * Name of a demo wallet of made-up personal finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        personal: 'Privat',
+        /**
+         * Name of a demo wallet of a small business's made-up finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        business: 'Kleinunternehmen',
+      },
+      /**
+       * Title of the error toast shown when a demo wallet could not be created
+       */
+      failed: 'Demo-Wallet konnte nicht erstellt werden',
+    },
   },
   categories: {
     required: {
@@ -2531,6 +2547,10 @@ export default {
        */
       importTitle: 'Import',
       /**
+       * Shown under the disabled file drop zone of a demo wallet, a wallet of made-up data
+       */
+      demo: 'Die Daten eines Demo-Wallets sind erfunden, daher lässt sich nichts hineinimportieren.',
+      /**
        * Under the import heading, saying which files the dropzone takes
        */
       importDescription:
@@ -3305,7 +3325,7 @@ export default {
       /**
        * Option of the recurrence dropdown opening the recurrence picker, to choose how often the entry repeats
        */
-      chooseRecurrence: 'Wiederholung wählen',
+      chooseRecurrence: 'Wiederholung auswählen',
       /**
        * Option of the recurrence dropdown of a recurring entry, opening the recurrence picker to change how often the entry repeats
        */
@@ -3372,7 +3392,7 @@ export default {
        * Tooltip of the option opening a debt the wallet does not have yet, in the list of debts to pick from
        */
       newDebtTooltip:
-        'Eine neue Schuld eröffnen und diesen Eintrag damit verknüpfen',
+        'Eine neue Schuld eröffnen und diese Buchung damit verknüpfen',
       /**
        * Label of the button that links the record to a debt when it is already linked to a debt. The name of the debt's payee is interpolated as {name}
        */
@@ -3600,6 +3620,43 @@ export default {
        */
       continue: 'Weiter',
     },
+    unsupportedDeviceModal: {
+      /**
+       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
+       */
+      warningTitle: 'Gerät wohl nicht unterstützt',
+      /**
+       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
+       */
+      warningDescription:
+        'Dieses Gerät hat wahrscheinlich nicht genug Arbeitsspeicher für die App, und sie lädt möglicherweise nicht.',
+      /**
+       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedTitle: 'Gerät nicht unterstützt',
+      /**
+       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedDescription:
+        'Die App wurde beim Laden beendet. Dieses Gerät hat nicht genug Arbeitsspeicher.',
+      /**
+       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       */
+      firefox:
+        'Wir empfehlen, stattdessen die Web-App in Firefox Mobile zu nutzen.',
+      /**
+       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       */
+      openWebApp: 'Web-App öffnen',
+      /**
+       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
+       */
+      tryAnyway: 'Trotzdem versuchen',
+      /**
+       * Button of the modal shown after the app closed while loading the local database, loading it again
+       */
+      tryAgain: 'Erneut versuchen',
+    },
     tipHost: {
       /**
        * Accessible name of the button closing a tip, which then never shows again
@@ -3733,6 +3790,21 @@ export default {
        */
       open: 'Kurzbefehle öffnen',
     },
+    settingsDemoWallets: {
+      /**
+       * Title of the settings section creating a demo wallet, a wallet of made-up data that stays on this device
+       */
+      title: 'Demo-Wallets',
+      /**
+       * Text of the settings section creating a demo wallet, a wallet of made-up data, above one button per kind of demo wallet
+       */
+      description:
+        'Entdecken Sie die App mit einem Wallet voller erfundener Daten. Es bleibt auf diesem Gerät, und Sie können es jederzeit löschen.',
+      /**
+       * Tooltip of the button of a kind of demo wallet this device already has, since there can only be one of each
+       */
+      exists: 'Sie haben dieses Demo-Wallet bereits',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3788,6 +3860,10 @@ export default {
         'Sie haben keinen Zugriff mehr auf {count} Wallet, das noch auf diesem Gerät gespeichert ist und verloren geht. Sichern Sie vorher eine Kopie. | Sie haben keinen Zugriff mehr auf {count} Wallets, die noch auf diesem Gerät gespeichert sind und verloren gehen. Sichern Sie vorher Kopien.',
     },
     walletEntry: {
+      /**
+       * Badge next to the name of a demo wallet, a wallet of made-up data
+       */
+      demo: 'Demo',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -3860,6 +3936,43 @@ export default {
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
        */
       issuerTooltip: 'Mit Ihnen geteilt von „{nickname}“',
+    },
+    walletLeaveDemoModal: {
+      /**
+       * Title of the modal shown when the user leaves a demo wallet, a wallet of made-up data, for any other page
+       */
+      title: 'Demo-Wallet löschen?',
+      /**
+       * Text of the modal shown when the user leaves a demo wallet, a wallet of made-up data, asking whether to delete it
+       */
+      body: 'Sie verlassen das Demo-Wallet. Sie können es jetzt löschen und bei Bedarf in den Einstellungen ein neues erstellen.',
+      /**
+       * Button of the modal shown when the user leaves a demo wallet, keeping the demo wallet and going on to the page the user asked for
+       */
+      keep: 'Behalten',
+      /**
+       * Title of the error toast shown when the demo wallet could not be deleted
+       */
+      failed: 'Demo-Wallet konnte nicht gelöscht werden',
+    },
+    walletDemoModal: {
+      /**
+       * Title of the modal offering a demo wallet when the user creates their first wallet
+       */
+      title: 'Zuerst ein Demo-Wallet ausprobieren?',
+      /**
+       * Text of the modal offering a demo wallet when the user creates their first wallet. A demo wallet is a wallet of made-up data, which stays on this device
+       */
+      body: 'Mit Beispielen lässt sich die App für manche leichter entdecken. Ein Demo-Wallet ist mit erfundenen Konten, Buchungen und Budgets gefüllt, die auf diesem Gerät bleiben, und Sie können es jederzeit löschen.',
+      /**
+       * Button of the modal offering a demo wallet, declining the demo and going on to create an empty wallet
+       */
+      decline: 'Nein, leeres Wallet erstellen',
+      /**
+       * Toast shown after the user declined the demo wallet
+       */
+      declined:
+        'Sie können jederzeit in den Einstellungen ein Demo-Wallet erstellen.',
     },
     walletCreateModal: {
       /**
@@ -4952,6 +5065,17 @@ export default {
       base: 'Akzeptieren Sie Begrüßungen nur von Personen, die Sie kennen, und nur über sichere Kanäle. {more}',
     },
     alertSubscription: {
+      demo: {
+        /**
+         * Title of the banner shown on every page of a demo wallet, a wallet of made-up data, in place of any other banner
+         */
+        title: 'Demo-Wallet',
+        /**
+         * Text of the banner shown on every page of a demo wallet, a wallet of made-up data
+         */
+        description:
+          'Die Daten sind erfunden, damit Sie die App entdecken können.',
+      },
       /**
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */

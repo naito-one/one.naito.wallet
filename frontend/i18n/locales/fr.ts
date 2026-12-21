@@ -958,6 +958,22 @@ export default {
        */
       body: "Les catégories classent les opérations. Les étiquettes suivent les opérations d'une catégorie à l'autre, comme un voyage, un projet ou une habitude.",
     },
+    demo: {
+      kinds: {
+        /**
+         * Name of a demo wallet of made-up personal finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        personal: 'Personnel',
+        /**
+         * Name of a demo wallet of a small business's made-up finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        business: 'Petite entreprise',
+      },
+      /**
+       * Title of the error toast shown when a demo wallet could not be created
+       */
+      failed: 'Impossible de créer le portefeuille de démo',
+    },
   },
   categories: {
     required: {
@@ -2528,6 +2544,10 @@ export default {
        */
       importTitle: 'Import',
       /**
+       * Shown under the disabled file drop zone of a demo wallet, a wallet of made-up data
+       */
+      demo: "Les données d'un portefeuille de démo sont fictives : rien ne peut y être importé.",
+      /**
        * Under the import heading, saying which files the dropzone takes
        */
       importDescription:
@@ -3596,6 +3616,43 @@ export default {
        */
       continue: 'Continuer',
     },
+    unsupportedDeviceModal: {
+      /**
+       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
+       */
+      warningTitle: 'Appareil probablement non pris en charge',
+      /**
+       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
+       */
+      warningDescription:
+        "Cet appareil n'a probablement pas assez de mémoire pour faire fonctionner l'app, et son chargement risque d'échouer.",
+      /**
+       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedTitle: 'Appareil non pris en charge',
+      /**
+       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedDescription:
+        "L'app s'est fermée pendant le chargement. Cet appareil n'a pas assez de mémoire.",
+      /**
+       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       */
+      firefox:
+        "Nous vous conseillons plutôt d'utiliser l'app web dans Firefox Mobile.",
+      /**
+       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       */
+      openWebApp: "Ouvrir l'app web",
+      /**
+       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
+       */
+      tryAnyway: 'Essayer quand même',
+      /**
+       * Button of the modal shown after the app closed while loading the local database, loading it again
+       */
+      tryAgain: 'Réessayer',
+    },
     tipHost: {
       /**
        * Accessible name of the button closing a tip, which then never shows again
@@ -3729,6 +3786,21 @@ export default {
        */
       open: 'Ouvrir Raccourcis',
     },
+    settingsDemoWallets: {
+      /**
+       * Title of the settings section creating a demo wallet, a wallet of made-up data that stays on this device
+       */
+      title: 'Portefeuilles de démo',
+      /**
+       * Text of the settings section creating a demo wallet, a wallet of made-up data, above one button per kind of demo wallet
+       */
+      description:
+        "Découvrez l'appli avec un portefeuille de données fictives. Il reste sur cet appareil et vous pouvez le supprimer à tout moment.",
+      /**
+       * Tooltip of the button of a kind of demo wallet this device already has, since there can only be one of each
+       */
+      exists: 'Vous avez déjà ce portefeuille de démo',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3784,6 +3856,10 @@ export default {
         "Vous n'avez plus accès à {count} portefeuille encore stocké sur cet appareil, et il sera perdu. Gardez-en d'abord une copie. | Vous n'avez plus accès à {count} portefeuilles encore stockés sur cet appareil, et ils seront perdus. Gardez-en d'abord une copie.",
     },
     walletEntry: {
+      /**
+       * Badge next to the name of a demo wallet, a wallet of made-up data
+       */
+      demo: 'Démo',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -3856,6 +3932,43 @@ export default {
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
        */
       issuerTooltip: 'Partagé avec vous par "{nickname}"',
+    },
+    walletLeaveDemoModal: {
+      /**
+       * Title of the modal shown when the user leaves a demo wallet, a wallet of made-up data, for any other page
+       */
+      title: 'Supprimer le portefeuille de démo ?',
+      /**
+       * Text of the modal shown when the user leaves a demo wallet, a wallet of made-up data, asking whether to delete it
+       */
+      body: 'Vous quittez le portefeuille de démo. Vous pouvez le supprimer maintenant et en créer un autre depuis les paramètres si besoin.',
+      /**
+       * Button of the modal shown when the user leaves a demo wallet, keeping the demo wallet and going on to the page the user asked for
+       */
+      keep: 'Le garder',
+      /**
+       * Title of the error toast shown when the demo wallet could not be deleted
+       */
+      failed: 'Impossible de supprimer le portefeuille de démo',
+    },
+    walletDemoModal: {
+      /**
+       * Title of the modal offering a demo wallet when the user creates their first wallet
+       */
+      title: "Essayer d'abord un portefeuille de démo ?",
+      /**
+       * Text of the modal offering a demo wallet when the user creates their first wallet. A demo wallet is a wallet of made-up data, which stays on this device
+       */
+      body: 'Explorer avec des exemples est souvent plus simple. Un portefeuille de démo contient des comptes, opérations et budgets fictifs qui restent sur cet appareil, et vous pouvez le supprimer à tout moment.',
+      /**
+       * Button of the modal offering a demo wallet, declining the demo and going on to create an empty wallet
+       */
+      decline: 'Non, créer un portefeuille vide',
+      /**
+       * Toast shown after the user declined the demo wallet
+       */
+      declined:
+        'Vous pouvez créer un portefeuille de démo à tout moment depuis les paramètres.',
     },
     walletCreateModal: {
       /**
@@ -4946,6 +5059,16 @@ export default {
       base: "N'acceptez que les salutations de personnes que vous connaissez, transmises par des canaux sécurisés. {more}",
     },
     alertSubscription: {
+      demo: {
+        /**
+         * Title of the banner shown on every page of a demo wallet, a wallet of made-up data, in place of any other banner
+         */
+        title: 'Portefeuille de démo',
+        /**
+         * Text of the banner shown on every page of a demo wallet, a wallet of made-up data
+         */
+        description: "Ses données sont fictives, pour découvrir l'appli.",
+      },
       /**
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */

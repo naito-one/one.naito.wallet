@@ -40,6 +40,7 @@ const { localeProperties } = useI18n()
     <!-- the modal calls the browser's storage API, and the tips read the local database, neither of which the build-time prerender has -->
     <ClientOnly>
       <PersistenceModal />
+      <UnsupportedDeviceModal />
       <TipHost />
       <PaymentUnfiledModal />
     </ClientOnly>

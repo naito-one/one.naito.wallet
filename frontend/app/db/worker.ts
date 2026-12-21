@@ -3,6 +3,7 @@ import { worker } from '@electric-sql/pglite/worker'
 import { PgDialect } from 'drizzle-orm/pg-core/dialect'
 import { drizzle } from 'drizzle-orm/pglite'
 import {
+  BOOT_REPORT,
   createFlushScheduler,
   DRAIN_REPLY,
   DRAIN_REQUEST,
@@ -11,8 +12,8 @@ import {
 } from './flush'
 import { dropTemplateDatabases } from './compact'
 import migrations from './migrations/export.json'
-import { skipUnchangedFlushes } from './idbfs'
-import { DB_NAME } from './name'
+import { hasDatabase, skipUnchangedFlushes } from './idbfs'
+import { DATA_DIR_TARBALL, DB_NAME, INITDB_PARAMS } from './name'
 import * as schema from './schema'
 import { upgrade } from './upgrade'
 
@@ -30,15 +31,38 @@ addEventListener('message', (event: MessageEvent) => {
   void drained.then((flushed) => postMessage({ type: DRAIN_REPLY, flushed }))
 })
 
+/**
+ * Download the tarball of a new database
+ */
+async function fetchTarball(): Promise<Blob> {
+  const response = await fetch(DATA_DIR_TARBALL)
+  if (!response.ok) {
+    throw new Error(
+      `Failed to download ${DATA_DIR_TARBALL}: ${response.status}`,
+    )
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  // PGlite decompresses only a blob typed as gzip. a server sending the file with `Content-Encoding: gzip` makes the browser decompress it already
+  const gzipped = bytes[0] === 0x1f && bytes[1] === 0x8b
+  return new Blob([bytes], {
+    type: gzipped ? 'application/gzip' : 'application/x-tar',
+  })
+}
+
 // the database runs in the leader tab's worker, and other tabs send it their queries
 // `init` runs on the leader only, so migrations run once per election
 // the `live` extension is declared on `PGliteWorker` in the main thread, where live queries subscribe
 worker({
   async init() {
+    postMessage({ type: BOOT_REPORT })
     // no `relaxedDurability`, because it ignores write failures. we schedule flushes ourselves below
-    // every flush that wrote anything rewrites the current WAL file whole. a new database gets 1 MB WAL files rather than 16 MB
     const pg = new PGlite(`idb://${DB_NAME}`, {
-      initDbStartParams: ['--wal-segsize=1'],
+      initDbStartParams: INITDB_PARAMS,
+      // the apps bundle a new database, so their first boot skips `initdb`. the download is local and costs nothing
+      loadDataDir:
+        import.meta.native && !(await hasDatabase(DB_NAME))
+          ? await fetchTarball()
+          : undefined,
     })
     await pg.waitReady
     skipUnchangedFlushes(pg)

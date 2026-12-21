@@ -251,3 +251,44 @@ export function skipUnchangedFlushes(pg: PGlite) {
     removeRemoteEntry(store, path, callback)
   }
 }
+
+/**
+ * Returns true if IndexedDB holds the database PGlite keeps in `idb://<dataDir>`
+ *
+ * PGlite mounts IDBFS at `/pglite/<dataDir>`. That path is the name of the IndexedDB database, and the prefix of each file's key. A first boot that stopped early leaves the database without `PG_VERSION`
+ */
+export function hasDatabase(dataDir: string): Promise<boolean> {
+  const mountpoint = `/pglite/${dataDir}`
+  return new Promise((resolve, reject) => {
+    const request = indexedDB.open(mountpoint)
+    // the database doesn't exist. we abort, so looking doesn't create it
+    request.onupgradeneeded = () => request.transaction!.abort()
+    request.onerror = () => {
+      if (request.error?.name === 'AbortError') {
+        resolve(false)
+      } else {
+        reject(request.error)
+      }
+    }
+    request.onsuccess = () => {
+      const db = request.result
+      if (!db.objectStoreNames.contains('FILE_DATA')) {
+        db.close()
+        resolve(false)
+        return
+      }
+      const counted = db
+        .transaction('FILE_DATA')
+        .objectStore('FILE_DATA')
+        .count(`${mountpoint}/PG_VERSION`)
+      counted.onsuccess = () => {
+        db.close()
+        resolve(counted.result > 0)
+      }
+      counted.onerror = () => {
+        db.close()
+        reject(counted.error)
+      }
+    }
+  })
+}

@@ -954,6 +954,22 @@ export default {
        */
       body: 'تُصنّف الفئات السجلات. أما الوسوم فتتبع السجلات عبر الفئات، مثل رحلة أو مشروع أو عادة.',
     },
+    demo: {
+      kinds: {
+        /**
+         * Name of a demo wallet of made-up personal finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        personal: 'شخصية',
+        /**
+         * Name of a demo wallet of a small business's made-up finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        business: 'عمل صغير',
+      },
+      /**
+       * Title of the error toast shown when a demo wallet could not be created
+       */
+      failed: 'تعذّر إنشاء المحفظة التجريبية',
+    },
   },
   categories: {
     required: {
@@ -2509,6 +2525,10 @@ export default {
        */
       importTitle: 'الاستيراد',
       /**
+       * Shown under the disabled file drop zone of a demo wallet, a wallet of made-up data
+       */
+      demo: 'بيانات المحفظة التجريبية وهمية، لذا لا يمكن الاستيراد إليها.',
+      /**
        * Under the import heading, saying which files the dropzone takes
        */
       importDescription:
@@ -3579,6 +3599,42 @@ export default {
        */
       continue: 'متابعة',
     },
+    unsupportedDeviceModal: {
+      /**
+       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
+       */
+      warningTitle: 'الجهاز غير مدعوم على الأرجح',
+      /**
+       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
+       */
+      warningDescription:
+        'على الأرجح لا تكفي ذاكرة هذا الجهاز لعمل التطبيق، وقد يتعذّر تحميله.',
+      /**
+       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedTitle: 'الجهاز غير مدعوم',
+      /**
+       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedDescription:
+        'أُغلق التطبيق أثناء التحميل. ذاكرة هذا الجهاز غير كافية.',
+      /**
+       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       */
+      firefox: 'ننصح باستخدام تطبيق الويب في Firefox للجوال بدلًا من ذلك.',
+      /**
+       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       */
+      openWebApp: 'فتح تطبيق الويب',
+      /**
+       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
+       */
+      tryAnyway: 'المحاولة على أي حال',
+      /**
+       * Button of the modal shown after the app closed while loading the local database, loading it again
+       */
+      tryAgain: 'إعادة المحاولة',
+    },
     tipHost: {
       /**
        * Accessible name of the button closing a tip, which then never shows again
@@ -3708,6 +3764,21 @@ export default {
        */
       open: 'فتح الاختصارات',
     },
+    settingsDemoWallets: {
+      /**
+       * Title of the settings section creating a demo wallet, a wallet of made-up data that stays on this device
+       */
+      title: 'محافظ تجريبية',
+      /**
+       * Text of the settings section creating a demo wallet, a wallet of made-up data, above one button per kind of demo wallet
+       */
+      description:
+        'استكشف التطبيق بمحفظة ببيانات وهمية. تبقى على هذا الجهاز ويمكنك حذفها في أي وقت.',
+      /**
+       * Tooltip of the button of a kind of demo wallet this device already has, since there can only be one of each
+       */
+      exists: 'لديك هذه المحفظة التجريبية بالفعل',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3763,6 +3834,10 @@ export default {
         'لم تعد تملك وصولًا إلى أي محفظة ما زالت مخزّنة على هذا الجهاز، وستضيع. احتفظ بنسخة منها أولًا. | لم تعد تملك وصولًا إلى محفظة ما زالت مخزّنة على هذا الجهاز، وستضيع. احتفظ بنسخة منها أولًا. | لم تعد تملك وصولًا إلى محفظتين ما زالتا مخزّنتين على هذا الجهاز، وستضيعان. احتفظ بنسخة منهما أولًا. | لم تعد تملك وصولًا إلى {count} محافظ ما زالت مخزّنة على هذا الجهاز، وستضيع. احتفظ بنسخة منها أولًا. | لم تعد تملك وصولًا إلى {count} محفظة ما زالت مخزّنة على هذا الجهاز، وستضيع. احتفظ بنسخة منها أولًا. | لم تعد تملك وصولًا إلى {count} محفظة ما زالت مخزّنة على هذا الجهاز، وستضيع. احتفظ بنسخة منها أولًا.',
     },
     walletEntry: {
+      /**
+       * Badge next to the name of a demo wallet, a wallet of made-up data
+       */
+      demo: 'تجريبية',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -3833,6 +3908,42 @@ export default {
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
        */
       issuerTooltip: 'شاركها معك «{nickname}»',
+    },
+    walletLeaveDemoModal: {
+      /**
+       * Title of the modal shown when the user leaves a demo wallet, a wallet of made-up data, for any other page
+       */
+      title: 'حذف المحفظة التجريبية؟',
+      /**
+       * Text of the modal shown when the user leaves a demo wallet, a wallet of made-up data, asking whether to delete it
+       */
+      body: 'أنت تغادر المحفظة التجريبية. يمكنك حذفها الآن، وإنشاء أخرى من الإعدادات إن احتجت إليها مجددًا.',
+      /**
+       * Button of the modal shown when the user leaves a demo wallet, keeping the demo wallet and going on to the page the user asked for
+       */
+      keep: 'أبقِها',
+      /**
+       * Title of the error toast shown when the demo wallet could not be deleted
+       */
+      failed: 'تعذّر حذف المحفظة التجريبية',
+    },
+    walletDemoModal: {
+      /**
+       * Title of the modal offering a demo wallet when the user creates their first wallet
+       */
+      title: 'تجربة محفظة تجريبية أولًا؟',
+      /**
+       * Text of the modal offering a demo wallet when the user creates their first wallet. A demo wallet is a wallet of made-up data, which stays on this device
+       */
+      body: 'يجد البعض أن الاستكشاف بالأمثلة أسهل. تُملأ المحفظة التجريبية بحسابات وسجلات وميزانيات وهمية تبقى على هذا الجهاز، ويمكنك حذفها في أي وقت.',
+      /**
+       * Button of the modal offering a demo wallet, declining the demo and going on to create an empty wallet
+       */
+      decline: 'لا، أنشئ محفظة فارغة',
+      /**
+       * Toast shown after the user declined the demo wallet
+       */
+      declined: 'يمكنك إنشاء محفظة تجريبية في أي وقت من الإعدادات.',
     },
     walletCreateModal: {
       /**
@@ -4915,6 +5026,16 @@ export default {
       base: 'اقبل التحيات من أشخاص تعرفهم فقط، وعبر قنوات آمنة. {more}',
     },
     alertSubscription: {
+      demo: {
+        /**
+         * Title of the banner shown on every page of a demo wallet, a wallet of made-up data, in place of any other banner
+         */
+        title: 'محفظة تجريبية',
+        /**
+         * Text of the banner shown on every page of a demo wallet, a wallet of made-up data
+         */
+        description: 'بياناتها وهمية لاستكشاف التطبيق.',
+      },
       /**
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */

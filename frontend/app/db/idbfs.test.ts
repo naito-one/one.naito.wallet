@@ -3,7 +3,7 @@ import { PGlite } from '@electric-sql/pglite'
 import { pgDump } from '@electric-sql/pglite-tools/pg_dump'
 import { describe, expect, it } from 'vitest'
 import { dropTemplateDatabases } from './compact'
-import { skipUnchangedFlushes } from './idbfs'
+import { hasDatabase, skipUnchangedFlushes } from './idbfs'
 
 /**
  * Read the timestamp of every file IDBFS stored in IndexedDB, keyed by path
@@ -152,6 +152,44 @@ describe('skipUnchangedFlushes', () => {
     const { rows } = await reopened.query('SELECT id FROM kept')
     expect(rows).toEqual([{ id: 1 }])
     expect(await (await pgDump({ pg: reopened })).text()).toContain('kept')
+    await reopened.close()
+  })
+})
+
+describe('hasDatabase', () => {
+  it('finds no database where IndexedDB holds nothing, and creates nothing looking', async () => {
+    const dataDir = `idbfs-${crypto.randomUUID()}`
+    expect(await hasDatabase(dataDir)).toBe(false)
+    const names = (await indexedDB.databases()).map((db) => db.name)
+    expect(names.filter((name) => name?.endsWith(dataDir))).toEqual([])
+  })
+
+  it('finds no database where a first boot stopped before writing one', async () => {
+    const dataDir = `idbfs-${crypto.randomUUID()}`
+    // the store IDBFS creates when it mounts, still empty
+    await new Promise<void>((resolve, reject) => {
+      const request = indexedDB.open(`/pglite/${dataDir}`, 21)
+      request.onupgradeneeded = () =>
+        request.result.createObjectStore('FILE_DATA')
+      request.onsuccess = () => {
+        request.result.close()
+        resolve()
+      }
+      request.onerror = () => reject(request.error)
+    })
+    expect(await hasDatabase(dataDir)).toBe(false)
+  })
+
+  it('finds the database PGlite wrote, and PGlite opens it again afterwards', async () => {
+    const { dataDir, pg } = await open()
+    await pg.exec('CREATE TABLE kept (id int)')
+    await pg.close()
+
+    expect(await hasDatabase(dataDir.slice('idb://'.length))).toBe(true)
+    const reopened = new PGlite(dataDir)
+    expect(
+      (await reopened.query(`SELECT to_regclass('kept') AS t`)).rows,
+    ).toEqual([{ t: 'kept' }])
     await reopened.close()
   })
 })

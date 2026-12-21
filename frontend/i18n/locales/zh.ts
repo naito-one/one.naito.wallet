@@ -179,7 +179,7 @@ export default {
        * Body of the toast shown after signing up or logging in during the open beta. The feedback button is a square icon button at the top of the screen, which opens the support page. {date} is when the open beta ends
        */
       description:
-        '直到 {date}，欢迎通过左上角的反馈按钮报告问题或留下意见。祝您使用愉快！',
+        '直到 {date}，欢迎通过左上角的反馈按钮报告问题或留下意见。祝您使用 naito Wallet 愉快！',
       /**
        * Title of the toast shown once after signing up during the open beta, to an account that got free months
        */
@@ -930,6 +930,22 @@ export default {
        * Text of the tip on the categories and labels pages. A record has one category and any number of labels
        */
       body: '分类用于归整记录。标签则可以跨分类跟随记录，比如一次旅行、一个项目或一种习惯。',
+    },
+    demo: {
+      kinds: {
+        /**
+         * Name of a demo wallet of made-up personal finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        personal: '个人',
+        /**
+         * Name of a demo wallet of a small business's made-up finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        business: '小型企业',
+      },
+      /**
+       * Title of the error toast shown when a demo wallet could not be created
+       */
+      failed: '无法创建演示钱包',
     },
   },
   categories: {
@@ -2474,6 +2490,10 @@ export default {
        */
       importTitle: '导入',
       /**
+       * Shown under the disabled file drop zone of a demo wallet, a wallet of made-up data
+       */
+      demo: '演示钱包的数据是虚构的，因此无法导入内容。',
+      /**
        * Under the import heading, saying which files the dropzone takes
        */
       importDescription: '将电子表格和其他记账应用中的记录添加到此钱包',
@@ -3526,6 +3546,41 @@ export default {
        */
       continue: '继续',
     },
+    unsupportedDeviceModal: {
+      /**
+       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
+       */
+      warningTitle: '设备可能不受支持',
+      /**
+       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
+       */
+      warningDescription:
+        '此设备的内存可能不足以运行本应用，应用或许无法加载。',
+      /**
+       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedTitle: '设备不受支持',
+      /**
+       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedDescription: '应用在加载时关闭了。此设备的内存不足。',
+      /**
+       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       */
+      firefox: '我们建议您改用 Firefox 手机版使用网页版应用。',
+      /**
+       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       */
+      openWebApp: '打开网页版应用',
+      /**
+       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
+       */
+      tryAnyway: '仍然尝试',
+      /**
+       * Button of the modal shown after the app closed while loading the local database, loading it again
+       */
+      tryAgain: '重试',
+    },
     tipHost: {
       /**
        * Accessible name of the button closing a tip, which then never shows again
@@ -3653,6 +3708,21 @@ export default {
        */
       open: '打开快捷指令',
     },
+    settingsDemoWallets: {
+      /**
+       * Title of the settings section creating a demo wallet, a wallet of made-up data that stays on this device
+       */
+      title: '演示钱包',
+      /**
+       * Text of the settings section creating a demo wallet, a wallet of made-up data, above one button per kind of demo wallet
+       */
+      description:
+        '用一个虚构数据的钱包来体验应用。它只保存在此设备上，您可以随时删除。',
+      /**
+       * Tooltip of the button of a kind of demo wallet this device already has, since there can only be one of each
+       */
+      exists: '您已经有这个演示钱包了',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3707,6 +3777,10 @@ export default {
         '您已无权访问此设备上仍存储的 {count} 个钱包，它们将会丢失。请先保留一份副本。',
     },
     walletEntry: {
+      /**
+       * Badge next to the name of a demo wallet, a wallet of made-up data
+       */
+      demo: '演示',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -3776,6 +3850,42 @@ export default {
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
        */
       issuerTooltip: '由“{nickname}”与您共享',
+    },
+    walletLeaveDemoModal: {
+      /**
+       * Title of the modal shown when the user leaves a demo wallet, a wallet of made-up data, for any other page
+       */
+      title: '删除演示钱包？',
+      /**
+       * Text of the modal shown when the user leaves a demo wallet, a wallet of made-up data, asking whether to delete it
+       */
+      body: '您即将离开演示钱包。可以现在删除它，需要时再从设置中创建一个。',
+      /**
+       * Button of the modal shown when the user leaves a demo wallet, keeping the demo wallet and going on to the page the user asked for
+       */
+      keep: '保留',
+      /**
+       * Title of the error toast shown when the demo wallet could not be deleted
+       */
+      failed: '无法删除演示钱包',
+    },
+    walletDemoModal: {
+      /**
+       * Title of the modal offering a demo wallet when the user creates their first wallet
+       */
+      title: '先试试演示钱包？',
+      /**
+       * Text of the modal offering a demo wallet when the user creates their first wallet. A demo wallet is a wallet of made-up data, which stays on this device
+       */
+      body: '有些人觉得通过示例更容易上手。演示钱包里是虚构的账户、记录和预算，只保存在此设备上，您可以随时删除。',
+      /**
+       * Button of the modal offering a demo wallet, declining the demo and going on to create an empty wallet
+       */
+      decline: '不用，创建空钱包',
+      /**
+       * Toast shown after the user declined the demo wallet
+       */
+      declined: '您可以随时在设置中创建演示钱包。',
     },
     walletCreateModal: {
       /**
@@ -4836,6 +4946,16 @@ export default {
       base: '只接受您认识的人通过安全渠道传来的问候。{more}',
     },
     alertSubscription: {
+      demo: {
+        /**
+         * Title of the banner shown on every page of a demo wallet, a wallet of made-up data, in place of any other banner
+         */
+        title: '演示钱包',
+        /**
+         * Text of the banner shown on every page of a demo wallet, a wallet of made-up data
+         */
+        description: '其中的数据是虚构的，用于体验应用。',
+      },
       /**
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */

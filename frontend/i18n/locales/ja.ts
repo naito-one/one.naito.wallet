@@ -951,6 +951,22 @@ export default {
        */
       body: 'カテゴリは記録を分類します。ラベルは旅行やプロジェクト、習慣など、カテゴリをまたいで記録に付けることができます。',
     },
+    demo: {
+      kinds: {
+        /**
+         * Name of a demo wallet of made-up personal finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        personal: '個人',
+        /**
+         * Name of a demo wallet of a small business's made-up finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        business: '小規模事業',
+      },
+      /**
+       * Title of the error toast shown when a demo wallet could not be created
+       */
+      failed: 'デモウォレットを作成できませんでした',
+    },
   },
   categories: {
     required: {
@@ -2513,6 +2529,10 @@ export default {
        */
       importTitle: 'インポート',
       /**
+       * Shown under the disabled file drop zone of a demo wallet, a wallet of made-up data
+       */
+      demo: 'デモウォレットのデータは架空のものなので、インポートはできません。',
+      /**
        * Under the import heading, saying which files the dropzone takes
        */
       importDescription:
@@ -3195,7 +3215,7 @@ export default {
       /**
        * Label of the field choosing whether the entry is money coming in, money going out, or money moving between two accounts
        */
-      kind: '記録の種類を切り替え',
+      kind: '記録の種類を切り替える',
       kinds: {
         /**
          * Option of the record form field choosing the kind of record, for money coming into the wallet
@@ -3309,7 +3329,7 @@ export default {
         /**
          * Text of the tip on the auto validate checkbox. Validating a payment turns it into a record
          */
-        body: 'チェックを外すと、各支払いを自分で記録します。チェックを入れると、日付を過ぎた支払いが自動で記録になります。どちらの場合も、支払いを早めに記録したり、自動で記録された支払いを編集したりできます。',
+        body: 'オフにすると、各支払いを自分で承認します。オンにすると、日付を過ぎた支払いが自動で記録になります。どちらの場合も、支払いを早めに承認したり、自動で承認された支払いを編集したりできます。',
       },
       /**
        * Label of the field holding when a planned payment starts, which replaces the date of a one-off entry
@@ -3572,6 +3592,43 @@ export default {
        */
       continue: '続行',
     },
+    unsupportedDeviceModal: {
+      /**
+       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
+       */
+      warningTitle: 'このデバイスは非対応の可能性があります',
+      /**
+       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
+       */
+      warningDescription:
+        'このデバイスはメモリが足りず、アプリが正しく動作しないか、読み込みに失敗する可能性があります。',
+      /**
+       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedTitle: 'このデバイスは非対応です',
+      /**
+       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedDescription:
+        '読み込み中にアプリが終了しました。このデバイスはメモリが足りません。',
+      /**
+       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       */
+      firefox:
+        '代わりに、Firefox モバイルでウェブアプリをご利用になることをおすすめします。',
+      /**
+       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       */
+      openWebApp: 'ウェブアプリを開く',
+      /**
+       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
+       */
+      tryAnyway: 'そのまま試す',
+      /**
+       * Button of the modal shown after the app closed while loading the local database, loading it again
+       */
+      tryAgain: 'もう一度試す',
+    },
     tipHost: {
       /**
        * Accessible name of the button closing a tip, which then never shows again
@@ -3702,6 +3759,21 @@ export default {
        */
       open: 'ショートカットを開く',
     },
+    settingsDemoWallets: {
+      /**
+       * Title of the settings section creating a demo wallet, a wallet of made-up data that stays on this device
+       */
+      title: 'デモウォレット',
+      /**
+       * Text of the settings section creating a demo wallet, a wallet of made-up data, above one button per kind of demo wallet
+       */
+      description:
+        '架空のデータが入ったウォレットで、アプリを試せます。このデバイスにだけ保存され、いつでも削除できます。',
+      /**
+       * Tooltip of the button of a kind of demo wallet this device already has, since there can only be one of each
+       */
+      exists: 'このデモウォレットはすでにあります',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3756,6 +3828,10 @@ export default {
         'このデバイスに保存されている{count}件のウォレットへのアクセス権がなくなり、失われます。先にコピーを残してください。',
     },
     walletEntry: {
+      /**
+       * Badge next to the name of a demo wallet, a wallet of made-up data
+       */
+      demo: 'デモ',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -3827,6 +3903,42 @@ export default {
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
        */
       issuerTooltip: '「{nickname}」さんから共有されました',
+    },
+    walletLeaveDemoModal: {
+      /**
+       * Title of the modal shown when the user leaves a demo wallet, a wallet of made-up data, for any other page
+       */
+      title: 'デモウォレットを削除しますか?',
+      /**
+       * Text of the modal shown when the user leaves a demo wallet, a wallet of made-up data, asking whether to delete it
+       */
+      body: 'デモウォレットから移動します。今すぐ削除できます。また使いたくなったら、設定から新しく作成できます。',
+      /**
+       * Button of the modal shown when the user leaves a demo wallet, keeping the demo wallet and going on to the page the user asked for
+       */
+      keep: '残す',
+      /**
+       * Title of the error toast shown when the demo wallet could not be deleted
+       */
+      failed: 'デモウォレットを削除できませんでした',
+    },
+    walletDemoModal: {
+      /**
+       * Title of the modal offering a demo wallet when the user creates their first wallet
+       */
+      title: 'まずデモウォレットを試しますか?',
+      /**
+       * Text of the modal offering a demo wallet when the user creates their first wallet. A demo wallet is a wallet of made-up data, which stays on this device
+       */
+      body: '例を見ながらのほうが分かりやすい、という方も多いようです。デモウォレットには架空の口座、記録、予算が入っていて、このデバイスにだけ保存され、いつでも削除できます。',
+      /**
+       * Button of the modal offering a demo wallet, declining the demo and going on to create an empty wallet
+       */
+      decline: 'いいえ、空のウォレットを作成',
+      /**
+       * Toast shown after the user declined the demo wallet
+       */
+      declined: 'デモウォレットは、設定からいつでも作成できます。',
     },
     walletCreateModal: {
       /**
@@ -4908,6 +5020,16 @@ export default {
       base: '知っている人からのあいさつだけを、安全な通信経路で受け取ってください。{more}',
     },
     alertSubscription: {
+      demo: {
+        /**
+         * Title of the banner shown on every page of a demo wallet, a wallet of made-up data, in place of any other banner
+         */
+        title: 'デモウォレット',
+        /**
+         * Text of the banner shown on every page of a demo wallet, a wallet of made-up data
+         */
+        description: 'アプリを試すための架空のデータです。',
+      },
       /**
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */

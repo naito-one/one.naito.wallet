@@ -952,6 +952,22 @@ export default {
        */
       body: 'श्रेणियाँ रिकॉर्ड को छाँटती हैं। लेबल श्रेणियों के पार रिकॉर्ड के साथ चलते हैं, जैसे किसी यात्रा, प्रोजेक्ट या आदत के।',
     },
+    demo: {
+      kinds: {
+        /**
+         * Name of a demo wallet of made-up personal finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        personal: 'निजी',
+        /**
+         * Name of a demo wallet of a small business's made-up finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        business: 'छोटा कारोबार',
+      },
+      /**
+       * Title of the error toast shown when a demo wallet could not be created
+       */
+      failed: 'डेमो वॉलेट नहीं बन सका',
+    },
   },
   categories: {
     required: {
@@ -2515,6 +2531,10 @@ export default {
        */
       importTitle: 'इम्पोर्ट',
       /**
+       * Shown under the disabled file drop zone of a demo wallet, a wallet of made-up data
+       */
+      demo: 'डेमो वॉलेट का डेटा काल्पनिक होता है, इसलिए इसमें कुछ इम्पोर्ट नहीं किया जा सकता।',
+      /**
        * Under the import heading, saying which files the dropzone takes
        */
       importDescription:
@@ -3339,7 +3359,7 @@ export default {
       /**
        * Label of the button that books the entry on a debt, as money lent to or borrowed from someone, and title of the modal listing the debts to pick from
        */
-      linkDebt: 'दें/लें',
+      linkDebt: 'उधार दें/लें',
       /**
        * Tooltip of the disabled button that books the entry on a debt, shown when the entry is a transfer, which can't be booked on a debt
        */
@@ -3578,6 +3598,43 @@ export default {
        */
       continue: 'जारी रखें',
     },
+    unsupportedDeviceModal: {
+      /**
+       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
+       */
+      warningTitle: 'डिवाइस शायद सपोर्ट नहीं करता',
+      /**
+       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
+       */
+      warningDescription:
+        'इस डिवाइस में ऐप चलाने लायक मेमोरी शायद नहीं है, इसलिए यह लोड न हो पाए।',
+      /**
+       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedTitle: 'डिवाइस सपोर्टेड नहीं है',
+      /**
+       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedDescription:
+        'लोड होते समय ऐप बंद हो गया। इस डिवाइस में पर्याप्त मेमोरी नहीं है।',
+      /**
+       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       */
+      firefox:
+        'हम इसके बजाय Firefox Mobile में वेब ऐप इस्तेमाल करने की सलाह देते हैं।',
+      /**
+       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       */
+      openWebApp: 'वेब ऐप खोलें',
+      /**
+       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
+       */
+      tryAnyway: 'फिर भी आज़माएँ',
+      /**
+       * Button of the modal shown after the app closed while loading the local database, loading it again
+       */
+      tryAgain: 'दोबारा आज़माएँ',
+    },
     tipHost: {
       /**
        * Accessible name of the button closing a tip, which then never shows again
@@ -3708,6 +3765,21 @@ export default {
        */
       open: 'शॉर्टकट्स खोलें',
     },
+    settingsDemoWallets: {
+      /**
+       * Title of the settings section creating a demo wallet, a wallet of made-up data that stays on this device
+       */
+      title: 'डेमो वॉलेट',
+      /**
+       * Text of the settings section creating a demo wallet, a wallet of made-up data, above one button per kind of demo wallet
+       */
+      description:
+        'काल्पनिक डेटा वाले वॉलेट से ऐप को आज़माएँ। यह इसी डिवाइस पर रहता है, और आप इसे कभी भी हटा सकते हैं।',
+      /**
+       * Tooltip of the button of a kind of demo wallet this device already has, since there can only be one of each
+       */
+      exists: 'यह डेमो वॉलेट आपके पास पहले से है',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3763,6 +3835,10 @@ export default {
         'इस डिवाइस पर रखे {count} वॉलेट तक अब आपकी पहुँच नहीं है, और वह खो जाएगा। पहले उसकी कॉपी रख लें। | इस डिवाइस पर रखे {count} वॉलेट तक अब आपकी पहुँच नहीं है, और वे खो जाएँगे। पहले उनकी कॉपी रख लें।',
     },
     walletEntry: {
+      /**
+       * Badge next to the name of a demo wallet, a wallet of made-up data
+       */
+      demo: 'डेमो',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -3834,6 +3910,42 @@ export default {
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
        */
       issuerTooltip: '"{nickname}" ने आपके साथ साझा किया',
+    },
+    walletLeaveDemoModal: {
+      /**
+       * Title of the modal shown when the user leaves a demo wallet, a wallet of made-up data, for any other page
+       */
+      title: 'डेमो वॉलेट हटाएँ?',
+      /**
+       * Text of the modal shown when the user leaves a demo wallet, a wallet of made-up data, asking whether to delete it
+       */
+      body: 'आप डेमो वॉलेट छोड़ रहे हैं। आप इसे अभी हटा सकते हैं, और दोबारा ज़रूरत हो तो सेटिंग से नया बना सकते हैं।',
+      /**
+       * Button of the modal shown when the user leaves a demo wallet, keeping the demo wallet and going on to the page the user asked for
+       */
+      keep: 'रहने दें',
+      /**
+       * Title of the error toast shown when the demo wallet could not be deleted
+       */
+      failed: 'डेमो वॉलेट नहीं हट सका',
+    },
+    walletDemoModal: {
+      /**
+       * Title of the modal offering a demo wallet when the user creates their first wallet
+       */
+      title: 'पहले डेमो वॉलेट आज़माएँ?',
+      /**
+       * Text of the modal offering a demo wallet when the user creates their first wallet. A demo wallet is a wallet of made-up data, which stays on this device
+       */
+      body: 'कुछ लोगों को उदाहरणों से ऐप समझना आसान लगता है। डेमो वॉलेट में काल्पनिक खाते, रिकॉर्ड और बजट भरे होते हैं जो इसी डिवाइस पर रहते हैं, और आप इसे कभी भी हटा सकते हैं।',
+      /**
+       * Button of the modal offering a demo wallet, declining the demo and going on to create an empty wallet
+       */
+      decline: 'नहीं, खाली वॉलेट बनाएँ',
+      /**
+       * Toast shown after the user declined the demo wallet
+       */
+      declined: 'आप डेमो वॉलेट कभी भी सेटिंग से बना सकते हैं।',
     },
     walletCreateModal: {
       /**
@@ -4916,6 +5028,16 @@ export default {
       base: 'सिर्फ़ उन्हीं लोगों की ग्रीटिंग स्वीकार करें जिन्हें आप जानते हैं, और जो सुरक्षित माध्यम से भेजी गई हों। {more}',
     },
     alertSubscription: {
+      demo: {
+        /**
+         * Title of the banner shown on every page of a demo wallet, a wallet of made-up data, in place of any other banner
+         */
+        title: 'डेमो वॉलेट',
+        /**
+         * Text of the banner shown on every page of a demo wallet, a wallet of made-up data
+         */
+        description: 'इसका डेटा ऐप आज़माने के लिए काल्पनिक है।',
+      },
       /**
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */

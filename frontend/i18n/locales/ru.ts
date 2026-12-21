@@ -957,6 +957,22 @@ export default {
        */
       body: 'Категории сортируют записи. Метки идут за записями по всем категориям, например поездка, проект или привычка.',
     },
+    demo: {
+      kinds: {
+        /**
+         * Name of a demo wallet of made-up personal finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        personal: 'Личный',
+        /**
+         * Name of a demo wallet of a small business's made-up finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        business: 'Малый бизнес',
+      },
+      /**
+       * Title of the error toast shown when a demo wallet could not be created
+       */
+      failed: 'Не удалось создать демо-кошелёк',
+    },
   },
   categories: {
     required: {
@@ -2522,6 +2538,10 @@ export default {
        */
       importTitle: 'Импорт',
       /**
+       * Shown under the disabled file drop zone of a demo wallet, a wallet of made-up data
+       */
+      demo: 'Данные демо-кошелька вымышленные, поэтому импортировать в него ничего нельзя.',
+      /**
        * Under the import heading, saying which files the dropzone takes
        */
       importDescription:
@@ -3590,6 +3610,43 @@ export default {
        */
       continue: 'Продолжить',
     },
+    unsupportedDeviceModal: {
+      /**
+       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
+       */
+      warningTitle: 'Устройство, вероятно, не поддерживается',
+      /**
+       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
+       */
+      warningDescription:
+        'Скорее всего, на этом устройстве не хватит памяти для работы приложения, и оно может не загрузиться.',
+      /**
+       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedTitle: 'Устройство не поддерживается',
+      /**
+       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       */
+      crashedDescription:
+        'Приложение закрылось во время загрузки. На этом устройстве не хватает памяти.',
+      /**
+       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       */
+      firefox:
+        'Рекомендуем вместо этого использовать веб-версию в Firefox Mobile.',
+      /**
+       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       */
+      openWebApp: 'Открыть веб-версию',
+      /**
+       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
+       */
+      tryAnyway: 'Всё равно попробовать',
+      /**
+       * Button of the modal shown after the app closed while loading the local database, loading it again
+       */
+      tryAgain: 'Повторить',
+    },
     tipHost: {
       /**
        * Accessible name of the button closing a tip, which then never shows again
@@ -3722,6 +3779,21 @@ export default {
        */
       open: 'Открыть «Быстрые команды»',
     },
+    settingsDemoWallets: {
+      /**
+       * Title of the settings section creating a demo wallet, a wallet of made-up data that stays on this device
+       */
+      title: 'Демо-кошельки',
+      /**
+       * Text of the settings section creating a demo wallet, a wallet of made-up data, above one button per kind of demo wallet
+       */
+      description:
+        'Изучайте приложение на кошельке с вымышленными данными. Он остаётся на этом устройстве, и его можно удалить в любой момент.',
+      /**
+       * Tooltip of the button of a kind of demo wallet this device already has, since there can only be one of each
+       */
+      exists: 'Такой демо-кошелёк у вас уже есть',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3777,6 +3849,10 @@ export default {
         'У вас больше нет доступа к {count} кошельку, который ещё хранится на этом устройстве, и он будет потерян. Сначала сохраните его копию. | У вас больше нет доступа к {count} кошелькам, которые ещё хранятся на этом устройстве, и они будут потеряны. Сначала сохраните их копии. | У вас больше нет доступа к {count} кошелькам, которые ещё хранятся на этом устройстве, и они будут потеряны. Сначала сохраните их копии.',
     },
     walletEntry: {
+      /**
+       * Badge next to the name of a demo wallet, a wallet of made-up data
+       */
+      demo: 'Демо',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -3849,6 +3925,42 @@ export default {
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
        */
       issuerTooltip: 'Доступ от «{nickname}»',
+    },
+    walletLeaveDemoModal: {
+      /**
+       * Title of the modal shown when the user leaves a demo wallet, a wallet of made-up data, for any other page
+       */
+      title: 'Удалить демо-кошелёк?',
+      /**
+       * Text of the modal shown when the user leaves a demo wallet, a wallet of made-up data, asking whether to delete it
+       */
+      body: 'Вы покидаете демо-кошелёк. Можно удалить его сейчас, а если понадобится снова, создайте новый в настройках.',
+      /**
+       * Button of the modal shown when the user leaves a demo wallet, keeping the demo wallet and going on to the page the user asked for
+       */
+      keep: 'Оставить',
+      /**
+       * Title of the error toast shown when the demo wallet could not be deleted
+       */
+      failed: 'Не удалось удалить демо-кошелёк',
+    },
+    walletDemoModal: {
+      /**
+       * Title of the modal offering a demo wallet when the user creates their first wallet
+       */
+      title: 'Сначала попробуете демо-кошелёк?',
+      /**
+       * Text of the modal offering a demo wallet when the user creates their first wallet. A demo wallet is a wallet of made-up data, which stays on this device
+       */
+      body: 'Некоторым проще разобраться на примерах. Демо-кошелёк заполнен вымышленными счетами, записями и бюджетами, которые остаются на этом устройстве, и его можно удалить в любой момент.',
+      /**
+       * Button of the modal offering a demo wallet, declining the demo and going on to create an empty wallet
+       */
+      decline: 'Нет, создать пустой кошелёк',
+      /**
+       * Toast shown after the user declined the demo wallet
+       */
+      declined: 'Демо-кошелёк можно создать в любой момент в настройках.',
     },
     walletCreateModal: {
       /**
@@ -4104,7 +4216,7 @@ export default {
         /**
          * Title of the import modal while the user maps the file's accounts, categories and labels to the wallet's
          */
-        mapping: 'Счета, категории и метки',
+        mapping: 'Сопоставление',
         /**
          * Title of the import modal while the user turns on or off what the import does on its own, such as finding recurring payments
          */
@@ -4934,6 +5046,16 @@ export default {
       base: 'Принимайте приветствия только от знакомых людей и только по защищённым каналам. {more}',
     },
     alertSubscription: {
+      demo: {
+        /**
+         * Title of the banner shown on every page of a demo wallet, a wallet of made-up data, in place of any other banner
+         */
+        title: 'Демо-кошелёк',
+        /**
+         * Text of the banner shown on every page of a demo wallet, a wallet of made-up data
+         */
+        description: 'Его данные вымышлены, чтобы изучать приложение.',
+      },
       /**
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */

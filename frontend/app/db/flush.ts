@@ -4,6 +4,10 @@
  * Message type of a flush report
  */
 export const FLUSH_REPORT = 'nt1:flush'
+/**
+ * Message type the leader's worker sends before it loads the database
+ */
+export const BOOT_REPORT = 'nt1:boot'
 export const DRAIN_REQUEST = 'nt1:drain'
 export const DRAIN_REPLY = 'nt1:drained'
 

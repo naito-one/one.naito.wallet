@@ -15,6 +15,7 @@ import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
 import { deferredClient } from './deferred'
 import {
+  BOOT_REPORT,
   DRAIN_REPLY,
   DRAIN_REQUEST,
   FLUSH_REPORT,
@@ -23,6 +24,7 @@ import {
 import { inlineParams, subscribeLive } from './live'
 import { DB_NAME } from './name'
 import * as schema from './schema'
+import { allowOpening, markBooted, markBooting } from './support'
 
 export { UNUSED_LIVE_QUERIES } from './live'
 
@@ -134,6 +136,11 @@ export function openDatabase(): Promise<void> {
 
 async function connect() {
   const mine = generation
+  await allowOpening()
+  // closed while the user was asked. the next open connects
+  if (mine !== generation) {
+    return
+  }
   const made = new Worker(new URL('./worker.ts', import.meta.url), {
     type: 'module',
   })
@@ -209,12 +216,23 @@ function forget(worker: Worker) {
 
 function onWorkerMessage(event: MessageEvent) {
   // ignore late reports from a terminated worker
-  if (event.target !== holder || event.data?.type !== FLUSH_REPORT) {
+  if (event.target !== holder) {
+    return
+  }
+  if (event.data?.type === BOOT_REPORT) {
+    markBooting()
+    return
+  }
+  if (event.data?.type !== FLUSH_REPORT) {
     return
   }
   const state = event.data as FlushState
   unflushed.value = state.unflushed
   flushFailures.value = state.failures
+  // the first write to disk is where a 32-bit renderer crashes, so a boot that got past it works
+  if (!state.unflushed && state.failures === 0) {
+    markBooted()
+  }
 }
 
 /**
