@@ -8,6 +8,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+## [1.1.4] - 2026-12-21
+
 ### Added
 
 - A warning on devices who probably lack memory for the local database, recommending the web app in Firefox Mobile
