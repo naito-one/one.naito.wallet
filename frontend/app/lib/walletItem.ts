@@ -1,4 +1,4 @@
-import type { Wallet, WalletGrant } from '~/db/schema'
+import type { DemoWallet, Wallet, WalletGrant } from '~/db/schema'
 
 /**
  * Wallet as shown in the interface, with what the current user may do with it
@@ -14,6 +14,10 @@ export interface WalletItem {
    * Then the user can only leave the wallet
    */
   unopened: boolean
+  /**
+   * Kind of a demo wallet, which stays on this device and can't be renamed, shared, copied or imported into. Null for any other wallet
+   */
+  demo: DemoWallet['kind'] | null
   /**
    * Our own grant on the wallet. Undefined for a wallet created without an account (offline use), until the next session claims it
    */

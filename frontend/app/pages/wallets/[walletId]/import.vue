@@ -148,8 +148,11 @@ const forgetting = ref(false)
         :accept="IMPORT_ACCEPT"
         :reading="reading"
         :loading="!item"
-        :disabled="item?.canWrite === false"
+        :disabled="item?.canWrite === false || Boolean(item?.demo)"
       />
+      <p v-if="item?.demo" class="text-muted mt-2 text-sm">
+        {{ $t('pages.wallets-walletId-import.demo') }}
+      </p>
       <ImportDropzoneNote class="mt-2" :failure="failure" />
     </section>
 

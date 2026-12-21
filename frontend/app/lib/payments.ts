@@ -1,4 +1,4 @@
-import { and, asc, eq, exists, ne, not, sql } from 'drizzle-orm'
+import { and, asc, eq, exists, ne, not, notExists, sql } from 'drizzle-orm'
 import { shallowRef } from 'vue'
 import * as schema from '~/db/schema'
 import type { LocalDb, LocalTx } from '~/sync/store'
@@ -62,10 +62,19 @@ export interface PaymentAccount {
 }
 
 /**
- * Condition on `wallets` matching the wallets the user can write to. Same rule as `canWrite` in `useWalletItems`: a wallet without a grant of ours is our own
+ * Condition on `wallets` matching the wallets the user can write to, but demos. Same rule as `canWrite` in `useWalletItems`: a wallet without a grant of ours is our own
  */
 function writableWallet(tx: LocalDb | LocalTx, userId: string | null) {
-  const conditions = [not(schema.wallets.deleted)]
+  const conditions = [
+    not(schema.wallets.deleted),
+    // a real payment never goes into made-up data
+    notExists(
+      tx
+        .select({ id: schema.demoWallets.walletId })
+        .from(schema.demoWallets)
+        .where(eq(schema.demoWallets.walletId, schema.wallets.id)),
+    ),
+  ]
   // without a user account, there are no grants
   if (userId) {
     const readOnly = tx

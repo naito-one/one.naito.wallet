@@ -435,6 +435,14 @@ export const syncOutbox = p.pgTable(
 )
 
 /**
+ * Wallets of made-up data the user opened to explore the app, at most one of each kind. They stay on this device: the `queue_upload` trigger queues none of their rows, nothing claims them and the sync engine opens no stream for them. Never synced
+ */
+export const demoWallets = p.pgTable('demo_wallets', {
+  walletId: p.uuid('wallet_id').primaryKey(),
+  kind: p.text().$type<'personal' | 'business'>().notNull().unique(),
+})
+
+/**
  * Download progress of each table of each stream, sent in the handshake's `cursors` when the stream reconnects. Never synced
  */
 export const syncCursors = p.pgTable('sync_cursors', {
@@ -524,6 +532,7 @@ export type SyncCursor = typeof syncCursors.$inferSelect
 export type SyncUndecoded = typeof syncUndecoded.$inferSelect
 export type Wallet = typeof wallets.$inferSelect
 export type WalletRotation = typeof walletRotations.$inferSelect
+export type DemoWallet = typeof demoWallets.$inferSelect
 export type Account = typeof accounts.$inferSelect
 export type Category = typeof categories.$inferSelect
 export type Label = typeof labels.$inferSelect

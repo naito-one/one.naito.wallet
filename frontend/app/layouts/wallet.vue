@@ -89,8 +89,18 @@ watch(
   { immediate: true },
 )
 
+// true while the user deletes a demo wallet on the way out, which then counts as missing
+const deletingDemo = ref(false)
+const { demos } = useDemoWallets()
+const demo = computed(() =>
+  demos.value?.some((one) => one.walletId === walletId.value),
+)
+
 // a deleted wallet counts as missing, like on the overview
-useLeaveWhenMissing(() => !loading.value && !wallet.value, notFound)
+useLeaveWhenMissing(
+  () => !loading.value && !wallet.value && !deletingDemo.value,
+  notFound,
+)
 
 const routeName = computed(() => route.name?.toString())
 
@@ -303,7 +313,9 @@ const items = computed(() =>
       </header>
       <div class="m-6 flex h-9 items-center justify-center">
         <USkeleton v-if="!wallet" class="h-6 w-48" />
-        <h1 v-else class="text-center">{{ wallet.name }}</h1>
+        <h1 v-else :class="`text-center ${demo ? 'italic' : ''}`">
+          {{ wallet.name }}
+        </h1>
       </div>
       <slot />
       <details v-if="showDevTools">
@@ -323,4 +335,5 @@ const items = computed(() =>
   <UnlockModal />
   <ImportChooserModal v-if="incomingFile" />
   <LogoutModal />
+  <WalletLeaveDemoModal v-model:deleting="deletingDemo" :wallet-id="walletId" />
 </template>

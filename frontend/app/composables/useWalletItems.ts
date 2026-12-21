@@ -1,4 +1,4 @@
-import { not } from 'drizzle-orm'
+import { eq, getTableColumns, not } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { lockedSession, session } from '~/lib/session'
@@ -18,8 +18,15 @@ export default function useWalletItems(placeholderName: string) {
 
   const wallets = liveIncrementalQuery(
     db
-      .select()
+      .select({
+        ...getTableColumns(schema.wallets),
+        demo: schema.demoWallets.kind,
+      })
       .from(schema.wallets)
+      .leftJoin(
+        schema.demoWallets,
+        eq(schema.demoWallets.walletId, schema.wallets.id),
+      )
       .where(not(schema.wallets.deleted))
       .orderBy(schema.wallets.created),
     schema.wallets.id,
@@ -80,10 +87,12 @@ export default function useWalletItems(placeholderName: string) {
     }
     const item = (
       wallet: schema.Wallet,
+      demo: WalletItem['demo'],
       held: schema.WalletGrant | undefined,
       unopened: boolean,
     ): WalletItem => ({
       wallet,
+      demo,
       unopened,
       held,
       issued: all.filter(
@@ -103,9 +112,10 @@ export default function useWalletItems(placeholderName: string) {
       unverified: Boolean(unverifiedIssuer(wallet.id)),
       hasKey: hasDomainKey(wallet.id),
     })
-    const shown = stored.map((wallet) =>
+    const shown = stored.map(({ demo, ...wallet }) =>
       item(
         wallet,
+        demo,
         all.find((g) => g.walletId === wallet.id && g.userId === userId.value),
         false,
       ),
@@ -136,6 +146,7 @@ export default function useWalletItems(placeholderName: string) {
             opTime: held.opTime,
             deleted: false,
           },
+          null,
           held,
           true,
         ),

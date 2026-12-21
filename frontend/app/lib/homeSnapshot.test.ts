@@ -31,6 +31,7 @@ function row(id: string, patch: Partial<WalletItem> = {}): HomeRow {
         deleted: false,
       },
       unopened: false,
+      demo: null,
       held: undefined,
       issued: [],
       owner: true,

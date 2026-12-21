@@ -141,6 +141,16 @@ interface Action {
 
 const actions = computed<Action[]>(() => {
   const { item } = props
+  // made-up data can't be renamed, shared or copied, so deleting it is the one action left
+  if (item.demo) {
+    return [
+      {
+        icon: 'material-symbols:delete-outline-rounded',
+        text: t('general.delete'),
+        select: () => emit('delete'),
+      },
+    ]
+  }
   const all: Action[] = [
     // a rotation this session runs needs no takeover, unless another session holds its lock. an untrusted device would lose the rotation with the tab
     {
@@ -214,7 +224,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
 </script>
 <template>
   <li
-    :class="`${note?.color ?? 'bg-elevated'} relative overflow-hidden rounded-md`"
+    :class="`${note?.color ?? (item.demo ? 'bg-demo' : 'bg-elevated')} relative overflow-hidden rounded-md`"
   >
     <!-- stripes -->
     <div
@@ -239,9 +249,19 @@ const menu = computed<DropdownMenuItem[]>(() =>
           :disabled="item.unopened || item.rotating"
           class="text-default flex w-0 grow flex-col p-4"
         >
-          <span class="truncate">{{ item.wallet.name }}</span>
+          <span :class="`truncate ${item.demo ? 'italic' : ''}`">{{
+            item.wallet.name
+          }}</span>
         </ULink>
       </UTooltip>
+      <UBadge
+        v-if="item.demo"
+        size="lg"
+        color="neutral"
+        variant="outline"
+        :label="$t('components.walletEntry.demo')"
+        class="self-center"
+      />
       <UTooltip
         arrow
         v-if="issuerName"
@@ -261,7 +281,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
       <!-- in place of the buttons, until the live list replaces the stored row -->
       <template v-if="stored">
         <div
-          v-if="item.owner && session"
+          v-if="item.owner && session && !item.demo"
           class="mx-4 my-2 flex h-10 w-5 items-center justify-center"
         >
           <div class="bg-muted size-4 rounded-xs"></div>
@@ -294,7 +314,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
             @click="action.select()"
           />
         </UChip>
-        <UDropdownMenu arrow :items="menu">
+        <UDropdownMenu v-if="menu.length" arrow :items="menu">
           <IconButton
             :label="$t('general.more')"
             icon="material-symbols:more-horiz"

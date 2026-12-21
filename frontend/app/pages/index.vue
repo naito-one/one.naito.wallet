@@ -37,7 +37,8 @@ useTip(
       body: t('pages.index.tip.body'),
     },
   ],
-  () => !loading.value && items.value?.length === 1,
+  () =>
+    !loading.value && items.value?.filter((item) => !item.demo).length === 1,
 )
 
 function issuerName(item: WalletItem) {
@@ -80,6 +81,16 @@ watch(live, (rows) => {
 const rows = computed(() => live.value ?? stored.value)
 
 const creating = ref(false)
+// offered instead of an empty wallet, while the user has none
+const offeringDemo = ref(false)
+
+function startCreate() {
+  if (items.value?.length === 0) {
+    offeringDemo.value = true
+  } else {
+    creating.value = true
+  }
+}
 const editing = ref<schema.Wallet | null>(null)
 // by id, so the share modal follows the grants as they change
 const sharingId = ref<string | null>(null)
@@ -214,7 +225,7 @@ async function copy(item: WalletItem) {
       <WalletEntry
         v-for="{ item, ...row } of rows ?? []"
         :key="item.wallet.id"
-        data-tip="wallet"
+        :data-tip="item.demo ? undefined : 'wallet'"
         :item="item"
         :issuer-name="row.issuerName"
         :unverified-issuer-known="row.unverifiedIssuerKnown"
@@ -230,7 +241,7 @@ async function copy(item: WalletItem) {
       />
     </ul>
     <UTooltip arrow :text="$t('pages.index.createTooltip')">
-      <UButton block @click="creating = true" class="my-6">{{
+      <UButton block @click="startCreate" class="my-6">{{
         $t('general.createWallet')
       }}</UButton>
     </UTooltip>
@@ -246,6 +257,7 @@ async function copy(item: WalletItem) {
   </div>
   <!-- these need the sync engine. a page prerendered at build time has none, and the modals start closed anyway -->
   <ClientOnly>
+    <WalletDemoModal v-model:open="offeringDemo" @declined="creating = true" />
     <WalletCreateModal v-model:open="creating" />
     <WalletEditModal v-model="editing" />
     <WalletShareModal

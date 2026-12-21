@@ -13,7 +13,9 @@ const loading = useFirstSync(
   queries.knownUsers,
 )
 const writable = computed(() =>
-  (items.value ?? []).filter((item) => item.canWrite && !item.unopened),
+  (items.value ?? []).filter(
+    (item) => item.canWrite && !item.unopened && !item.demo,
+  ),
 )
 
 // a locked session shows the unlock modal first

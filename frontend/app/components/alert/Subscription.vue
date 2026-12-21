@@ -9,6 +9,7 @@ const naitoOne = useNaitoOne()
 const localePath = useLocalePath()
 const route = useRoute()
 const { $sync } = useNuxtApp()
+const { demos } = useDemoWallets()
 
 function onClose() {
   if (notice.value && 'syncReminder' in notice.value) {
@@ -39,6 +40,20 @@ watch(exportIncomplete, (incomplete) => {
  * Notice to show. Null when there is nothing to warn about
  */
 const notice = computed(() => {
+  // made-up data is the first thing to know about a wallet
+  const walletId = route.params.walletId
+  // on a wallet's page, we wait to know whether it is a demo, so another notice doesn't show first
+  if (typeof walletId === 'string' && !demos.value) {
+    return null
+  }
+  if (demos.value?.some((demo) => demo.walletId === walletId)) {
+    return {
+      title: t('components.alertSubscription.demo.title'),
+      description: t('components.alertSubscription.demo.description'),
+      icon: 'material-symbols:info-outline-rounded',
+      color: 'info' as const,
+    }
+  }
   // without an account, the device holds the only copy of its data
   if (loggedOut.value) {
     if (!syncReminderDue()) {
@@ -115,7 +130,6 @@ const notice = computed(() => {
       },
     }
   }
-  const walletId = route.params.walletId
   if (typeof walletId === 'string' && walletId in storageFull) {
     return {
       title: t('components.alertSubscription.ownerStorageFull.title'),

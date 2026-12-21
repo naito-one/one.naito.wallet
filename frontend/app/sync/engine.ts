@@ -291,6 +291,10 @@ export class SyncEngine {
    */
   private demands = new Map<string, string[]>()
   /**
+   * Demo wallets, read on every pass. They stay on this device, so they need no stream and count as caught up
+   */
+  private demos: string[] = []
+  /**
    * Stream of each domain, by domain id
    */
   private connections = new Map<string, Connection>()
@@ -741,7 +745,8 @@ export class SyncEngine {
           !this.status.caughtUp.includes(cursorKey(table, domainId)) &&
           !this.status.refused.includes(domainId) &&
           !this.status.stalled.includes(domainId) &&
-          !this.held(domainId),
+          !this.held(domainId) &&
+          !this.demos.includes(domainId),
       )
     })
   }
@@ -768,7 +773,7 @@ export class SyncEngine {
       const table = syncTables[name]
       for (const domainId of table.domainType === 'user'
         ? [userId]
-        : walletIds) {
+        : walletIds.filter((id) => !this.demos.includes(id))) {
         const key = cursorKey(table, domainId)
         if (this.uploadHolds.get(domainId)?.clockAhead) {
           throw new Error(
@@ -1075,6 +1080,10 @@ export class SyncEngine {
           wanted.set(walletId, 'wallet')
         }
       }
+    }
+    this.demos = await this.store.demoWallets()
+    for (const walletId of this.demos) {
+      wanted.delete(walletId)
     }
     return wanted
   }

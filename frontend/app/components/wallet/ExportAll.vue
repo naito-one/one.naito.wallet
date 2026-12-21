@@ -22,9 +22,13 @@ const { completeWallet } = useWalletCompletion()
 const { items, keptOffline, queries } = useWalletItems('')
 
 /**
- * Wallets stored on this device. Unopened wallets are not stored, so they have nothing to export
+ * Wallets stored on this device, but demos of made-up data. Unopened wallets are not stored, so they have nothing to export
  */
-const wallets = computed(() => queries.wallets.rows.value)
+const wallets = computed(() =>
+  queries.wallets.rows.value
+    ?.filter(({ demo }) => !demo)
+    .map(({ demo, ...wallet }) => wallet),
+)
 // a locked session has no items, but can still export the stored wallets
 const loading = computed(
   () => !wallets.value || (session.value !== null && !items.value),

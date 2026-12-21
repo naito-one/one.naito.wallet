@@ -953,6 +953,22 @@ export default {
        */
       body: 'Categories sort records. Labels follow records across categories, such as a trip, a project or a habit.',
     },
+    demo: {
+      kinds: {
+        /**
+         * Name of a demo wallet of made-up personal finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        personal: 'Personal',
+        /**
+         * Name of a demo wallet of a small business's made-up finances, which stays on this device so the user can explore the app with examples. Also the button creating one, in the settings and in the modal offering a demo before the first wallet
+         */
+        business: 'Small business',
+      },
+      /**
+       * Title of the error toast shown when a demo wallet could not be created
+       */
+      failed: 'Could not create the demo wallet',
+    },
   },
   categories: {
     /**
@@ -2522,6 +2538,10 @@ export default {
        */
       importTitle: 'Import',
       /**
+       * Shown under the disabled file drop zone of a demo wallet, a wallet of made-up data
+       */
+      demo: "A demo wallet's data is made up, so nothing can be imported into it.",
+      /**
        * Under the import heading, saying which files the dropzone takes
        */
       importDescription:
@@ -3715,6 +3735,21 @@ export default {
        */
       open: 'Open Shortcuts',
     },
+    settingsDemoWallets: {
+      /**
+       * Title of the settings section creating a demo wallet, a wallet of made-up data that stays on this device
+       */
+      title: 'Demo wallets',
+      /**
+       * Text of the settings section creating a demo wallet, a wallet of made-up data, above one button per kind of demo wallet
+       */
+      description:
+        'Explore the app with a wallet of made-up data. It stays on this device, and you can delete it at any time.',
+      /**
+       * Tooltip of the button of a kind of demo wallet this device already has, since there can only be one of each
+       */
+      exists: 'You already have this demo wallet',
+    },
     settingsTips: {
       /**
        * Title of the settings section about the tips that explain the app the first time the user meets a feature
@@ -3773,6 +3808,10 @@ export default {
         'You no longer have access to {count} wallet that is still stored on this device, and it will be lost. Keep a copy of it first. | You no longer have access to {count} wallets that are still stored on this device, and they will be lost. Keep a copy of them first.',
     },
     walletEntry: {
+      /**
+       * Badge next to the name of a demo wallet, a wallet of made-up data
+       */
+      demo: 'Demo',
       status: {
         /**
          * Shown under the name of a wallet whose key is being replaced by this device right now
@@ -3844,6 +3883,42 @@ export default {
        * Tooltip of the badge that shows the nickname of the user that shared this wallet with you
        */
       issuerTooltip: 'Shared with you by "{nickname}"',
+    },
+    walletLeaveDemoModal: {
+      /**
+       * Title of the modal shown when the user leaves a demo wallet, a wallet of made-up data, for any other page
+       */
+      title: 'Delete the demo wallet?',
+      /**
+       * Text of the modal shown when the user leaves a demo wallet, a wallet of made-up data, asking whether to delete it
+       */
+      body: 'You are leaving the demo wallet. You can delete it now, and create another one from the settings if you need it again.',
+      /**
+       * Button of the modal shown when the user leaves a demo wallet, keeping the demo wallet and going on to the page the user asked for
+       */
+      keep: 'Keep it',
+      /**
+       * Title of the error toast shown when the demo wallet could not be deleted
+       */
+      failed: 'Could not delete the demo wallet',
+    },
+    walletDemoModal: {
+      /**
+       * Title of the modal offering a demo wallet when the user creates their first wallet
+       */
+      title: 'Try a demo wallet first?',
+      /**
+       * Text of the modal offering a demo wallet when the user creates their first wallet. A demo wallet is a wallet of made-up data, which stays on this device
+       */
+      body: 'Some people find it easier to explore with examples. A demo wallet is filled with made-up accounts, records and budgets that stay on this device, and you can delete it at any time.',
+      /**
+       * Button of the modal offering a demo wallet, declining the demo and going on to create an empty wallet
+       */
+      decline: 'No, create an empty wallet',
+      /**
+       * Toast shown after the user declined the demo wallet
+       */
+      declined: 'You can create a demo wallet at any time from the settings.',
     },
     walletCreateModal: {
       /**
@@ -4952,6 +5027,16 @@ export default {
       base: 'Only accept greetings from people you know, transmitted through secure channels. {more}',
     },
     alertSubscription: {
+      demo: {
+        /**
+         * Title of the banner shown on every page of a demo wallet, a wallet of made-up data, in place of any other banner
+         */
+        title: 'Demo wallet',
+        /**
+         * Text of the banner shown on every page of a demo wallet, a wallet of made-up data
+         */
+        description: 'Its data is made up to explore the app. It never syncs.',
+      },
       /**
        * Button of the notices about the account's paid time in the Android and iOS apps, which opens the subscription page to subscribe through Google Play or the App Store
        */

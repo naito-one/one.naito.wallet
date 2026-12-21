@@ -7,6 +7,7 @@ import {
   not,
   notInArray,
 } from 'drizzle-orm'
+import { DateTime } from 'luxon'
 import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import {
@@ -26,6 +27,7 @@ import {
 import { budgetAmountId } from './budgets'
 import { futureToPlanned } from './import/future'
 import { shareDecimals } from './import/rows'
+import { oneNaitoWalletFormat } from './import/one.naito.wallet'
 import { RANDOM_IDS, type IdSource, type ImportDetection } from './import/types'
 import { plannedZone } from './planned'
 import { toRate } from './rates'
@@ -79,13 +81,20 @@ async function claim(tx: LocalTx, walletIds: string[]) {
 /**
  * Store a wallet, and claim it if a session is open (docs/security-whitepaper.md, Section 8.1)
  *
- * Without a session, the wallet stays on this device until `claimLocalData` claims it
+ * Without a session, the wallet stays on this device until `claimLocalData` claims it. A demo wallet is never claimed
  */
 async function insertWallet(
   tx: LocalTx,
   wallet: NewWallet,
   input: WalletInput,
+  demo?: DemoKind,
 ) {
+  if (demo) {
+    // before the wallet's rows, so the `queue_upload` trigger queues none of them
+    await tx
+      .insert(schema.demoWallets)
+      .values({ walletId: wallet.id, kind: demo })
+  }
   await tx.insert(schema.wallets).values({
     ...wallet,
     name: input.name,
@@ -94,7 +103,7 @@ async function insertWallet(
     decimals: input.decimals,
     created: new Date(),
   })
-  if (session.value) {
+  if (session.value && !demo) {
     await claim(tx, [wallet.id])
   }
 }
@@ -127,9 +136,10 @@ export async function writeWallet(
   options: {
     contents?: Map<ClientSyncTable, Row[]>
     template?: CategoryTemplateName
+    demo?: DemoKind
   },
 ) {
-  await insertWallet(tx, wallet, input)
+  await insertWallet(tx, wallet, input, options.demo)
   if (options.template) {
     await insertDefaultCategories(tx, wallet, options.template)
   }
@@ -150,6 +160,37 @@ export async function createWallet(
   const wallet = newWallet()
   await db.transaction((tx) => writeWallet(tx, wallet, input, { template }))
   return wallet.id
+}
+
+/**
+ * Kind of a demo wallet, see `demoWallets`
+ */
+export type DemoKind = schema.DemoWallet['kind']
+
+/**
+ * Create a demo wallet of `kind`, whose made-up history ends today. It stays on this device
+ *
+ * @returns The new wallet's id
+ */
+export async function createDemoWallet(
+  kind: DemoKind,
+  name: string,
+): Promise<string> {
+  // the generator is only downloaded by those who open a demo
+  const { demoWallet } = await import('./demo')
+  const detection = oneNaitoWalletFormat.detect({
+    text: '',
+    json: demoWallet(kind, DateTime.now()),
+    sqlite: null,
+  })!
+  return db.transaction((tx) =>
+    importWallet(
+      tx,
+      detection,
+      { name, currency: detection.wallet.currency!, decimals: 2 },
+      kind,
+    ),
+  )
 }
 
 /**
@@ -206,6 +247,7 @@ export async function importWallet(
   tx: LocalTx,
   detection: ImportDetection,
   input: WalletInput,
+  demo?: DemoKind,
 ) {
   const wallet = newWallet()
   const contents = detection.build(wallet, input.currency)
@@ -222,7 +264,7 @@ export async function importWallet(
     tx,
     wallet,
     { ...input, rate: rate as string | undefined },
-    { contents },
+    { contents, demo },
   )
   return wallet.id
 }
@@ -235,7 +277,7 @@ export async function walletContents(walletId: string) {
 }
 
 /**
- * Get the ids of the wallets created on this device without an account
+ * Get the ids of the wallets created on this device without an account, demo wallets aside
  */
 export async function unclaimedWallets(): Promise<string[]> {
   const rows = await db
@@ -245,7 +287,13 @@ export async function unclaimedWallets(): Promise<string[]> {
       schema.walletGrants,
       eq(schema.walletGrants.walletId, schema.wallets.id),
     )
-    .where(isNull(schema.walletGrants.id))
+    .leftJoin(
+      schema.demoWallets,
+      eq(schema.demoWallets.walletId, schema.wallets.id),
+    )
+    .where(
+      and(isNull(schema.walletGrants.id), isNull(schema.demoWallets.walletId)),
+    )
   return rows.map((wallet) => wallet.id)
 }
 
@@ -358,6 +406,9 @@ export async function deleteWallet(
           .where(eq(schema.walletGrants.id, grant.id))
       }
       await tx.delete(schema.wallets).where(eq(schema.wallets.id, walletId))
+      await tx
+        .delete(schema.demoWallets)
+        .where(eq(schema.demoWallets.walletId, walletId))
     })
     forgetDomainKey(walletId)
   }
@@ -420,11 +471,17 @@ export async function forkWallet(walletId: string, name: string) {
  */
 export async function detachFromAccount() {
   await db.transaction(async (tx) => {
-    // a wallet never opened has no row, so there is nothing of it to keep
+    // a wallet never opened has no row, so there is nothing of it to keep. A demo wallet goes with the account
     const stored = await tx
-      .select()
+      .select(getTableColumns(schema.wallets))
       .from(schema.wallets)
-      .where(not(schema.wallets.deleted))
+      .leftJoin(
+        schema.demoWallets,
+        eq(schema.demoWallets.walletId, schema.wallets.id),
+      )
+      .where(
+        and(not(schema.wallets.deleted), isNull(schema.demoWallets.walletId)),
+      )
     const store = createLocalStore(db)
     const copies = []
     for (const wallet of stored) {

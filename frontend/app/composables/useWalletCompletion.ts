@@ -34,6 +34,10 @@ export default function useWalletCompletion() {
    * Download the rest of the wallet if possible. Returns true if the device now holds all of it
    */
   async function completeWallet(item: WalletItem): Promise<boolean> {
+    // a demo exists only on this device
+    if (item.demo) {
+      return true
+    }
     if (!canDownload(item)) {
       return false
     }

@@ -1,4 +1,4 @@
-import { and, asc, eq, ne, not, sql } from 'drizzle-orm'
+import { and, asc, eq, ne, not, notExists, or, sql } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { lockedSession, session } from '~/lib/session'
@@ -50,6 +50,18 @@ export default function useOtherWalletAccounts(
             ne(schema.accounts.walletId, id.value),
             not(schema.accounts.deleted),
             not(schema.wallets.deleted),
+            // made-up money never moves to or from a real wallet
+            notExists(
+              db
+                .select({ id: schema.demoWallets.walletId })
+                .from(schema.demoWallets)
+                .where(
+                  or(
+                    eq(schema.demoWallets.walletId, schema.accounts.walletId),
+                    eq(schema.demoWallets.walletId, id.value),
+                  ),
+                ),
+            ),
           ),
         )
         .orderBy(

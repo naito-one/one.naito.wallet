@@ -53,6 +53,8 @@
   --color-stale: #f0e5c2;
   --color-good: #cfedce;
   --color-problem: #e9c8d3;
+  /* a demo wallet, of made-up data */
+  --color-demo: #cfdff0;
 
   /* the delay keeps a loader hidden when the work finishes quickly, so it never flashes */
   --animate-delayed-fade-in: fade-in 300ms ease-out 200ms both;
@@ -219,6 +221,7 @@
     --color-stale: #413c2d;
     --color-good: #313f31;
     --color-problem: #472f37;
+    --color-demo: #2e3a47;
   }
 }
 

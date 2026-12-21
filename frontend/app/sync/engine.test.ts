@@ -40,6 +40,7 @@ import {
 } from '../lib/shared'
 import {
   claimLocalData,
+  createDemoWallet,
   createWallet,
   deleteWallet,
   deleteWalletIfEmpty,
@@ -5075,5 +5076,80 @@ describe('a wallet created while logged out', () => {
     await deleteWallet(offline)
 
     expect(await db.select().from(schema.wallets)).toEqual([])
+  })
+})
+
+describe('a demo wallet', () => {
+  const demoRecords = (walletId: string) =>
+    db
+      .select({ id: schema.records.id })
+      .from(schema.records)
+      .innerJoin(
+        schema.accounts,
+        eq(schema.accounts.id, schema.records.accountId),
+      )
+      .where(eq(schema.accounts.walletId, walletId))
+
+  it('stays on this device, whatever the user writes in it', async () => {
+    const demo = await createDemoWallet('personal', 'Demo')
+    const [first] = await demoRecords(demo)
+    await db
+      .update(schema.records)
+      .set({ description: 'Edited' })
+      .where(eq(schema.records.id, first!.id))
+
+    await engine.start(USER)
+    engine.setDemand('test', [demo])
+    await engine.idle()
+
+    expect(await outbox()).toEqual([])
+    expect(await db.select().from(schema.walletGrants)).toEqual([])
+    expect(server.current(demo)).toBeUndefined()
+    expect(engine.catchingUp(['records'], [demo])).toBe(false)
+  })
+
+  it('is not claimed by the session that opens after it was created', async () => {
+    await endSession()
+    await createDemoWallet('business', 'Demo')
+
+    loginAgain()
+    await claimLocalData(USER)
+
+    expect(await db.select().from(schema.walletGrants)).toEqual([])
+    expect(await outbox()).toEqual([])
+  })
+
+  it('exists once of each kind on a device', async () => {
+    await createDemoWallet('personal', 'Demo')
+
+    await expect(createDemoWallet('personal', 'Demo')).rejects.toThrow()
+    await createDemoWallet('business', 'Demo')
+  })
+
+  it('leaves nothing behind once deleted, so it can be created again', async () => {
+    const demo = await createDemoWallet('personal', 'Demo')
+
+    await deleteWallet(demo)
+
+    expect(await demoRecords(demo)).toEqual([])
+    expect(await db.select().from(schema.demoWallets)).toEqual([])
+    await createDemoWallet('personal', 'Demo')
+  })
+
+  it('is forgotten with everything else at logout', async () => {
+    await createDemoWallet('personal', 'Demo')
+
+    await engine.clear()
+
+    expect(await db.select().from(schema.demoWallets)).toEqual([])
+  })
+
+  it('is not kept once the account is deleted', async () => {
+    await createDemoWallet('personal', 'Demo')
+
+    await detachFromAccount()
+
+    expect(await db.select().from(schema.wallets)).toEqual([])
+    expect(await db.select().from(schema.demoWallets)).toEqual([])
   })
 })

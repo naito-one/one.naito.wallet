@@ -296,4 +296,25 @@ describe('queued payments', () => {
     expect(offered.map((one) => one.accountId)).toEqual([own])
     expect(taken.unfiled).toEqual([onShared])
   })
+
+  it('never offers or fills the accounts of a demo wallet, since its data is made up', async () => {
+    const DEMO = {
+      id: '00000000-0000-4000-8000-000000000003',
+      idKey: new Uint8Array(32).fill(9),
+    }
+    await seedWallet()
+    await seedWallet(DEMO, 'Personal')
+    await db
+      .insert(schema.demoWallets)
+      .values({ walletId: DEMO.id, kind: 'personal' })
+    const own = await addAccount('Revolut')
+    const demo = await addAccount('Revolut', 'CHF', DEMO)
+    const onDemo = payment({ walletId: DEMO.id, accountId: demo })
+
+    const offered = await paymentAccountsQuery(db, USER)
+    const taken = await takePayments(db, fakeQueue([onDemo]), USER)
+
+    expect(offered.map((one) => one.accountId)).toEqual([own])
+    expect(taken.unfiled).toEqual([onDemo])
+  })
 })

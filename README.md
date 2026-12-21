@@ -117,6 +117,14 @@ node scripts/pglite-leader.mjs
 
 `bfcache.mjs` and `multitab.mjs` take an `INIT_SCRIPT` that runs in the page before anything else, which is how a suspect is ruled out — `window.Worker=function(){throw new Error('x')}` keeps PGlite out of the way, and tells an app-level problem from one in the local database. `serve-static.mjs` answers a client-side route with `200.html` and a 200, the way the backend does, because a 404 would keep every page out of the back/forward cache by itself.
 
+### Test wallets
+
+`frontend/scripts/demo-wallet.mjs` writes the wallet the app's demo wallets are made from, as a file to import, with options the app doesn't use, such as the dates it covers and how much the income and expenses are scaled. Run it from `frontend/` without arguments to see them:
+
+```bash
+node scripts/demo-wallet.mjs personal ~/personal.json --start 2023-11-16 --income 0.85
+```
+
 ### Profiling on a phone
 
 `scripts/device-perf/perf.mjs` measures the Android app on a phone over adb and the DevTools protocol: boot timings, the SQL a page runs, DevTools traces and the backend traffic. Running it without arguments lists its commands. It needs the APK from `scripts/android.sh --live` and a build of the app with the instrumentation in `scripts/device-perf/instrumentation.patch`, which exposes the app's own functions to it and marks the timings it reads. The patch is never committed:

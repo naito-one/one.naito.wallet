@@ -37,7 +37,8 @@ export default defineNuxtRouteMiddleware((to) => {
     item.revoked ||
     item.unverified ||
     (item.held && !item.hasKey)
-  if (item.owner && !warned) {
+  // the home page is where the user leaves a demo for a wallet of their own
+  if (item.owner && !warned && !item.demo) {
     return navigateTo(`/wallets/${item.wallet.id}`, { replace: true })
   }
 })

@@ -65,7 +65,7 @@ const queued = (table: ClientSyncTable) =>
   )
 
 /**
- * Delete every synced row, cursor, queued change and unopened row through `tx`
+ * Delete every synced row, cursor, queued change, unopened row and demo wallet through `tx`
  */
 export async function clearSynced(tx: LocalTx) {
   for (const table of new Set(syncTableList.map((t) => t.table))) {
@@ -77,6 +77,7 @@ export async function clearSynced(tx: LocalTx) {
   await tx.delete(schema.keyRotations)
   await tx.delete(schema.keySources)
   await tx.delete(schema.walletRotations)
+  await tx.delete(schema.demoWallets)
 }
 
 export function createLocalStore(db: LocalDb) {
@@ -250,6 +251,16 @@ export function createLocalStore(db: LocalDb) {
         .from(syncCursors)
         .where(inArray(syncCursors.stream, streams))
       return new Map(rows.map((row) => [row.stream, row.syncedAt]))
+    },
+
+    /**
+     * Ids of the demo wallets, which stay on this device
+     */
+    async demoWallets(): Promise<string[]> {
+      const rows = await db
+        .select({ id: schema.demoWallets.walletId })
+        .from(schema.demoWallets)
+      return rows.map((row) => row.id)
     },
 
     /**
