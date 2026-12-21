@@ -48,9 +48,11 @@ import {
 // each test commits and deletes what it wrote
 
 vi.mock('./payrexx', async (importOriginal) => {
-  const { PayrexxError } = await importOriginal<typeof import('./payrexx')>()
+  const { PayrexxError, PAGE_VALIDITY } =
+    await importOriginal<typeof import('./payrexx')>()
   return {
     PayrexxError,
+    PAGE_VALIDITY,
     payrexxConfigured: vi.fn(() => true),
     takesTestPayments: vi.fn(),
     createPaymentPage: vi.fn(),

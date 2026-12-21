@@ -1,3 +1,4 @@
+import { DateTime } from 'luxon'
 import { computed, shallowRef } from 'vue'
 import type { StreamInOut, users } from './client'
 import { NetworkError } from './errors'
@@ -32,11 +33,18 @@ export const deletionDate = computed(() => {
   if (!value || value.active) {
     return null
   }
-  if (value.paidUntil) {
-    return new Date(new Date(value.paidUntil).getTime() + ACCOUNT_RETENTION)
+  const expired = value.paidUntil
+    ? new Date(new Date(value.paidUntil).getTime() + ACCOUNT_RETENTION)
+    : // only a payment clears `createdAt`, and it sets `paidUntil`
+      new Date(new Date(value.createdAt!).getTime() + NEVER_PAID_RETENTION)
+  if (!value.depositsExpireOn) {
+    return expired
   }
-  // only a payment clears `createdAt`, and it sets `paidUntil`
-  return new Date(new Date(value.createdAt!).getTime() + NEVER_PAID_RETENTION)
+  // a deposit may be a payment on its way. the cleanup keeps the account until the day after the deposit expires
+  const held = DateTime.fromISO(value.depositsExpireOn, { zone: 'utc' })
+    .plus({ days: 1 })
+    .toJSDate()
+  return held > expired ? held : expired
 })
 
 /**

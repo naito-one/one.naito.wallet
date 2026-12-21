@@ -6,6 +6,7 @@ import {
   isNull,
   lt,
   lte,
+  sql,
   type SQL,
 } from 'drizzle-orm'
 import { DateTime, Duration } from 'luxon'
@@ -35,6 +36,7 @@ import {
   createPaymentPage,
   deletePaymentPage,
   deleteToken,
+  PAGE_VALIDITY,
   PayrexxError,
   readPageToken,
   readTransaction,
@@ -73,6 +75,21 @@ export const BTCPAY_RETENTION = Duration.fromObject({ days: 30 }).toMillis()
  * How long the cleanup keeps a deposit after its next payment was due, in ms
  */
 export const DEPOSIT_RETENTION = Duration.fromObject({ days: 90 }).toMillis()
+
+/**
+ * SQL for the last UTC day the cleanup keeps a deposit
+ *
+ * That is `DEPOSIT_RETENTION` after its next payment is due. A deposit with a Payrexx payment page is only kept `PAGE_VALIDITY` after `updatedOn`, because Payrexx tells us nothing when the page expires unpaid
+ */
+// raw SQL, because Drizzle can't add an interval to a date. the due day follows the same rule as `dueOn`
+export const depositExpiresOn = sql<string>`(CASE
+  WHEN ${deposits.gatewayId} IS NOT NULL
+    THEN ${deposits.updatedOn} + make_interval(days => ${Duration.fromMillis(PAGE_VALIDITY).as('days')})
+  ELSE ${deposits.updatedOn} + make_interval(
+    months => CASE WHEN ${deposits.credited} THEN ${deposits.recurringInterval} ELSE 0 END,
+    days => ${Duration.fromMillis(DEPOSIT_RETENTION).as('days')}
+  )
+END)::date`
 
 /**
  * Days after the due day on which a failed renewal charge is tried again

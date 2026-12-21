@@ -20,7 +20,9 @@ import { createUser } from './users.service'
 // runs the open beta seats against Postgres
 // each test commits, and deletes the accounts it made and the seat count
 
-vi.mock('../deposits/payrexx', () => ({
+vi.mock('../deposits/payrexx', async (importOriginal) => ({
+  PAGE_VALIDITY: (await importOriginal<typeof import('../deposits/payrexx')>())
+    .PAGE_VALIDITY,
   payrexxConfigured: vi.fn(() => true),
   deleteToken: vi.fn(),
 }))

@@ -50,7 +50,9 @@ vi.mock('../stats/stats.service', async (importOriginal) => ({
   reportFailure: vi.fn(),
 }))
 
-vi.mock('./payrexx', () => ({
+vi.mock('./payrexx', async (importOriginal) => ({
+  PAGE_VALIDITY: (await importOriginal<typeof import('./payrexx')>())
+    .PAGE_VALIDITY,
   payrexxConfigured: vi.fn(() => true),
   deleteToken: vi.fn(),
 }))

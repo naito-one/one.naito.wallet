@@ -63,7 +63,9 @@ import { DateTime } from 'luxon'
 // runs the accounts against Postgres
 // each test commits and deletes what it wrote
 
-vi.mock('../deposits/payrexx', () => ({
+vi.mock('../deposits/payrexx', async (importOriginal) => ({
+  PAGE_VALIDITY: (await importOriginal<typeof import('../deposits/payrexx')>())
+    .PAGE_VALIDITY,
   payrexxConfigured: vi.fn(),
   deleteToken: vi.fn(),
 }))
@@ -661,6 +663,24 @@ describe('watchPayment', () => {
       watching.leave()
       await watching.done
       await db.delete(storeSubscriptions).where(eq(storeSubscriptions.id, id))
+    }
+  })
+
+  it('sends the payment again when a deposit is created, with the last day the cleanup keeps it', async () => {
+    const userId = await fixtures.user({ paidUntil: expired() })
+    const watching = watch(userId, await fixtures.session(userId))
+    expect((await watching.next()).depositsExpireOn).toBeNull()
+
+    const transactionId = crypto.randomUUID()
+    try {
+      await db.insert(deposits).values({ userId, transactionId })
+      expect((await watching.next()).depositsExpireOn).toBe(
+        DateTime.utc().plus({ days: 90 }).toISODate(),
+      )
+    } finally {
+      watching.leave()
+      await watching.done
+      await db.delete(deposits).where(eq(deposits.transactionId, transactionId))
     }
   })
 

@@ -14,7 +14,6 @@ import {
   categories,
   deposits,
   domainStorage,
-  payrexxTokenDeletions,
   payrexxTransactions,
   labels,
   planned,
@@ -463,7 +462,7 @@ describe('cleanUp', () => {
     })
   })
 
-  it('deletes an account a year after its paid time ended, with the wallets it owns, unless support lets it read', async () => {
+  it('deletes an account a year after its paid time ended, with the wallets it owns, unless support lets it read or a payment is on its way', async () => {
     await rolledBack(async (tx) => {
       const fixtures = createFixtures(tx)
       const ago = (days: number) => DateTime.utc().minus({ days }).toJSDate()
@@ -479,11 +478,16 @@ describe('cleanUp', () => {
         paidUntil: ago(366),
         readableUntil: DateTime.utc().plus({ days: 1 }).toJSDate(),
       })
+      // such as cash sent by post
+      const paying = await fixtures.user({ paidUntil: ago(366) })
+      await tx
+        .insert(deposits)
+        .values({ userId: paying, transactionId: 'cash on its way' })
 
       await cleanUp(tx, await now(tx))
 
-      expect(await ids(tx, users, [expired, recent, reading])).toEqual(
-        [recent, reading].sort(),
+      expect(await ids(tx, users, [expired, recent, reading, paying])).toEqual(
+        [recent, reading, paying].sort(),
       )
       expect(await ids(tx, wallets, [owned])).toEqual([])
     })
@@ -534,30 +538,6 @@ describe('cleanUp', () => {
       expect(await ids(tx, users, [expired, neverPaid])).toEqual(
         [expired, neverPaid].sort(),
       )
-    })
-  })
-
-  it('queues the Payrexx tokens of the accounts it deletes', async () => {
-    await rolledBack(async (tx) => {
-      const userId = await createFixtures(tx).user({
-        paidUntil: DateTime.utc().minus({ days: 366 }).toJSDate(),
-      })
-      const tokenId = 900003
-      await tx.insert(deposits).values({
-        userId,
-        transactionId: 'expired account',
-        recurringInterval: 3,
-        tokenId,
-      })
-
-      await cleanUp(tx, await now(tx))
-
-      expect(
-        await tx
-          .select()
-          .from(payrexxTokenDeletions)
-          .where(eq(payrexxTokenDeletions.tokenId, tokenId)),
-      ).toEqual([{ tokenId }])
     })
   })
 

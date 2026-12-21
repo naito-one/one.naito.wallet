@@ -856,6 +856,11 @@ export namespace users {
          * False if the user cancelled the store subscription that ends last. Null once that subscription ended, or if the user has none
          */
         renews: boolean | null
+
+        /**
+         * The last UTC day the cleanup keeps any of the user's deposits, as `YYYY-MM-DD`. Until then, we don't delete the account, even if it expired. Null if the user has no deposit
+         */
+        depositsExpireOn: string | null
     }
 
     export interface DeleteAccountResponse {
@@ -1153,9 +1158,7 @@ export namespace users {
         }
 
         /**
-         * Say what the caller paid for each time it may have changed, the same way `getCurrent` does. The client opens it while the account isn't paid, so a payment made on another device unlocks it at once
-         * 
-         * The client never sends anything. We close the stream once the session ends
+         * Send what the caller paid for, like `getCurrent`, then again each time it may have changed. The client opens it while the account is unpaid, so a payment made on another device unlocks the app at once
          */
         public async watchCurrent(): Promise<StreamInOut<void, CurrentUser>> {
             return await this.baseClient.createStreamInOut(`/api/users/current/stream`)

@@ -2,7 +2,8 @@ import { and, eq, gt, sql, type SQL } from 'drizzle-orm'
 import { Duration } from 'luxon'
 // type-only import, so the sync registrations never load the database module
 import type { Executor } from '../db/database'
-import { sessions, users } from '../db/schema'
+import { deposits, sessions, users } from '../db/schema'
+import { depositExpiresOn } from '../deposits/deposits.service'
 import { paymentsOn } from '../deposits/providers'
 import { GRACE_PERIOD, type StoreName } from '../lib/shared'
 
@@ -67,6 +68,10 @@ export interface Payment {
    * False if the user cancelled the store subscription that ends last. Null once that subscription ended, or if the user has none
    */
   renews: boolean | null
+  /**
+   * The last UTC day the cleanup keeps any of the user's deposits, as `YYYY-MM-DD`. Until then, we don't delete the account, even if it expired. Null if the user has no deposit
+   */
+  depositsExpireOn: string | null
 }
 
 /**
@@ -89,6 +94,9 @@ const paymentColumns = {
   renews: sql<
     boolean | null
   >`${lastSubscription(sql`CASE WHEN s.expires_at > now() THEN s.renews END`)}`,
+  depositsExpireOn: sql<
+    string | null
+  >`(SELECT max(${depositExpiresOn})::text FROM ${deposits} WHERE ${deposits.userId} = ${users.id})`,
 }
 
 export async function findPayment(
