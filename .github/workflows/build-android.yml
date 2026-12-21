@@ -10,6 +10,10 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    # Google Play keeps one open edit per app, so a `dev` and a `prod` upload running together expire each other's edit. The Play builds queue behind each other instead
+    concurrency:
+      group: ${{ matrix.native == 'play' && 'google-play' || format('android-{0}-{1}', matrix.native, github.run_id) }}
+      cancel-in-progress: false
     strategy:
       matrix:
         include:
