@@ -8,6 +8,10 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Fixed
+
+- The categories page shows the default categories in your language
+
 ## [1.1.1] - 2026-12-21
 
 ### Fixed

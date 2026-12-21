@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { and, asc, count, eq, getTableColumns, not } from 'drizzle-orm'
+import { and, count, eq, getTableColumns, not } from 'drizzle-orm'
 import { routeWalletKey } from '~/composables/useMainCurrency'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
@@ -8,9 +8,12 @@ import {
   categoryAncestors,
   categoryTree,
   defaultCategoryId,
+  defaultNames,
   MISSING_PATH,
+  shownCategoryName,
   type CategoryNode,
 } from '~/lib/categories'
+import { fromBase64, toBase64 } from '~/utils'
 
 definePageMeta({
   layout: 'wallet',
@@ -18,7 +21,7 @@ definePageMeta({
 })
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -46,12 +49,26 @@ const query = liveIncrementalQuery(
           not(schema.categories.deleted),
         ),
       )
-      .groupBy(schema.categories.id)
-      .orderBy(asc(schema.categories.name)),
+      .groupBy(schema.categories.id),
   schema.categories.id,
 )
 
-const categories = computed(() => query.rows.value ?? [])
+// kept as text, so a new wallet row with the same key compares equal and we don't derive the names again
+const idKey = computed(() => wallet.value && toBase64(wallet.value.idKey))
+
+// derived once per wallet, because it hashes every default category's path
+const defaults = computed(() =>
+  idKey.value ? defaultNames(fromBase64(idKey.value)) : new Map(),
+)
+
+const categories = computed(() =>
+  (query.rows.value ?? [])
+    .map((category) => ({
+      ...category,
+      name: shownCategoryName(category, defaults.value, t),
+    }))
+    .sort((a, b) => a.name.localeCompare(b.name, locale.value)),
+)
 
 const loading = useFirstSync(['categories'], query)
 
@@ -98,6 +115,11 @@ const neededRoots = computed(() => roots.value.filter((root) => root.key))
 
 const editing = ref<CategoryNode | null>(null)
 const editingOpen = useTargetModal(editing)
+
+// the form needs the stored name, because it compares it with the English default name
+const editingStored = computed(
+  () => query.rows.value?.find((one) => one.id === editing.value?.id) ?? null,
+)
 
 const deleting = ref<CategoryNode | null>(null)
 const deletingOpen = useTargetModal(deleting)
@@ -167,7 +189,7 @@ function create(parent: CategoryNode | null) {
       v-model:open="editingOpen"
       :wallet-id="walletId"
       :categories="categories"
-      :category="editing"
+      :category="editingStored"
     />
 
     <CategoryFormModal
