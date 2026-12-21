@@ -8,6 +8,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-21
+
 ### Fixed
 
 - A top-up on its way, such as cash sent by post, keeps an expired account from being deleted, and the app shows the later deletion date
