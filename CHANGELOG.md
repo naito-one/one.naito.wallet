@@ -8,6 +8,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+## [1.1.3] - 2026-12-21
+
 ### Added
 
 - Demo wallets of made-up data, personal or small business, to explore the app with examples
