@@ -1,9 +1,73 @@
+diff --git a/frontend/app/composables/useFirstSync.ts b/frontend/app/composables/useFirstSync.ts
+index 849da3d..61c57a0 100644
+--- a/frontend/app/composables/useFirstSync.ts
++++ b/frontend/app/composables/useFirstSync.ts
+@@ -43,5 +43,17 @@ export default function useFirstSync(
+     },
+     { immediate: true },
+   )
++  // perf-harness: one mark per list and route, when it first stops loading
++  const path = route.path
++  const stopWatching = watch(
++    loading,
++    (value) => {
++      if (!value) {
++        performance.mark('listed', { detail: { path, tables } })
++        queueMicrotask(() => stopWatching())
++      }
++    },
++    { immediate: true },
++  )
+   return loading
+ }
+diff --git a/frontend/app/db/database.ts b/frontend/app/db/database.ts
+index 2d0dfd8..bf87625 100644
+--- a/frontend/app/db/database.ts
++++ b/frontend/app/db/database.ts
+@@ -23,6 +23,7 @@ import {
+ } from './flush'
+ import { inlineParams, subscribeLive } from './live'
+ import { DB_NAME } from './name'
++import { markOnce } from '../perf' // perf-harness
+ import * as schema from './schema'
+ import { allowOpening, markBooted, markBooting } from './support'
+ 
+@@ -159,6 +160,7 @@ async function connect() {
+   watchLeader(connected)
+   pg = connected
+   current.value = connected
++  markOnce('db:connected') // perf-harness
+   const pending = waiting
+   waiting = []
+   for (const resolve of pending) {
+@@ -348,11 +350,21 @@ export function liveIncrementalQuery<T extends unknown[]>(
+       const { fields } = compiled
+       // results of a previous query may still arrive
+       let current = true
++      const subscribed = performance.now() // perf-harness
++      let answered = false // perf-harness
+       const lease = subscribeLive(connected, epoch, compiled.sql, key.name, {
+         rows(results, columns) {
+           if (!current) {
+             return
+           }
++          if (!answered) {
++            answered = true
++            performance.measure('live:first', {
++              start: subscribed,
++              end: performance.now(),
++              detail: { sql: compiled.sql.slice(0, 400), rows: results.length },
++            })
++          } // perf-harness
+           rows.value = results.map((row) =>
+             mapResultRow<T[number]>(
+               fields,
 diff --git a/frontend/app/db/worker.ts b/frontend/app/db/worker.ts
-index d2cf3cc..e862455 100644
+index bef9e3c..447ce2f 100644
 --- a/frontend/app/db/worker.ts
 +++ b/frontend/app/db/worker.ts
-@@ -15,6 +15,10 @@ import { skipUnchangedFlushes } from './idbfs'
- import { DB_NAME } from './name'
+@@ -16,6 +16,10 @@ import { hasDatabase, skipUnchangedFlushes } from './idbfs'
+ import { DATA_DIR_TARBALL, DB_NAME, INITDB_PARAMS } from './name'
  import * as schema from './schema'
  import { upgrade } from './upgrade'
 +import { markOnce, span, timeQueries, timeWasmCompiles } from '../perf' // perf-harness
@@ -13,15 +77,17 @@ index d2cf3cc..e862455 100644
  
  /**
   * Flush scheduler. Undefined in workers of tabs that aren't the leader
-@@ -35,18 +39,21 @@ addEventListener('message', (event: MessageEvent) => {
+@@ -54,6 +58,7 @@ async function fetchTarball(): Promise<Blob> {
  // the `live` extension is declared on `PGliteWorker` in the main thread, where live queries subscribe
  worker({
    async init() {
 +    markOnce('worker:init') // perf-harness
+     postMessage({ type: BOOT_REPORT })
      // no `relaxedDurability`, because it ignores write failures. we schedule flushes ourselves below
-     // every flush that wrote anything rewrites the current WAL file whole. a new database gets 1 MB WAL files rather than 16 MB
      const pg = new PGlite(`idb://${DB_NAME}`, {
-       initDbStartParams: ['--wal-segsize=1'],
+@@ -64,13 +69,15 @@ worker({
+           ? await fetchTarball()
+           : undefined,
      })
 -    await pg.waitReady
 +    await span('pglite:waitReady', () => pg.waitReady) // perf-harness
@@ -38,7 +104,7 @@ index d2cf3cc..e862455 100644
      flushing = createFlushScheduler({
        flush,
        report: (state) => postMessage({ type: FLUSH_REPORT, ...state }),
-@@ -62,8 +69,10 @@ worker({
+@@ -86,8 +93,10 @@ worker({
      const db = drizzle(pg, { schema })
      const start = performance.now()
      try {
@@ -51,7 +117,7 @@ index d2cf3cc..e862455 100644
        console.info(
          `✅ Local database ready in ${Math.round(performance.now() - start)}ms`,
        )
-@@ -82,6 +91,8 @@ worker({
+@@ -106,6 +115,8 @@ worker({
        )
      }
  
@@ -61,10 +127,10 @@ index d2cf3cc..e862455 100644
    },
  })
 diff --git a/frontend/app/pages/index.vue b/frontend/app/pages/index.vue
-index f741442..34b9485 100644
+index f693c8e..c8adfdb 100644
 --- a/frontend/app/pages/index.vue
 +++ b/frontend/app/pages/index.vue
-@@ -64,6 +64,8 @@ watch(live, (rows) => {
+@@ -79,6 +79,8 @@ watch(live, (rows) => {
    }
  })
  const rows = computed(() => live.value ?? stored.value)
@@ -72,7 +138,7 @@ index f741442..34b9485 100644
 +watch(live, (value) => value && performance.mark('home:live')) // perf-harness
  
  const creating = ref(false)
- const editing = ref<schema.Wallet | null>(null)
+ // offered instead of an empty wallet, while the user has none
 diff --git a/frontend/app/perf.ts b/frontend/app/perf.ts
 new file mode 100644
 index 0000000..8102d5c
@@ -164,19 +230,19 @@ index 0000000..8102d5c
 +}
 diff --git a/frontend/app/plugins/perf.client.ts b/frontend/app/plugins/perf.client.ts
 new file mode 100644
-index 0000000..1d29a09
+index 0000000..83c33b6
 --- /dev/null
 +++ b/frontend/app/plugins/perf.client.ts
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,92 @@
 +// perf-harness: exposes the app's own functions to the profiling harness, which calls them over the DevTools protocol. Delete this file
 +import { sql } from 'drizzle-orm'
 +import { db, drainDatabase, pg, unflushed } from '~/db/database'
 +import * as schema from '~/db/schema'
-+import { createAccount } from '~/lib/accounts'
++import { createAccount, type AccountInput, type BalanceInput } from '~/lib/accounts'
 +import { recordCategories } from '~/lib/categories'
 +import { insertRecords } from '~/lib/records'
 +import { login, logout, signup, unlock } from '~/lib/session'
-+import { createWallet, deleteWallet } from '~/lib/wallet'
++import { createWallet, deleteWallet, type WalletInput } from '~/lib/wallet'
 +import { toMoney } from '~/lib/money'
 +import { span } from '~/perf'
 +
@@ -244,8 +310,15 @@ index 0000000..1d29a09
 +        login,
 +        logout,
 +        unlock,
-+        createWallet,
-+        createAccount,
++        createWallet: (input: WalletInput) => createWallet(input, 'personal'),
++        createAccount: (
++          walletId: string,
++          input: AccountInput,
++          openingBalance: BalanceInput | null,
++        ) =>
++          db.transaction((tx) =>
++            createAccount(tx, walletId, input, openingBalance),
++          ),
 +        deleteWallet,
 +        seed,
 +        span,
@@ -253,67 +326,3 @@ index 0000000..1d29a09
 +    })
 +  },
 +})
-diff --git a/frontend/app/db/database.ts b/frontend/app/db/database.ts
-index 2441277..ef4a2c6 100644
---- a/frontend/app/db/database.ts
-+++ b/frontend/app/db/database.ts
-@@ -22,6 +22,7 @@ import {
- } from './flush'
- import { inlineParams, subscribeLive } from './live'
- import { DB_NAME } from './name'
-+import { markOnce } from '../perf' // perf-harness
- import * as schema from './schema'
- 
- export { UNUSED_LIVE_QUERIES } from './live'
-@@ -152,6 +153,7 @@ async function connect() {
-   watchLeader(connected)
-   pg = connected
-   current.value = connected
-+  markOnce('db:connected') // perf-harness
-   const pending = waiting
-   waiting = []
-   for (const resolve of pending) {
-@@ -346,11 +348,21 @@ export function liveIncrementalQuery<T extends unknown[]>(
-       const { fields } = compiled
-       // results of a previous query may still arrive
-       let current = true
-+      const subscribed = performance.now() // perf-harness
-+      let answered = false // perf-harness
-       const lease = subscribeLive(connected, epoch, compiled.sql, key.name, {
-         rows(results, columns) {
-           if (!current) {
-             return
-           }
-+          if (!answered) {
-+            answered = true
-+            performance.measure('live:first', {
-+              start: subscribed,
-+              end: performance.now(),
-+              detail: { sql: compiled.sql.slice(0, 400), rows: results.length },
-+            })
-+          } // perf-harness
-           rows.value = results.map((row) =>
-             mapResultRow<T[number]>(
-               fields,
-diff --git a/frontend/app/composables/useFirstSync.ts b/frontend/app/composables/useFirstSync.ts
-index 849da3d..61c57a0 100644
---- a/frontend/app/composables/useFirstSync.ts
-+++ b/frontend/app/composables/useFirstSync.ts
-@@ -43,5 +43,17 @@ export default function useFirstSync(
-     },
-     { immediate: true },
-   )
-+  // perf-harness: one mark per list and route, when it first stops loading
-+  const path = route.path
-+  const stopWatching = watch(
-+    loading,
-+    (value) => {
-+      if (!value) {
-+        performance.mark('listed', { detail: { path, tables } })
-+        queueMicrotask(() => stopWatching())
-+      }
-+    },
-+    { immediate: true },
-+  )
-   return loading
- }

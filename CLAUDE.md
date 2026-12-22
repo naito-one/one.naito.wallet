@@ -21,7 +21,7 @@ The README is the developer guide and is imported below; this file only adds wha
 
 The root `package.json`'s `version` is the single canonical version for the app — it ships as one Docker image, so neither the backend nor the frontend carries its own. To cut a release: rename `CHANGELOG.md`'s `[Unreleased]` heading to `[X.Y.Z] - YYYY-MM-DD`, bump the root `package.json` to match, start a fresh empty `[Unreleased]` above it, and push to `prod`.
 
-`.github/workflows/build-push-deploy.yml`'s `release` job then reads that version's section verbatim (via `scripts/get-release-notes.mjs`) and publishes it as a GitHub Release, tagged `vX.Y.Z`. It fails loudly if the version was bumped but the changelog wasn't. It skips silently if a release for that version already exists, so redeploying `prod` without a version bump — a hotfix — is safe and creates nothing.
+`.github/workflows/build-push-deploy.yml`'s `release` job then reads that version's section verbatim (via `scripts/get-release-notes.mjs`) and publishes it as a GitHub Release, tagged `vX.Y.Z`. It fails loudly if the version was bumped but the changelog wasn't. The same push uploads the Play bundle to the production track as a draft and the iOS build to TestFlight. When a release for that version already exists, the Android and iOS builds and the release are all skipped, so redeploying `prod` without a version bump — a hotfix — is safe and creates nothing.
 
 ## Package managers differ per workspace
 

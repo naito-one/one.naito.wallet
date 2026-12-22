@@ -1,8 +1,8 @@
-// profiling harness for the Android app, over adb and the DevTools protocol. Needs the app built with the instrumentation in instrumentation.patch
+// profiling harness for the Android app, over adb and the DevTools protocol. Every command but `serve`, `reset`, `time` and `eval` without --worker needs the app built with the instrumentation in instrumentation.patch
 //
 // node perf.mjs serve                     serve frontend/.output/public on :3000 with no HTTP cache, for the APK built with `scripts/android.sh --live`
 // node perf.mjs reset                     clear the app's data, local database and session included, and start it again
-// node perf.mjs setup <records>           sign up, give the account ten years of paid time, create a wallet with 3 accounts, seed <records> records, wait for the upload
+// node perf.mjs setup <records>           sign up, give the account ten years of paid time, create a wallet with 3 accounts and <records> records plus an empty one, wait for the upload
 // node perf.mjs time <username> <value>   set an account's paid time in the local backend, in days from now, negative for the past
 // node perf.mjs cold [runs] [--offline]   force-stop and start the app, wait for the home list, report boot timings
 // node perf.mjs nav <path>                navigate in the running app, wait for the page's list
@@ -133,8 +133,10 @@ async function devtoolsSocket(pid) {
 
 /**
  * Connect to the app's page, auto-attached to its database worker
+ *
+ * @param instrumented False to wait only for the page to load, in an app built without the instrumentation
  */
-async function attach() {
+async function attach(instrumented = true) {
   // reversed again each time, because adb over wifi forgets them when it reconnects
   adb('reverse', 'tcp:3000', 'tcp:3000')
   const pid = appPid()
@@ -180,15 +182,19 @@ async function attach() {
     waitForDebuggerOnStart: false,
     flatten: true,
   })
-  await waitApp(cdp)
+  await waitApp(cdp, instrumented)
   return cdp
 }
 
 // a WebView just started shows about:blank until the app's page loads, and a reload destroys the context too
-async function waitApp(cdp) {
+async function waitApp(cdp, instrumented = true) {
+  const ready = instrumented
+    ? 'typeof __perf === "object"'
+    : 'location.href !== "about:blank" && document.readyState === "complete"'
   const deadline = Date.now() + 30_000
-  while (!(await cdp.eval('typeof __perf === "object"').catch(() => false))) {
-    if (Date.now() > deadline) throw new Error('The app never exposed __perf')
+  while (!(await cdp.eval(ready).catch(() => false))) {
+    if (Date.now() > deadline)
+      throw new Error(`The app never answered ${ready}`)
     await sleep(100)
   }
 }
@@ -256,7 +262,7 @@ const WORKER_FACTS = `(() => {
     }
   }
   for (const name of FS.readdir('/pglite')) if (name !== '.' && name !== '..') walk('/pglite/' + name)
-  return { files, bytes, wasmHeap: pg.Module.HEAP8.buffer.byteLength }
+  return { files, bytes, wasmHeap: pg.Module.wasmMemory.buffer.byteLength }
 })()`
 
 function memory() {
@@ -312,7 +318,6 @@ function timeline(page, worker) {
       ...resources.map((r) => r.duration),
     ),
     'wasm compile (ms, sum)': wasm.reduce((a, e) => a + e.duration, 0),
-    'idbfs:populate (ms)': measure(worker, 'idbfs:populate')[0]?.duration,
     'pglite:waitReady (ms)': measure(worker, 'pglite:waitReady')[0]?.duration,
     'pglite:upgrade (ms)': measure(worker, 'pglite:upgrade')[0]?.duration,
     'pglite:migrate (ms)': measure(worker, 'pglite:migrate')[0]?.duration,
@@ -375,17 +380,7 @@ async function cold(count = 3, offline = false) {
   for (let i = 0; i < count; i++) {
     adb('reverse', 'tcp:3000', 'tcp:3000')
     await settle()
-    adb('shell', 'am', 'force-stop', APP)
-    // let the system settle the killed process, so its teardown doesn't compete with the start
-    await sleep(1500)
-    const launch = adb(
-      'shell',
-      'am',
-      'start',
-      '-W',
-      '-n',
-      `${APP}/one.naito.wallet.MainActivity`,
-    )
+    const launch = await restart()
     const cdp = await attach()
     const listedAt = await Promise.race([
       cdp.eval(waitListed('/')),
@@ -609,13 +604,16 @@ async function setup(records) {
   cdp0.close()
   // a server taking payments gives a new account no time, and an inactive account never syncs
   time(username, 3650)
-  // the session starts the sync engine. reload so every plugin starts as it would for a returning user
+  // the engine only reads the paid time when it starts, and every plugin then starts as it would for a returning user
+  await restart()
   const cdp = await attach()
   const walletId = await cdp.eval(`(async () => {
     const id = await __perf.createWallet({ name: 'Perf ${records}', currency: 'CHF', decimals: 2 })
     for (const name of ['Checking', 'Savings', 'Cash']) {
       await __perf.createAccount(id, { name, color: '#3b82f6', currency: 'CHF', rate: 1, decimals: 2 }, null)
     }
+    // the app opens a user's only wallet at boot. a second one keeps the boot on the home list
+    await __perf.createWallet({ name: 'Perf empty', currency: 'CHF', decimals: 2 })
     return id
   })()`)
   cdp.close()
@@ -1017,11 +1015,11 @@ async function net(mode, arg) {
   cdp.close()
 }
 
-function reset() {
-  adb('shell', 'pm', 'clear', APP)
-  adb('reverse', 'tcp:3000', 'tcp:3000')
-  adb('reverse', 'tcp:4000', 'tcp:4000')
-  adb(
+/**
+ * Start the app and wait until its activity is shown. Returns what `am start -W` printed
+ */
+function start() {
+  return adb(
     'shell',
     'am',
     'start',
@@ -1029,6 +1027,23 @@ function reset() {
     '-n',
     `${APP}/one.naito.wallet.MainActivity`,
   )
+}
+
+/**
+ * Stop the app and start it again. Returns what `am start -W` printed
+ */
+async function restart() {
+  adb('shell', 'am', 'force-stop', APP)
+  // let the system settle the killed process, so its teardown doesn't compete with the start
+  await sleep(1500)
+  return start()
+}
+
+function reset() {
+  adb('shell', 'pm', 'clear', APP)
+  adb('reverse', 'tcp:3000', 'tcp:3000')
+  adb('reverse', 'tcp:4000', 'tcp:4000')
+  start()
   console.log('cleared and started. sign up again with setup')
 }
 
@@ -1172,7 +1187,8 @@ switch (command) {
     await net(positional[0], positional[1])
     break
   case 'eval': {
-    const cdp = await attach()
+    // the worker is found through the instrumentation's `self.__perf`
+    const cdp = await attach(flags.has('--worker'))
     const session = flags.has('--worker') ? await dbWorker(cdp) : undefined
     console.log(JSON.stringify(await cdp.eval(positional[0], session), null, 1))
     cdp.close()

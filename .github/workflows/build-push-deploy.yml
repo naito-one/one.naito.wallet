@@ -105,24 +105,94 @@ jobs:
         run: |
           curl -sS --fail-with-body -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "https://coolify.naito.one/api/v1/deploy?uuid=$APP_UUID"
 
-  # Builds the Android apps for the same branch, in parallel with the deploy. The release waits for the OSS APK
+  # A push to `prod` releases its package.json version when no GitHub release has it yet. A redeploy without a version bump, such as a hotfix, releases nothing, so no store gets a second build of a version it already has
+  version:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release: ${{ steps.release.outputs.release }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+        with:
+          sparse-checkout: package.json
+          sparse-checkout-cone-mode: false
+
+      - name: Read version
+        id: version
+        run: echo "version=$(jq -r .version package.json)" >> "$GITHUB_OUTPUT"
+
+      - name: Check for an existing release
+        id: release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ github.ref_name }}" = prod ] && ! gh release view "v${{ steps.version.outputs.version }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
+            echo "release=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "release=false" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Builds the Android apps on every push to `dev`, and when `prod` releases, in parallel with the deploy
   android:
+    needs: version
+    if: github.ref_name != 'prod' || needs.version.outputs.release == 'true'
     uses: ./.github/workflows/build-android.yml
     secrets: inherit
 
-  # Builds the iOS app on `prod` only, in parallel with the deploy. `dev` skips it until the app's first App Store release, since macOS runners are often short and a `dev` build only shows the project compiles
+  # Uploads the Play bundle once the tests have passed. `dev` builds are released straight to the internal testing track. `prod` builds go to the production track as a draft, rolled out by hand in Play Console. Skipped until the service account's secret exists
+  google-play:
+    needs: [version, build-push-deploy, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    # Google Play keeps one open edit per app, so a `dev` and a `prod` upload running together expire each other's edit. They queue behind each other instead
+    concurrency:
+      group: google-play
+      cancel-in-progress: false
+    env:
+      PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+    steps:
+      - name: Download the Play bundle
+        if: env.PLAY_SERVICE_ACCOUNT_JSON != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: naito-wallet-play-${{ github.ref_name }}
+
+      - name: Upload to Google Play
+        if: env.PLAY_SERVICE_ACCOUNT_JSON != ''
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: one.naito.wallet.play
+          releaseFiles: app-play-release.aab
+          # Play otherwise keeps the name of the draft the upload replaces, which may be an older version's
+          releaseName: ${{ needs.version.outputs.version }}
+          tracks: ${{ github.ref_name == 'prod' && 'production' || 'internal' }}
+          status: ${{ github.ref_name == 'prod' && 'draft' || 'completed' }}
+
+  # Builds the iOS app and uploads it to TestFlight when `prod` releases, in parallel with the deploy. It waits for the tests before the upload. `dev` skips it until the app's first App Store release, since macOS runners are often short and a `dev` build only shows the project compiles
   ios:
-    if: github.ref_name == 'prod'
+    needs: version
+    if: needs.version.outputs.release == 'true'
+    # to read the result of the deploy job
+    permissions:
+      contents: read
+      actions: read
     uses: ./.github/workflows/build-ios.yml
     secrets: inherit
 
-  # Creates a GitHub Release from CHANGELOG.md on push to prod, with the OSS APK attached. Skips silently if a release for the current package.json version already exists, so a redeploy without a version bump (a hotfix) doesn't fail — see CHANGELOG.md for the release process.
+  # Creates a GitHub Release from CHANGELOG.md, with the OSS APK attached — see CHANGELOG.md for the release process.
   release:
-    needs: [build-push-deploy, android]
-    if: github.ref == 'refs/heads/prod'
+    needs: [version, build-push-deploy, android]
+    if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@v6
@@ -132,43 +202,24 @@ jobs:
         with:
           node-version: ^26.12.1
 
-      - name: Read version
-        id: version
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
-
-      - name: Check for an existing release
-        id: existing
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view "v${{ steps.version.outputs.version }}" --repo "${{ github.repository }}" >/dev/null 2>&1; then
-            echo "exists=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "exists=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Extract release notes
-        if: steps.existing.outputs.exists == 'false'
-        run: node scripts/get-release-notes.mjs "${{ steps.version.outputs.version }}" release-notes.md
+        run: node scripts/get-release-notes.mjs "$VERSION" release-notes.md
 
       - name: Download the OSS APK
-        if: steps.existing.outputs.exists == 'false'
         uses: actions/download-artifact@v7
         with:
           name: naito-wallet-oss-${{ github.ref_name }}
 
       # named like the release, since the APK's own name is the same for every version
       - name: Create GitHub release
-        if: steps.existing.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          mv app-oss-release.apk "naito-wallet-${{ steps.version.outputs.version }}.apk"
-          gh release create "v${{ steps.version.outputs.version }}" "naito-wallet-${{ steps.version.outputs.version }}.apk" --repo "${{ github.repository }}" --title "v${{ steps.version.outputs.version }}" --notes-file release-notes.md --target "${{ github.sha }}"
+          mv app-oss-release.apk "naito-wallet-$VERSION.apk"
+          gh release create "v$VERSION" "naito-wallet-$VERSION.apk" --repo "${{ github.repository }}" --title "v$VERSION" --notes-file release-notes.md --target "${{ github.sha }}"
 
       # naito.one reads the releases at build time, so it rebuilds to show this one
       - name: Rebuild naito.one
-        if: steps.existing.outputs.exists == 'false'
         env:
           GH_TOKEN: ${{ secrets.PAT_WWW_TOKEN }}
         run: gh api repos/naito-one/one.naito.www/dispatches -f event_type=wallet-release

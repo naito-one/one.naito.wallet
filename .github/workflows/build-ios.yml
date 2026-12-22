@@ -1,6 +1,6 @@
 name: Build the iOS app
 
-# Called by build-push-deploy.yml on every push to `prod`, or run by hand from the Actions tab. A push to `prod` signs the app and uploads it to TestFlight. A run started by hand builds for the simulator without signing, to show the project compiles
+# Called by build-push-deploy.yml when `prod` releases a new version, or run by hand from the Actions tab. A push to `prod` signs the app and uploads it to TestFlight. A run started by hand builds for the simulator without signing, to show the project compiles
 on:
   workflow_call:
   workflow_dispatch:
@@ -13,6 +13,7 @@ jobs:
     timeout-minutes: 30
     permissions:
       contents: read
+      actions: read
     env:
       # true for a push to `prod`, once the secrets of the App Store Connect key exist. A `dev` build stays off TestFlight, because testers would get it as the app's latest build. A run started by hand has its own run numbers, so the App Store would refuse its build number
       TESTFLIGHT: ${{ github.event_name == 'push' && github.ref_name == 'prod' && secrets.ASC_KEY_P8 != '' }}
@@ -56,7 +57,7 @@ jobs:
             build
 
       # frontend/ios/App/fastlane/Fastfile holds the steps. The runner comes with fastlane
-      - name: Sign, build and upload to TestFlight
+      - name: Sign and build
         if: env.TESTFLIGHT == 'true'
         env:
           ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
@@ -75,4 +76,28 @@ jobs:
           # the deploy key reaches the repo over SSH, and the runner doesn't know GitHub's host keys
           mkdir -p ~/.ssh
           gh api meta --jq '.ssh_keys[] | "github.com \(.)"' >> ~/.ssh/known_hosts
-          cd frontend/ios/App && fastlane ios upload
+          cd frontend/ios/App && fastlane ios build
+
+      # build-push-deploy.yml's deploy job runs the tests, and its result can only be read by asking for it. The job's timeout ends the wait if it never finishes
+      - name: Wait for the tests
+        if: env.TESTFLIGHT == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          deploy_conclusion() {
+            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" --jq '.jobs[] | select(.name == "build-push-deploy") | .conclusion // empty'
+          }
+          while [ -z "$(deploy_conclusion)" ]; do
+            sleep 20
+          done
+          [ "$(deploy_conclusion)" = success ]
+
+      - name: Upload to TestFlight
+        if: env.TESTFLIGHT == 'true'
+        env:
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          LC_ALL: en_US.UTF-8
+          LANG: en_US.UTF-8
+        run: cd frontend/ios/App && fastlane ios upload

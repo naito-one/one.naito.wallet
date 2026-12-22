@@ -1,6 +1,6 @@
 name: Build the Android apps
 
-# Called by build-push-deploy.yml on every push to `dev` or `prod`, or run by hand from the Actions tab. Each run attaches the OSS APK and the Play AAB to itself as artifacts
+# Called by build-push-deploy.yml on every push to `dev` and when `prod` releases a new version, or run by hand from the Actions tab. Each run attaches the OSS APK and the Play AAB to itself as artifacts, which build-push-deploy.yml publishes
 on:
   workflow_call:
   workflow_dispatch:
@@ -10,10 +10,6 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-    # Google Play keeps one open edit per app, so a `dev` and a `prod` upload running together expire each other's edit. The Play builds queue behind each other instead
-    concurrency:
-      group: ${{ matrix.native == 'play' && 'google-play' || format('android-{0}-{1}', matrix.native, github.run_id) }}
-      cancel-in-progress: false
     strategy:
       matrix:
         include:
@@ -88,16 +84,3 @@ jobs:
         with:
           name: naito-wallet-${{ matrix.native }}-${{ github.ref_name }}
           path: frontend/android/app/build/outputs/${{ matrix.output }}
-
-      # `dev` builds are released straight to the internal testing track. `prod` builds go to the production track as a draft, rolled out by hand in Play Console. Skipped until the service account's secret exists, and for runs started by hand
-      - name: Upload to Google Play
-        env:
-          PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-        if: matrix.native == 'play' && github.event_name == 'push' && env.PLAY_SERVICE_ACCOUNT_JSON != ''
-        uses: r0adkll/upload-google-play@v1
-        with:
-          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
-          packageName: one.naito.wallet.play
-          releaseFiles: frontend/android/app/build/outputs/${{ matrix.output }}
-          tracks: ${{ github.ref_name == 'prod' && 'production' || 'internal' }}
-          status: ${{ github.ref_name == 'prod' && 'draft' || 'completed' }}
