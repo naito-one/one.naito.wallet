@@ -3601,37 +3601,23 @@ export default {
     },
     unsupportedDeviceModal: {
       /**
-       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
-       */
-      warningTitle: 'الجهاز غير مدعوم على الأرجح',
-      /**
-       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
-       */
-      warningDescription:
-        'على الأرجح لا تكفي ذاكرة هذا الجهاز لعمل التطبيق، وقد يتعذّر تحميله.',
-      /**
        * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
        */
-      crashedTitle: 'الجهاز غير مدعوم',
+      title: 'الجهاز غير مدعوم',
       /**
        * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
        */
-      crashedDescription:
-        'أُغلق التطبيق أثناء التحميل. ذاكرة هذا الجهاز غير كافية.',
+      description: 'أُغلق التطبيق أثناء التحميل. ذاكرة هذا الجهاز غير كافية.',
       /**
-       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       * Recommendation shown in the modal. Firefox Mobile is the Android browser, which runs the web app on such phones
        */
       firefox: 'ننصح باستخدام تطبيق الويب في Firefox للجوال بدلًا من ذلك.',
       /**
-       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       * Button of the modal, in the Android app only, opening the web app in the phone's browser
        */
       openWebApp: 'فتح تطبيق الويب',
       /**
-       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
-       */
-      tryAnyway: 'المحاولة على أي حال',
-      /**
-       * Button of the modal shown after the app closed while loading the local database, loading it again
+       * Button of the modal, loading the local database again
        */
       tryAgain: 'إعادة المحاولة',
     },

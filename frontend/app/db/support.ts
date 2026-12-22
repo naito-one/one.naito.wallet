@@ -6,14 +6,9 @@ import { shallowRef } from 'vue'
 const BOOTING_KEY = 'nt1:db:booting'
 
 /**
- * Set once a boot on this 32-bit renderer finished its first write to disk, so the next starts don't warn
+ * True while the database waits for the user to try again after a boot that never finished
  */
-const PROVEN_KEY = 'nt1:db:proven'
-
-/**
- * Why the database waits for the user before it opens: `warning` before a first try on a 32-bit renderer, `crashed` after a boot that never finished. Undefined while nothing waits
- */
-export const unsupported = shallowRef<'warning' | 'crashed'>()
+export const crashed = shallowRef(false)
 
 /**
  * Decision of this page load, made at its first open
@@ -21,7 +16,7 @@ export const unsupported = shallowRef<'warning' | 'crashed'>()
 let allowed: Promise<void> | undefined
 
 /**
- * Resolves `allowed` once the user tries
+ * Resolves `allowed` once the user tries again
  */
 let allow = () => {}
 
@@ -48,29 +43,20 @@ export function allowOpening(): Promise<void> {
 }
 
 async function decide() {
-  if (!is32BitRenderer()) {
+  if (localStorage.getItem(BOOTING_KEY) === null) {
     return
   }
-  if (localStorage.getItem(BOOTING_KEY) !== null) {
-    localStorage.removeItem(PROVEN_KEY)
-    await askUser('crashed')
-  } else if (localStorage.getItem(PROVEN_KEY) === null) {
-    await askUser('warning')
-  }
-}
-
-function askUser(reason: 'warning' | 'crashed') {
-  unsupported.value = reason
-  return new Promise<void>((resolve) => {
+  crashed.value = true
+  await new Promise<void>((resolve) => {
     allow = resolve
   })
 }
 
 /**
- * Open the database despite the warning
+ * Open the database again after a crash
  */
 export function tryOpening() {
-  unsupported.value = undefined
+  crashed.value = false
   allow()
 }
 
@@ -84,12 +70,8 @@ export function markBooting() {
 }
 
 /**
- * Record that the boot finished its first write to disk. Does nothing on a 64-bit renderer, since `markBooting` never sets `BOOTING_KEY` there
+ * Record that the boot finished its first write to disk
  */
 export function markBooted() {
-  if (localStorage.getItem(BOOTING_KEY) === null) {
-    return
-  }
   localStorage.removeItem(BOOTING_KEY)
-  localStorage.setItem(PROVEN_KEY, '1')
 }

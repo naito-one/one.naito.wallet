@@ -3548,36 +3548,23 @@ export default {
     },
     unsupportedDeviceModal: {
       /**
-       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
-       */
-      warningTitle: '设备可能不受支持',
-      /**
-       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
-       */
-      warningDescription:
-        '此设备的内存可能不足以运行本应用，应用或许无法加载。',
-      /**
        * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
        */
-      crashedTitle: '设备不受支持',
+      title: '设备不受支持',
       /**
        * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
        */
-      crashedDescription: '应用在加载时关闭了。此设备的内存不足。',
+      description: '应用在加载时关闭了。此设备的内存不足。',
       /**
-       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       * Recommendation shown in the modal. Firefox Mobile is the Android browser, which runs the web app on such phones
        */
       firefox: '我们建议您改用 Firefox 手机版使用网页版应用。',
       /**
-       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       * Button of the modal, in the Android app only, opening the web app in the phone's browser
        */
       openWebApp: '打开网页版应用',
       /**
-       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
-       */
-      tryAnyway: '仍然尝试',
-      /**
-       * Button of the modal shown after the app closed while loading the local database, loading it again
+       * Button of the modal, loading the local database again
        */
       tryAgain: '重试',
     },

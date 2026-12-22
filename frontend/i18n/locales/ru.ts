@@ -3612,38 +3612,25 @@ export default {
     },
     unsupportedDeviceModal: {
       /**
-       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
-       */
-      warningTitle: 'Устройство, вероятно, не поддерживается',
-      /**
-       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
-       */
-      warningDescription:
-        'Скорее всего, на этом устройстве не хватит памяти для работы приложения, и оно может не загрузиться.',
-      /**
        * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
        */
-      crashedTitle: 'Устройство не поддерживается',
+      title: 'Устройство не поддерживается',
       /**
        * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
        */
-      crashedDescription:
+      description:
         'Приложение закрылось во время загрузки. На этом устройстве не хватает памяти.',
       /**
-       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       * Recommendation shown in the modal. Firefox Mobile is the Android browser, which runs the web app on such phones
        */
       firefox:
         'Рекомендуем вместо этого использовать веб-версию в Firefox Mobile.',
       /**
-       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       * Button of the modal, in the Android app only, opening the web app in the phone's browser
        */
       openWebApp: 'Открыть веб-версию',
       /**
-       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
-       */
-      tryAnyway: 'Всё равно попробовать',
-      /**
-       * Button of the modal shown after the app closed while loading the local database, loading it again
+       * Button of the modal, loading the local database again
        */
       tryAgain: 'Повторить',
     },

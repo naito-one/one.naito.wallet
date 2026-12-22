@@ -82,6 +82,16 @@ async function load() {
 }
 
 /**
+ * Load the page, and crash its renderer before the boot's first write to disk
+ */
+async function crashDuringBoot() {
+  const { database } = await load()
+  await database.whenDatabaseReady()
+  workers.at(-1)!.boot()
+  workers = []
+}
+
+/**
  * Let the open in progress run as far as it can
  */
 async function settle() {
@@ -105,35 +115,25 @@ describe('opening the local database', () => {
   it('opens at once on a 64-bit renderer, without asking', async () => {
     const { database, support } = await load()
     await database.whenDatabaseReady()
-    expect(support.unsupported.value).toBeUndefined()
+    expect(support.crashed.value).toBe(false)
     expect(workers).toHaveLength(1)
   })
 
-  it('warns on a 32-bit renderer and starts no database until the user tries anyway', async () => {
+  it('opens at once on a 32-bit renderer that never crashed, without asking', async () => {
     on32BitRenderer()
     const { database, support } = await load()
-    await settle()
-    expect(support.unsupported.value).toBe('warning')
-    expect(workers).toHaveLength(0)
-
-    support.tryOpening()
     await database.whenDatabaseReady()
-    expect(support.unsupported.value).toBeUndefined()
+    expect(support.crashed.value).toBe(false)
     expect(workers).toHaveLength(1)
   })
 
   it('says the device is not supported when the last boot on a 32-bit renderer never finished writing to disk', async () => {
     on32BitRenderer()
-    const first = await load()
-    first.support.tryOpening()
-    await first.database.whenDatabaseReady()
-    workers[0]!.boot()
+    await crashDuringBoot()
 
-    // the renderer crashed before the first flush, and the page loads again
-    workers = []
     const { database, support } = await load()
     await settle()
-    expect(support.unsupported.value).toBe('crashed')
+    expect(support.crashed.value).toBe(true)
     expect(workers).toHaveLength(0)
 
     support.tryOpening()
@@ -144,7 +144,6 @@ describe('opening the local database', () => {
   it('opens without asking on a 32-bit renderer that finished a boot before', async () => {
     on32BitRenderer()
     const first = await load()
-    first.support.tryOpening()
     await first.database.whenDatabaseReady()
     workers[0]!.boot()
     workers[0]!.report({ unflushed: true, failures: 0 })
@@ -153,27 +152,25 @@ describe('opening the local database', () => {
     workers = []
     const { database, support } = await load()
     await database.whenDatabaseReady()
-    expect(support.unsupported.value).toBeUndefined()
+    expect(support.crashed.value).toBe(false)
     expect(workers).toHaveLength(1)
   })
 
   it('counts a boot whose flush gave up as unfinished', async () => {
     on32BitRenderer()
     const first = await load()
-    first.support.tryOpening()
     await first.database.whenDatabaseReady()
     workers[0]!.boot()
     workers[0]!.report({ unflushed: true, failures: 1 })
 
     const { support } = await load()
     await settle()
-    expect(support.unsupported.value).toBe('crashed')
+    expect(support.crashed.value).toBe(true)
   })
 
   it('says the device is not supported when a 32-bit renderer that booted before crashed during a later boot', async () => {
     on32BitRenderer()
     const first = await load()
-    first.support.tryOpening()
     await first.database.whenDatabaseReady()
     workers[0]!.boot()
     workers[0]!.report({ unflushed: false, failures: 0 })
@@ -183,23 +180,25 @@ describe('opening the local database', () => {
 
     const { support } = await load()
     await settle()
-    expect(support.unsupported.value).toBe('crashed')
+    expect(support.crashed.value).toBe(true)
   })
 
   it('asks once per page, so reopening after the page was frozen needs no second answer', async () => {
     on32BitRenderer()
+    await crashDuringBoot()
     const { database, support } = await load()
     support.tryOpening()
     await database.whenDatabaseReady()
 
     await database.closeDatabase()
     await database.openDatabase()
-    expect(support.unsupported.value).toBeUndefined()
+    expect(support.crashed.value).toBe(false)
     expect(workers).toHaveLength(2)
   })
 
   it('starts no database when the page is frozen and restored while the user has not answered', async () => {
     on32BitRenderer()
+    await crashDuringBoot()
     const { database, support } = await load()
     await settle()
     await database.closeDatabase()
@@ -216,7 +215,6 @@ describe('opening the local database', () => {
   it('leaves no unfinished boot behind in a tab that never loaded the database itself', async () => {
     on32BitRenderer()
     const leader = await load()
-    leader.support.tryOpening()
     await leader.database.whenDatabaseReady()
     workers[0]!.boot()
     workers[0]!.report({ unflushed: false, failures: 0 })
@@ -225,13 +223,12 @@ describe('opening the local database', () => {
 
     const { support } = await load()
     await settle()
-    expect(support.unsupported.value).toBeUndefined()
+    expect(support.crashed.value).toBe(false)
   })
 
   it('says the device is not supported when the boot after the page was restored never finished', async () => {
     on32BitRenderer()
-    const { database, support } = await load()
-    support.tryOpening()
+    const { database } = await load()
     await database.whenDatabaseReady()
     workers[0]!.boot()
     workers[0]!.report({ unflushed: false, failures: 0 })
@@ -242,6 +239,6 @@ describe('opening the local database', () => {
 
     const next = await load()
     await settle()
-    expect(next.support.unsupported.value).toBe('crashed')
+    expect(next.support.crashed.value).toBe(true)
   })
 })

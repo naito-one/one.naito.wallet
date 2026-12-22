@@ -3594,38 +3594,25 @@ export default {
     },
     unsupportedDeviceModal: {
       /**
-       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
-       */
-      warningTitle: 'このデバイスは非対応の可能性があります',
-      /**
-       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
-       */
-      warningDescription:
-        'このデバイスはメモリが足りず、アプリが正しく動作しないか、読み込みに失敗する可能性があります。',
-      /**
        * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
        */
-      crashedTitle: 'このデバイスは非対応です',
+      title: 'このデバイスは非対応です',
       /**
        * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
        */
-      crashedDescription:
+      description:
         '読み込み中にアプリが終了しました。このデバイスはメモリが足りません。',
       /**
-       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       * Recommendation shown in the modal. Firefox Mobile is the Android browser, which runs the web app on such phones
        */
       firefox:
         '代わりに、Firefox モバイルでウェブアプリをご利用になることをおすすめします。',
       /**
-       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       * Button of the modal, in the Android app only, opening the web app in the phone's browser
        */
       openWebApp: 'ウェブアプリを開く',
       /**
-       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
-       */
-      tryAnyway: 'そのまま試す',
-      /**
-       * Button of the modal shown after the app closed while loading the local database, loading it again
+       * Button of the modal, loading the local database again
        */
       tryAgain: 'もう一度試す',
     },

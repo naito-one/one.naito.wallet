@@ -8,6 +8,10 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Removed
+
+- The warning shown before the first load on devices that might lack memory. Only a device where loading actually failed says it isn't supported
+
 ## [1.1.4] - 2026-12-21
 
 ### Added

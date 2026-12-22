@@ -3600,38 +3600,25 @@ export default {
     },
     unsupportedDeviceModal: {
       /**
-       * Title of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit, which runs out of memory loading it
-       */
-      warningTitle: 'डिवाइस शायद सपोर्ट नहीं करता',
-      /**
-       * Text of the modal shown before the app loads its local database on a phone whose browser engine is 32-bit
-       */
-      warningDescription:
-        'इस डिवाइस में ऐप चलाने लायक मेमोरी शायद नहीं है, इसलिए यह लोड न हो पाए।',
-      /**
        * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
        */
-      crashedTitle: 'डिवाइस सपोर्टेड नहीं है',
+      title: 'डिवाइस सपोर्टेड नहीं है',
       /**
        * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
        */
-      crashedDescription:
+      description:
         'लोड होते समय ऐप बंद हो गया। इस डिवाइस में पर्याप्त मेमोरी नहीं है।',
       /**
-       * Recommendation shown in both modals about devices that are not supported. Firefox Mobile is the Android browser, which runs the web app on such phones
+       * Recommendation shown in the modal. Firefox Mobile is the Android browser, which runs the web app on such phones
        */
       firefox:
         'हम इसके बजाय Firefox Mobile में वेब ऐप इस्तेमाल करने की सलाह देते हैं।',
       /**
-       * Button of the modals about devices that are not supported, in the Android and iOS apps, opening the web app in the phone's browser
+       * Button of the modal, in the Android app only, opening the web app in the phone's browser
        */
       openWebApp: 'वेब ऐप खोलें',
       /**
-       * Button of the modal shown before loading the local database on a device likely not supported, loading it anyway
-       */
-      tryAnyway: 'फिर भी आज़माएँ',
-      /**
-       * Button of the modal shown after the app closed while loading the local database, loading it again
+       * Button of the modal, loading the local database again
        */
       tryAgain: 'दोबारा आज़माएँ',
     },
