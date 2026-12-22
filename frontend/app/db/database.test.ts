@@ -25,6 +25,13 @@ vi.stubGlobal(
     postMessage() {}
   },
 )
+// Node has no localStorage, which the open reads to know whether the last boot crashed
+const storage = new Map<string, string>()
+vi.stubGlobal('localStorage', {
+  getItem: (key: string) => storage.get(key) ?? null,
+  setItem: (key: string, value: string) => storage.set(key, value),
+  removeItem: (key: string) => storage.delete(key),
+})
 // the page going idle is up to each test
 const idleCallbacks: (() => void)[] = []
 vi.stubGlobal('requestIdleCallback', (callback: () => void) => {
