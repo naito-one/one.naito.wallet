@@ -12,8 +12,10 @@ import { triggeredTips } from '~/lib/tips'
 const showDevTools = useIsDev()
 
 const runtimeConfig = useRuntimeConfig()
-// shown after the version in the apps
-const build = import.meta.native
+// shown after the version: the app build, and the environment
+const buildInfo = [import.meta.native || 'web', import.meta.appEnv]
+  .filter(Boolean)
+  .join(' ')
 const { t, localeProperties } = useI18n()
 const route = useRoute()
 const router = useRouter()
@@ -242,7 +244,7 @@ const items = computed(() =>
       <div class="mt-auto mb-6 flex items-center justify-center pt-6">
         <p>{{ $t('nuxtSiteConfig.name') }}</p>
         <p class="ms-2 font-mono text-xs">
-          v{{ runtimeConfig.public.appVersion }}{{ build ? ` ${build}` : '' }}
+          v{{ runtimeConfig.public.appVersion }} {{ buildInfo }}
         </p>
       </div>
     </DefineMenu>

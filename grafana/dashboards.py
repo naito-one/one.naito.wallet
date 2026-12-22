@@ -57,6 +57,9 @@ BARS = {'custom': {'drawStyle': 'bars', 'fillOpacity': 80, 'stacking': {'mode': 
 PG_VAR = db_variable(PG, '/Wallet/')
 
 BETA_SEATS = 15  # OPEN_BETA_SEATS on the server, which Grafana can't read
+# whether the account `u` paid until later than now, through the website or an app store
+PAID_WEB = 'u.paid_until > now()'
+PAID_APP = '(EXISTS (SELECT FROM store_subscriptions s WHERE s.user_id = u.id AND s.expires_at > now()))'
 DAYS = 'greatest(1, ($__unixEpochTo() - $__unixEpochFrom()) / 86400.0)'
 write(dashboard('wallet-overview', 'naito Wallet · Overview', [
     panel('Requests', 'stat', sql('SELECT sum(count) AS "requests" FROM stats_requests WHERE $__timeFilter(hour)', 'table'), 0, 0, 6, 4,
@@ -80,6 +83,15 @@ write(dashboard('wallet-overview', 'naito Wallet · Overview', [
           'Registered right now, whatever the range'),
     panel('Beta seats taken', 'gauge', sql('SELECT coalesce((SELECT seats_taken FROM open_beta WHERE id = 1), 0) AS "seats taken"', 'table'), 6, 31, 6, 4,
           f'Out of OPEN_BETA_SEATS, written here as {BETA_SEATS}', defaults={'min': 0, 'max': BETA_SEATS}),
+    panel('Paying accounts', 'stat', sql(f'SELECT count(*) AS "accounts" FROM users u WHERE {PAID_WEB} OR {PAID_APP}', 'table'), 12, 31, 4, 4,
+          'Paid through the website or an app store until later than now, whatever the range'),
+    panel('Paying on the web', 'stat', sql(f'SELECT count(*) AS "accounts" FROM users u WHERE {PAID_WEB} AND NOT {PAID_APP}', 'table'), 16, 31, 4, 4,
+          'Paid through the website until later than now, and no running app store subscription'),
+    panel('Paying in an app', 'stat', sql(f'SELECT count(*) AS "accounts" FROM users u WHERE {PAID_APP}', 'table'), 20, 31, 4, 4,
+          'An app store subscription running until later than now, whatever the website time'),
+    {'type': 'row', 'title': 'Data', 'collapsed': False, 'gridPos': {'x': 0, 'y': 35, 'w': 24, 'h': 1}, 'panels': []},
+    panel('Rows per table', 'barchart', sql('SELECT table_name AS "table", row_count AS "rows" FROM grafana_row_counts() ORDER BY 2 DESC', 'table'), 0, 36, 24, 20,
+          'Right now, whatever the range', xField='table', orientation='horizontal', showValue='always'),
 ], PG_VAR))
 
 FAILURE_RANGE = 'day BETWEEN $__timeFrom()::date AND $__timeTo()::date'
