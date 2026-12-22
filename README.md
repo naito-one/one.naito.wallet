@@ -142,7 +142,7 @@ Measure a generated build rather than `pnpm dev`, whose unbundled modules make e
 
 ### App icons
 
-The web app's manifest icons, `apple-touch-icon.png` and the Android and iOS apps' icons are rendered from `frontend/public/favicon.svg`, and the link preview image `og-card.png` from the wordmark, `frontend/app/assets/wordmark.svg`, after a root `pnpm install`.
+The web app's manifest icons, `apple-touch-icon.png` and the Android and iOS apps' icons are rendered from `frontend/public/favicon.svg`, and the link preview image `og-card.png` from the wordmark, `frontend/app/assets/wordmark.svg`, and the dark phone captures of the store listing copied into `scripts/og-card/`, after a root `pnpm install`.
 
 ```bash
 node scripts/icons.mjs
