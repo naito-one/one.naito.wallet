@@ -8,6 +8,8 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+## [1.1.6] - 2026-12-22
+
 ### Fixed
 
 - The Android app would not resume correctly after Android froze the app, leaving the QR scanner and payment redirection stuck
