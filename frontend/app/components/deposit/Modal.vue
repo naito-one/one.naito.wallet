@@ -282,12 +282,9 @@ useEventListener(window, 'pageshow', (event) => {
     onReturn()
   }
 })
-// a native app opens the provider's page in the browser. this page stays loaded and becomes visible again when the user switches back
-useEventListener(document, 'visibilitychange', () => {
-  if (document.visibilityState === 'visible') {
-    onReturn()
-  }
-})
+// a native app opens the provider's page in the browser, and this page stays loaded. Capacitor fires `resume` on the document when the user switches back
+// we don't wait for `visibilitychange`: once Android froze the page in the background, the WebView never fires it on the way back
+useEventListener(document, 'resume', onReturn)
 
 const redirectNotice = computed<Notice>(() => ({
   title: t('components.depositModal.redirecting'),

@@ -48,10 +48,27 @@ onUnmounted(release)
 useEventListener(document, 'visibilitychange', () => {
   if (document.visibilityState === 'hidden') {
     release()
-  } else if (open.value && !stream.value && !starting.value && !problem.value) {
-    void scan()
+  } else {
+    restart()
   }
 })
+// once Android froze the page in the background, the WebView doesn't fire `visibilitychange` on the way back, only `resume`
+useEventListener(document, 'resume', restart)
+
+/**
+ * Start the camera again if the page is visible and the modal still waits for it
+ */
+function restart() {
+  if (
+    document.visibilityState === 'visible' &&
+    open.value &&
+    !stream.value &&
+    !starting.value &&
+    !problem.value
+  ) {
+    void scan()
+  }
+}
 
 /**
  * Returns true while the modal is open and still shows `camera`
