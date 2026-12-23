@@ -83,6 +83,7 @@ function source(over: Partial<SourceRow>): SourceRow {
     currency: null,
     transfer: false,
     toAccount: null,
+    pending: false,
     text: '',
     ...over,
   }
@@ -183,6 +184,44 @@ describe('import templates', () => {
 })
 
 describe('remembered decisions', () => {
+  it('keeps the decisions for accounts the next file does not name', async () => {
+    const checking = await addAccount('Checking')
+    const savings = await addAccount('Savings')
+    const decided = (account: string, id: string): Decisions => ({
+      accounts: new Map([[account, id]]),
+      categories: new Map(),
+      labels: new Map(),
+    })
+    const first = await rememberDecisions(
+      db,
+      WALLET,
+      MAPPING,
+      decided('CH01', checking),
+    )
+
+    const second = await rememberDecisions(
+      db,
+      WALLET,
+      first,
+      decided('CH02', savings),
+    )
+
+    expect(second.accounts).toEqual({ CH01: 'Checking', CH02: 'Savings' })
+  })
+
+  it('forgets the remembered account of a value the user chose to create', async () => {
+    const decisions: Decisions = {
+      accounts: new Map([['CH01', 'create']]),
+      categories: new Map(),
+      labels: new Map(),
+    }
+    const mapping = { ...MAPPING, accounts: { CH01: 'Checking' } }
+
+    const remembered = await rememberDecisions(db, WALLET, mapping, decisions)
+
+    expect(remembered.accounts).toEqual({})
+  })
+
   it('maps a value to the account of the remembered name, in any wallet of the user', async () => {
     const main = await addAccount('Main')
     const rows = [source({ account: 'Compte 7sur7' })]

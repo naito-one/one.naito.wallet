@@ -228,7 +228,9 @@ export async function detectSeries(
       groups.set(key, group)
     }
   }
-  const future = rows.filter((row) => row.planned).flatMap(single)
+  const future = rows
+    .filter((row) => row.planned && !row.pending)
+    .flatMap(single)
 
   const zone = deviceZone()
   return [...groups].flatMap(([key, group]) => {

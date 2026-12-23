@@ -3,10 +3,11 @@ import type { PreparedMerge } from '~/lib/import/merge'
 import type { Sheet } from '~/lib/import/sheet'
 
 /**
- * A file the user chose to import: a spreadsheet, or a wallet export to merge
+ * A file the user chose to import: a spreadsheet, a bank statement read as a sheet, or a wallet export to merge
  */
 export type ImportFile =
   | { kind: 'sheet'; sheets: Sheet[] }
+  | { kind: 'statement'; sheet: Sheet }
   | { kind: 'merge'; prepared: PreparedMerge }
 </script>
 
@@ -43,6 +44,7 @@ import {
   type ReadSettings,
   type SourceRow,
 } from '~/lib/import/sheet'
+import { STATEMENT_SETTINGS, STATEMENT_SIGNATURE } from '~/lib/import/statement'
 import {
   findTemplate,
   rememberDecisions,
@@ -92,7 +94,7 @@ const { labels } = useWalletLabels(() => wallet.id)
 type Step = 'columns' | 'mapping' | 'smart' | 'rows'
 
 const step = ref<Step>('columns')
-// a wallet export has no columns to read
+// a statement and a wallet export have no columns to read
 const steps = computed<Step[]>(() =>
   file.value?.kind === 'sheet'
     ? ['columns', 'mapping', 'smart', 'rows']
@@ -171,9 +173,11 @@ function forgetRows() {
 }
 
 const sheet = computed(() =>
-  file.value?.kind === 'sheet'
-    ? file.value.sheets.find((one) => one.name === sheetName.value)
-    : undefined,
+  file.value?.kind === 'statement'
+    ? file.value.sheet
+    : file.value?.kind === 'sheet'
+      ? file.value.sheets.find((one) => one.name === sheetName.value)
+      : undefined,
 )
 
 const sheetItems = computed(() =>
@@ -220,21 +224,52 @@ async function useSheet(
   autoCategorise.value = true
   findRecurring.value = true
   template.value = found
-  if (!template.value) {
+  if (!found) {
     step.value = 'columns'
     return
   }
-  const { mapping } = template.value
-  settings.value = {
+  skipped.value = ['columns']
+  const { mapping } = found
+  await useTemplate(found, {
     header: mapping.header,
     roles: mapping.roles,
     dateOrder: mapping.dateOrder,
     decimal: mapping.decimal,
     cleanText: mapping.cleanText,
+  })
+}
+
+/**
+ * Read the statement with the user's template for statements, or ask for its decisions
+ */
+async function useStatement() {
+  forgetRows()
+  skipped.value = []
+  categorise.value ??= await createCategoriser(db, wallet, true)
+  const found = await findTemplate(db, STATEMENT_SIGNATURE)
+  template.value = found ?? null
+  if (found) {
+    // the columns of a statement are ours, so only the payee cleaning comes from the template
+    await useTemplate(found, {
+      ...STATEMENT_SETTINGS,
+      cleanText: found.mapping.cleanText,
+    })
+  } else {
+    settings.value = { ...STATEMENT_SETTINGS }
+    autoCategorise.value = true
+    await toMapping()
   }
+}
+
+/**
+ * Read the rows with `read` and apply the decisions remembered by `found`. The mapping step is skipped when every decision resolves in the wallet
+ */
+async function useTemplate(found: schema.ImportTemplate, read: ReadSettings) {
+  const { mapping } = found
+  settings.value = read
   autoCategorise.value = mapping.autoCategorise
   findRecurring.value = mapping.findRecurring ?? true
-  sourceRows.value = readRows(chosen, settings.value)
+  sourceRows.value = readRows(sheet.value!, settings.value)
   sources.value = sheetSources(sourceRows.value)
   const remembered = await rememberedDecisions(
     db,
@@ -243,7 +278,6 @@ async function useSheet(
     mapping,
   )
   decisions.value = remembered.decisions
-  skipped.value = ['columns']
   // a template the wallet fully answers skips straight to the rows
   if (remembered.settled) {
     skipped.value.push('mapping')
@@ -289,6 +323,8 @@ watch(
       if (chosen.kind === 'sheet') {
         const first = await firstSheet(chosen.sheets)
         await useSheet(first.name, first.detected)
+      } else if (chosen.kind === 'statement') {
+        await useStatement()
       } else {
         sources.value = chosen.prepared.sources
         decisions.value = await suggestMergeDecisions(
@@ -394,7 +430,7 @@ async function reviewRows() {
     ]),
   )
   const reviewed =
-    chosen.kind === 'sheet'
+    chosen.kind !== 'merge'
       ? await reviewSheet(db, {
           wallet,
           rows: sourceRows.value,
@@ -527,6 +563,13 @@ async function remember() {
   if (!chosen) {
     return
   }
+  const previous = template.value?.mapping
+  const statement = file.value?.kind === 'statement'
+  const accounts = new Map(decisions.value.accounts)
+  if (statement) {
+    // every statement shares one template. A remembered account for statements without one would apply to every bank's statements
+    accounts.delete('')
+  }
   const mapping = await rememberDecisions(
     db,
     wallet.id,
@@ -535,17 +578,19 @@ async function remember() {
       ...settings.value,
       autoCategorise: autoCategorise.value,
       findRecurring: findRecurring.value,
-      accounts: {},
-      categories: {},
-      labels: {},
+      accounts: previous?.accounts ?? {},
+      categories: previous?.categories ?? {},
+      labels: previous?.labels ?? {},
     },
-    decisions.value,
+    { ...decisions.value, accounts },
   )
   await saveTemplate(db, {
     // without an account, `claimLocalData` gives it to the next session
     ownerId: session.value?.userId ?? null,
     id: template.value?.id,
-    signature: sheetSignature(chosen, settings.value.header),
+    signature: statement
+      ? STATEMENT_SIGNATURE
+      : sheetSignature(chosen, settings.value.header),
     mapping,
   })
 }

@@ -68,7 +68,7 @@ const currencyPicked = ref(false)
 const file = ref<File | null>(null)
 // shallow, because a detection holds the whole file
 const detection = shallowRef<ImportDetection | null>(null)
-// a chosen spreadsheet. The user picks its rows on the import page, once the wallet exists
+// a chosen spreadsheet or bank statement. The user picks its rows on the import page, once the wallet exists
 const spreadsheet = shallowRef<File | null>(null)
 const failure = ref<ImportFailure | null>(null)
 const reading = ref(false)
@@ -132,7 +132,7 @@ async function read(chosen: File | null | undefined) {
     if (file.value !== chosen) {
       return
     }
-    if (read.kind === 'sheet') {
+    if (read.kind !== 'detection') {
       spreadsheet.value = chosen
       return
     }

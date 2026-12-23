@@ -13,11 +13,14 @@ import {
   dismissOccurrence,
   insertPlanned,
   materialiseDue,
+  occurrenceInput,
   unsettledOccurrences,
+  validateOccurrence,
 } from '../planned'
 import { moneyToNumber } from '../money'
 import { insertRecord } from '../records'
 import { occurrenceId } from '../recurrence'
+import { derivedId } from '../uuid'
 import {
   reviewSheet,
   sheetSources,
@@ -116,6 +119,7 @@ function row(over: Partial<SourceRow> = {}): SourceRow {
     currency: null,
     transfer: false,
     toAccount: null,
+    pending: false,
     text: [payee, description].filter(Boolean).join('\n'),
     ...over,
   }
@@ -240,6 +244,70 @@ describe('importing rows', () => {
     await importChecked([row(twice), row(twice)])
 
     expect(await storedRecords()).toHaveLength(2)
+  })
+
+  it('finds a row imported in another timezone by its id', async () => {
+    await seedWallet()
+    const zone = process.env.TZ
+    // a fresh row each time, so its date is midnight in the zone of the moment
+    const purchase = () =>
+      row({ datetime: new Date(2026, 10, 3), description: 'Bakery' })
+    try {
+      process.env.TZ = 'Pacific/Auckland'
+      await importChecked([purchase()])
+      process.env.TZ = 'America/New_York'
+
+      const again = await review([purchase()])
+
+      expect(statuses(again.rows)).toEqual(['imported'])
+    } finally {
+      if (zone === undefined) {
+        delete process.env.TZ
+      } else {
+        process.env.TZ = zone
+      }
+    }
+  })
+
+  it('finds a row imported under the id of its UTC time, deleted since, and restores that record', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    const purchase = row({ description: 'Bakery' })
+    const legacyId = derivedId(
+      WALLET.idKey,
+      JSON.stringify([
+        'import',
+        accountId,
+        purchase.datetime!.toISOString(),
+        purchase.value,
+        purchase.text,
+        0,
+      ]),
+    )
+    await db.transaction((tx) =>
+      insertRecord(
+        tx,
+        {
+          accountId,
+          categoryId: category('Others/Missing'),
+          labelIds: [],
+          value: purchase.value!,
+          payee: null,
+          description: 'Bakery',
+          datetime: purchase.datetime!,
+        },
+        { id: legacyId },
+      ),
+    )
+    await db.update(schema.records).set({ deleted: true })
+
+    const again = await review([purchase])
+    expect(again.rows[0]).toMatchObject({ status: 'deleted', checked: false })
+    await writeImport(db, again, again.rows)
+
+    expect((await storedRecords()).map((record) => record.id)).toEqual([
+      legacyId,
+    ])
   })
 
   it('imports a row dated in the future as a one-time planned payment that records itself on its date', async () => {
@@ -1016,6 +1084,7 @@ describe('rows paying a planned payment', () => {
     ])
 
     expect(reviewed.rows[0]!.validates?.id).toBe(planned.id)
+    expect(reviewed.rows[0]).toMatchObject({ checked: true, changedFrom: null })
   })
 
   it('leaves a row of another payee a week off out of a planned payment', async () => {
@@ -1070,6 +1139,221 @@ describe('rows paying a planned payment', () => {
       false,
       true,
     ])
+  })
+})
+
+describe('pending payments', () => {
+  const hold = (over: Partial<SourceRow> = {}) =>
+    row({
+      datetime: new Date(2026, 10, 3),
+      value: '-150.00',
+      payee: 'Shell',
+      description: 'Card reservation',
+      pending: true,
+      ...over,
+    })
+  const booked = (over: Partial<SourceRow> = {}) =>
+    row({
+      datetime: new Date(2026, 10, 3),
+      value: '-150.00',
+      payee: 'Shell',
+      description: 'Card reservation',
+      ...over,
+    })
+
+  async function storedPlanned() {
+    return db.select().from(schema.planned).orderBy(schema.planned.startDate)
+  }
+
+  it('imports a pending payment as a one-time planned payment that waits for validation, even in the past', async () => {
+    await seedWallet()
+
+    const reviewed = await importChecked([hold()])
+
+    expect(reviewed.rows[0]!.planned).toBe(true)
+    expect(await storedPlanned()).toMatchObject([
+      {
+        payee: 'Shell',
+        value: '-150.000000000000000000',
+        startDate: new Date(2026, 10, 3),
+        recurrenceRule: null,
+        autoValidate: false,
+      },
+    ])
+    await db.transaction((tx) =>
+      materialiseDue(tx, WALLET.id, new Date(2026, 10, 20)),
+    )
+    expect(await storedRecords()).toEqual([])
+  })
+
+  it('marks a pending payment as already imported when it comes again pending', async () => {
+    await seedWallet()
+    await importChecked([hold()])
+
+    const again = await review([hold()])
+
+    expect(again.rows[0]).toMatchObject({ status: 'imported', checked: false })
+  })
+
+  it('pays a pending payment with its booked row of the same amount', async () => {
+    await seedWallet()
+    await importChecked([hold()])
+    const [planned] = await storedPlanned()
+
+    const reviewed = await importChecked([booked()])
+
+    expect(reviewed.rows[0]).toMatchObject({
+      status: 'new',
+      checked: true,
+      changedFrom: null,
+    })
+    expect(await storedRecords()).toMatchObject([
+      {
+        id: occurrenceId(planned!.idKey, new Date(2026, 10, 3), 'records'),
+        plannedId: planned!.id,
+        value: '-150.000000000000000000',
+      },
+    ])
+  })
+
+  it('pays a pending payment with a booked row of the same payee up to ten days later at any amount, unchecked and showing the pending amount', async () => {
+    await seedWallet()
+    await importChecked([hold()])
+    const [planned] = await storedPlanned()
+
+    const reviewed = await review([
+      booked({ datetime: new Date(2026, 10, 12), value: '-62.40' }),
+    ])
+
+    expect(reviewed.rows[0]).toMatchObject({ status: 'new', checked: false })
+    expect(reviewed.rows[0]!.validates?.id).toBe(planned!.id)
+    expect(moneyToNumber(reviewed.rows[0]!.changedFrom!)).toBe(-150)
+    await writeImport(db, reviewed, reviewed.rows)
+    expect(await storedRecords()).toMatchObject([
+      {
+        id: occurrenceId(planned!.idKey, new Date(2026, 10, 3), 'records'),
+        value: '-62.400000000000000000',
+      },
+    ])
+  })
+
+  it('pairs booked rows with the pending payments of their own amount before nearer ones', async () => {
+    await seedWallet()
+    await importChecked([
+      hold({ datetime: new Date(2026, 10, 1), value: '-10.00' }),
+      hold({ datetime: new Date(2026, 10, 2), value: '-50.00' }),
+    ])
+
+    const reviewed = await review([
+      booked({ datetime: new Date(2026, 10, 4), value: '-10.00' }),
+      booked({ datetime: new Date(2026, 10, 4), value: '-50.00' }),
+    ])
+
+    expect(reviewed.rows.map((one) => one.changedFrom)).toEqual([null, null])
+    expect(reviewed.rows.map((one) => one.validates?.startDate)).toEqual([
+      new Date(2026, 10, 1),
+      new Date(2026, 10, 2),
+    ])
+  })
+
+  it('keeps the category and labels the user gave a validated pending payment when its booked row replaces it', async () => {
+    await seedWallet()
+    await importChecked([hold()])
+    const [planned] = await storedPlanned()
+    const label = await addLabel('Road trip')
+    await db.transaction(async (tx) =>
+      validateOccurrence(tx, planned!, planned!.startDate, {
+        ...(await occurrenceInput(tx, planned!, planned!.startDate)),
+        categoryId: category('Transportation/Public transport'),
+        labelIds: [label],
+      }),
+    )
+
+    const reviewed = await review([booked({ value: '-62.40' })])
+    await writeImport(db, reviewed, reviewed.rows)
+
+    const [record] = await storedRecords()
+    expect(record).toMatchObject({
+      value: '-62.400000000000000000',
+      categoryId: category('Transportation/Public transport'),
+    })
+    const links = await db
+      .select()
+      .from(schema.recordLabels)
+      .where(not(schema.recordLabels.deleted))
+    expect(links.map((link) => link.labelId)).toEqual([label])
+  })
+
+  it('flags the record of the same amount as the duplicate before a nearer one of a pending payment', async () => {
+    await seedWallet()
+    const accountId = await addAccount('Compte privé')
+    await importChecked([hold({ value: '-120.00' })])
+    const [planned] = await storedPlanned()
+    await db.transaction(async (tx) =>
+      validateOccurrence(tx, planned!, planned!.startDate, {
+        ...(await occurrenceInput(tx, planned!, planned!.startDate)),
+        datetime: new Date(2026, 10, 4),
+      }),
+    )
+    await db.transaction((tx) =>
+      insertRecord(tx, {
+        accountId,
+        categoryId: category('Others/Missing'),
+        labelIds: [],
+        value: '-8.40',
+        payee: 'Shell',
+        description: null,
+        datetime: new Date(2026, 10, 6),
+      }),
+    )
+
+    const reviewed = await review([
+      booked({ datetime: new Date(2026, 10, 4), value: '-8.40' }),
+    ])
+
+    expect(reviewed.rows[0]!.duplicateOf?.value).toBe('-8.400000000000000000')
+  })
+
+  it('keeps a row paying a pending payment out of the possible duplicates of another one', async () => {
+    await seedWallet()
+    await importChecked([
+      hold({ datetime: new Date(2026, 10, 1), value: '-30.00' }),
+      hold({ value: '-150.00' }),
+    ])
+    const [first] = await storedPlanned()
+    await db.transaction(async (tx) =>
+      validateOccurrence(
+        tx,
+        first!,
+        first!.startDate,
+        await occurrenceInput(tx, first!, first!.startDate),
+      ),
+    )
+
+    const reviewed = await review([booked()])
+
+    expect(reviewed.rows[0]).toMatchObject({ status: 'new', checked: true })
+    expect(reviewed.rows[0]!.validates?.value).toBe('-150.000000000000000000')
+  })
+
+  it('flags a booked row as a possible duplicate of a validated pending payment the user moved, whatever its amount', async () => {
+    await seedWallet()
+    await importChecked([hold()])
+    const [planned] = await storedPlanned()
+    await db.transaction(async (tx) =>
+      validateOccurrence(tx, planned!, planned!.startDate, {
+        ...(await occurrenceInput(tx, planned!, planned!.startDate)),
+        datetime: new Date(2026, 10, 4),
+      }),
+    )
+
+    const reviewed = await review([booked({ value: '-62.40' })])
+
+    expect(reviewed.rows[0]).toMatchObject({
+      status: 'duplicate',
+      checked: false,
+    })
+    expect(reviewed.rows[0]!.duplicateOf?.value).toBe('-150.000000000000000000')
   })
 })
 

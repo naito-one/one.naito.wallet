@@ -8,6 +8,21 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Added
+
+- Import bank statements in CAMT.053, MT940, OFX and QIF, along with CAMT.052 and .054, MT942 and QFX, without choosing any column
+- A pending payment in a bank statement, or in a spreadsheet's Pending column, is imported as a planned payment, which the booked payment confirms when a later file brings it. When the bank books another amount, the row shows the old amount and waits for you to tick it
+
+### Changed
+
+- The import history remembers the accounts of every file read the same way, not only those of the last one
+
+### Fixed
+
+- Rows imported from now on show as already imported when the same file is imported again in another timezone, instead of as possible duplicates
+- An imported payment confirming a planned payment you already validated keeps the category and labels you gave it
+- The printed cash slip fits on one page in Firefox, shows its address fully in Swiss window envelopes, folds in three equal parts, and hides its transaction ID from light through the envelope
+
 ## [1.1.6] - 2026-12-22
 
 ### Fixed

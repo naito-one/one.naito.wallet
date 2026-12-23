@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { IMPORT_FORMATS, SPREADSHEET_APPS } from '~/lib/import/registry'
 import { SPREADSHEET_FORMATS } from '~/lib/import/sheet'
+import { STATEMENT_FORMATS } from '~/lib/import/statement'
 import type { ImportFailure } from '~/lib/import/types'
 
 const { failure } = defineProps<{
@@ -16,6 +17,7 @@ const { failure } = defineProps<{
 const formats = computed(() =>
   [
     ...SPREADSHEET_FORMATS,
+    ...STATEMENT_FORMATS,
     ...IMPORT_FORMATS.filter((format) => !format.unlisted).map(
       (format) => format.label,
     ),

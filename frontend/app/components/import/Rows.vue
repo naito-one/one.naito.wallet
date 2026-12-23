@@ -360,7 +360,11 @@ function statusBadge(row: ReviewedRow) {
             size="md"
             variant="subtle"
             color="info"
-            :label="$t('components.importRows.planned')"
+            :label="
+              item.pending
+                ? $t('components.importRows.pending')
+                : $t('components.importRows.planned')
+            "
             class="shrink-0"
           />
           <UTooltip
@@ -409,6 +413,20 @@ function statusBadge(row: ReviewedRow) {
               :decimals="
                 accounts.get(item.duplicateOf.accountId)?.decimals ?? 2
               "
+              class="shrink-0"
+            />
+          </p>
+          <p
+            v-if="item.changedFrom && item.status === 'new'"
+            class="text-warning flex items-center gap-1 text-sm"
+          >
+            <span class="truncate">
+              {{ $t('components.importRows.changedFrom') }}
+            </span>
+            <Money
+              :amount="item.changedFrom"
+              :currency="accounts.get(item.shown.accountId)?.currency ?? ''"
+              :decimals="accounts.get(item.shown.accountId)?.decimals ?? 2"
               class="shrink-0"
             />
           </p>

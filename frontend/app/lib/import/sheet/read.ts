@@ -36,7 +36,7 @@ const ASTRAL_ENTITY = /&#(?:x([0-9a-f]{5,6})|(\d{5,7}));/gi
 /**
  * Decode a text file as UTF-8, or as Windows-1252 if it isn't valid UTF-8. Many banks still export Windows-1252
  */
-function decodeText(bytes: Uint8Array): string {
+export function decodeText(bytes: Uint8Array): string {
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   } catch {

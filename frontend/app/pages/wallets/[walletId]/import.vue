@@ -31,7 +31,7 @@ const failure = ref<ImportFailure | null>(null)
 const reading = ref(false)
 
 /**
- * Read the chosen file: a spreadsheet to import rows from, or a wallet export to merge
+ * Read the chosen file: a spreadsheet or a bank statement to import rows from, or a wallet export to merge
  */
 async function read(chosen: File | null | undefined) {
   const wallet = item.value?.wallet
@@ -46,9 +46,9 @@ async function read(chosen: File | null | undefined) {
   try {
     const read = await readImportFile(chosen)
     importing.value =
-      read.kind === 'sheet'
-        ? read
-        : { kind: 'merge', prepared: prepareMerge(read.detection, wallet) }
+      read.kind === 'detection'
+        ? { kind: 'merge', prepared: prepareMerge(read.detection, wallet) }
+        : read
   } catch (e) {
     if (e instanceof ImportError) {
       failure.value = e.reason

@@ -22,7 +22,7 @@
     page: print-page;
     position: relative;
     width: 210mm;
-    height: 297mm;
+    /* no height: every child is positioned, and a 297mm tall box printed an empty second page in Firefox */
   }
 }
 </style>

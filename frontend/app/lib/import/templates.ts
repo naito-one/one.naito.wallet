@@ -131,6 +131,8 @@ export async function saveTemplate(
 
 /**
  * Add the user's decisions to `mapping`, by the name of the account, category or label each one picked
+ *
+ * A decision replaces the one `mapping` holds for the same value of the file. Decisions for values this file doesn't have are kept, so files with different accounts build up one template
  */
 export async function rememberDecisions(
   tx: LocalDb | LocalTx,
@@ -141,8 +143,9 @@ export async function rememberDecisions(
   const own = await walletEntities(tx, walletId)
   const remember = (kind: keyof Sources) => {
     const names = new Map(own[kind].map((row) => [row.id, row.name]))
-    const remembered: Record<string, string | null> = {}
+    const remembered = { ...mapping[kind] }
     for (const [source, decision] of decisions[kind]) {
+      delete remembered[source]
       if (decision === 'ignore') {
         remembered[source] = null
       } else if (names.has(decision)) {

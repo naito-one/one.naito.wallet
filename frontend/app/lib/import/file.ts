@@ -6,14 +6,18 @@ import {
   type Sheet,
 } from './sheet'
 import { isSqlite } from './sqlite'
+import { readStatement, STATEMENT_EXTENSIONS } from './statement'
 import { ImportError, type ImportDetection } from './types'
 import { unzip } from './zip'
 
 /**
- * A file the user chose to import: a spreadsheet to pick rows from, or a file of a format we read whole
+ * A file the user chose to import: a spreadsheet or a bank statement to pick rows from, or a file of a format we read whole
+ *
+ * A statement is read as a sheet with `STATEMENT_SETTINGS`
  */
 export type ChosenFile =
   | { kind: 'sheet'; sheets: Sheet[] }
+  | { kind: 'statement'; sheet: Sheet }
   | { kind: 'detection'; detection: ImportDetection }
 
 /**
@@ -24,7 +28,10 @@ export type ChosenFile =
 export const IMPORT_ACCEPT =
   import.meta.client && /Android/i.test(navigator.userAgent)
     ? '*'
-    : '.csv,.tsv,.txt,.xls,.xlsx,.ods,.zip,.mmbak,.sqlite,.json'
+    : [
+        '.csv,.tsv,.txt,.xls,.xlsx,.ods,.zip,.mmbak,.sqlite,.json',
+        ...STATEMENT_EXTENSIONS,
+      ].join(',')
 
 /**
  * Read a file the user chose to import
@@ -37,12 +44,21 @@ export async function readImportFile(file: File): Promise<ChosenFile> {
     throw new ImportError('tooLarge')
   }
   const bytes = new Uint8Array(await file.arrayBuffer())
-  // a ZIP archive holds either a database, such as Actual Budget's export, or CSV files, such as YNAB's export
+  // a ZIP archive holds a database (Actual Budget's export), a bank's daily statements, or CSV files (YNAB's export)
   if (/\.zip$/i.test(file.name)) {
     const files = await unzip(bytes)
-    return files.some(([, content]) => isSqlite(content))
-      ? { kind: 'detection', detection: detectImport(files) }
+    if (files.some(([, content]) => isSqlite(content))) {
+      return { kind: 'detection', detection: detectImport(files) }
+    }
+    const statement = readStatement(files.map(([, content]) => content))
+    return statement
+      ? { kind: 'statement', sheet: statement }
       : { kind: 'sheet', sheets: await readArchiveSheets(files) }
+  }
+  // a statement is recognised by its content, since MT940 files often end in .txt like a CSV file
+  const statement = readStatement([bytes])
+  if (statement) {
+    return { kind: 'statement', sheet: statement }
   }
   if (SPREADSHEET_EXTENSIONS.test(file.name)) {
     return { kind: 'sheet', sheets: await readSheets(bytes, file.name) }

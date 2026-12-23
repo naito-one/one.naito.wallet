@@ -4369,6 +4369,7 @@ export default {
         currency: 'Währung',
         kind: 'Einnahme oder Ausgabe',
         transfer: 'Umbuchung',
+        pending: 'Ausstehend',
       },
       /**
        * Heading above the fields saying how to read the file: which rows are headers, and how it writes dates and numbers
@@ -4529,6 +4530,14 @@ export default {
        * Badge on a row paying an existing planned payment, whose name is interpolated as {planned}. Importing it confirms that payment
        */
       validates: 'Zahlt {planned}',
+      /**
+       * Under a row paying a one-time planned payment, such as a pending card payment, at another amount, followed by the amount the planned payment or its record had. The row stays unchecked so the user picks which amount to keep
+       */
+      changedFrom: 'Betrag geändert von',
+      /**
+       * Badge on a row the bank has yet to book, such as a card payment it only reserved. It is imported as a planned payment that waits until the bank books it
+       */
+      pending: 'Ausstehend',
       /**
        * Badge on a row that is one payment of a recurring payment the import found. It is imported as a record linked to a new planned payment
        */

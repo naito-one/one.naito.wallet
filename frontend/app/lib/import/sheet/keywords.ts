@@ -1,7 +1,7 @@
 import { fold } from './values'
 
 /**
- * What a column holds. `credit` and `debit` hold the money in and out of a bank that splits the amount in two columns. `kind` tells income, expense and transfers apart, for a file that writes every amount positive. `transfer` tells whether the row is a transfer
+ * What a column holds. `credit` and `debit` hold the money in and out of a bank that splits the amount in two columns. `kind` tells income, expense and transfers apart, for a file that writes every amount positive. `transfer` tells whether the row is a transfer. `pending` tells whether the bank has yet to book the payment
  */
 export const ROLES = [
   'ignore',
@@ -18,6 +18,7 @@ export const ROLES = [
   'currency',
   'kind',
   'transfer',
+  'pending',
 ] as const
 
 export type Role = (typeof ROLES)[number]
@@ -215,6 +216,7 @@ const KEYWORDS: Record<HeaderMeaning, string[]> = {
   // a bank's Type column holds values like CARD_PAYMENT, so we only accept a header with both income and expense in it
   kind: ['income expense'],
   transfer: ['transfer'],
+  pending: ['pending'],
   labels: [
     'labels',
     'label',
@@ -264,6 +266,22 @@ export const YES_NO: ReadonlyMap<string, boolean> = new Map([
   ['false', false],
   ['no', false],
   ['0', false],
+])
+
+/**
+ * Values of a `pending` column that mark a payment the bank has yet to book, by their `words`. A yes from `YES_NO` marks one too
+ */
+export const PENDING: ReadonlySet<string> = new Set([
+  'pending',
+  'en attente',
+  'ausstehend',
+  'vorgemerkt',
+  'in attesa',
+  'pendiente',
+  'pendente',
+  'in behandeling',
+  'oczekujaca',
+  'vantande',
 ])
 
 /**

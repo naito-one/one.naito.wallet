@@ -1,5 +1,5 @@
 import { and, between, eq, inArray, isNull, not } from 'drizzle-orm'
-import { Duration } from 'luxon'
+import { DateTime, Duration } from 'luxon'
 import * as schema from '~/db/schema'
 import type { ClientSyncTable, Row } from '~/sync/registry'
 import type { LocalDb, LocalTx } from '~/sync/store'
@@ -135,6 +135,10 @@ export interface DraftRecord {
    * True for a transfer half we add because the file holds only the other half. Its value is the opposite of the first record's, converted to its account's currency. Its id is derived from the first record's id
    */
   counterpart: boolean
+  /**
+   * True if the bank has yet to book the payment
+   */
+  pending: boolean
 }
 
 /**
@@ -214,7 +218,15 @@ export interface ReviewedRow {
    */
   validates: schema.Planned | null
   /**
-   * True to write the records as a one-time planned payment that records itself on their date, see `becomesPlanned`. It takes the id of the first record
+   * Amount the row replaces, when it differs from the row's amount. That is the amount of the record paying the one-time planned payment the row validates, else of the planned payment itself. Null otherwise
+   */
+  changedFrom: Money | null
+  /**
+   * True if the bank has yet to book the payment. The row is written as a one-time planned payment that waits for validation
+   */
+  pending: boolean
+  /**
+   * True to write the records as a one-time planned payment, see `becomesPlanned`. It takes the id of the first record, and records itself on its date unless `pending`
    */
   planned: boolean
   /**
@@ -262,6 +274,9 @@ export interface Review {
 
 // a record entered by hand matches a row this many days away
 export const DUPLICATE_WINDOW = Duration.fromObject({ days: 3 }).toMillis()
+
+// a row of the same payee pays a one-time planned payment this many days away, whatever its amount. A bank can book a card payment days after reserving it
+const ONE_TIME_WINDOW = Duration.fromObject({ days: 10 }).toMillis()
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
@@ -426,25 +441,65 @@ export function unratedCurrencies(
 }
 
 /**
- * Get the id of a spreadsheet row's record, so importing the same row again finds it
+ * Get the id of each record of a spreadsheet row, so importing the same row again finds it
  *
- * @param n How many identical rows come before it in the file, so they don't share an id
+ * The id derives from the date and time the file writes, so it is the same in every timezone. A pending payment's id differs from the id of the booked payment the bank writes for it later. A record already holding the id derived from the UTC time keeps it
  */
-function importedId(
+async function importedIds(
+  tx: LocalDb | LocalTx,
   idKey: Uint8Array,
-  accountId: string,
-  draft: DraftRecord,
-  n: number,
-): string {
-  const key = [
-    'import',
-    accountId,
-    draft.datetime!.toISOString(),
-    draft.value,
-    draft.text,
-    n,
-  ]
-  return derivedId(idKey, JSON.stringify(key))
+  drafts: DraftRow[],
+  accountOf: (account: string) => string,
+): Promise<Map<DraftRecord, string>> {
+  // identical rows of one file get different ids
+  const seen = new Map<string, number>()
+  const derived = drafts.filter(readable).flatMap((draft) =>
+    draft.flatMap((record) => {
+      if (record.id || record.counterpart) {
+        return []
+      }
+      const accountId = accountOf(record.account)
+      const at = record.datetime!
+      const same = JSON.stringify([accountId, at, record.value, record.text])
+      const n = seen.get(same) ?? 0
+      seen.set(same, n + 1)
+      const id = (kind: string, time: string | null) =>
+        derivedId(
+          idKey,
+          JSON.stringify([kind, accountId, time, record.value, record.text, n]),
+        )
+      return [
+        {
+          record,
+          id: id(
+            record.pending ? 'pending' : 'import',
+            DateTime.fromJSDate(at).toISO({ includeOffset: false }),
+          ),
+          legacy: record.pending ? null : id('import', at.toISOString()),
+        },
+      ]
+    }),
+  )
+  const held = new Set<string>()
+  for (const chunk of queryChunks(derived.flatMap((one) => one.legacy ?? []))) {
+    for (const table of [schema.records, schema.planned]) {
+      const rows = await tx
+        .select({ id: table.id })
+        .from(table)
+        .where(inArray(table.id, chunk))
+      rows.forEach((row) => held.add(row.id))
+    }
+  }
+  return new Map(
+    derived.map(({ record, id, legacy }) => [
+      record,
+      legacy && held.has(legacy) ? legacy : id,
+    ]),
+  )
+}
+
+function readable(draft: DraftRow): boolean {
+  return draft.every((record) => record.datetime && record.value !== null)
 }
 
 /**
@@ -703,13 +758,14 @@ export async function reviewDrafts(
   const labelsOf = (draft: DraftRecord) =>
     draft.labels.flatMap((label) => target('labels', label) ?? [])
 
-  // identical rows of one file get different ids
-  const seen = new Map<string, number>()
+  const ids = await importedIds(tx, wallet.idKey, drafts, (account) =>
+    target('accounts', account)!,
+  )
   const rows: ReviewedRow[] = drafts.map((draft, key) => {
     const [first] = draft as [DraftRecord]
     const accountId = target('accounts', first.account)!
     const shown = { ...first, accountId, labelIds: labelsOf(first) }
-    if (draft.some((record) => !record.datetime || record.value === null)) {
+    if (!readable(draft)) {
       return {
         key,
         status: 'unreadable',
@@ -719,6 +775,8 @@ export async function reviewDrafts(
         records: [],
         duplicateOf: null,
         validates: null,
+        changedFrom: null,
+        pending: first.pending,
         planned: false,
         series: null,
         shown,
@@ -728,7 +786,7 @@ export async function reviewDrafts(
     for (const record of draft) {
       const recordAccount = target('accounts', record.account)!
       const source = records[0]
-      let id = record.id
+      let id = record.id ?? ids.get(record)!
       let value = record.value!
       if (record.counterpart && source) {
         id = derivedId(wallet.idKey, JSON.stringify(['counterpart', source.id]))
@@ -737,16 +795,6 @@ export async function reviewDrafts(
           accountRate.get(source.accountId) ?? wallet.rate,
           accountRate.get(recordAccount) ?? wallet.rate,
         )
-      } else if (!id) {
-        const identity = JSON.stringify([
-          recordAccount,
-          record.datetime,
-          record.value,
-          record.text,
-        ])
-        const n = seen.get(identity) ?? 0
-        seen.set(identity, n + 1)
-        id = importedId(wallet.idKey, recordAccount, record, n)
       }
       records.push({
         id,
@@ -783,7 +831,9 @@ export async function reviewDrafts(
       records,
       duplicateOf: null,
       validates: null,
-      planned: becomesPlanned(records, now),
+      changedFrom: null,
+      pending: first.pending,
+      planned: first.pending || becomesPlanned(records, now),
       series: null,
       shown,
     }
@@ -865,11 +915,27 @@ async function markStored(
         not(schema.records.deleted),
         between(
           schema.records.datetime,
-          new Date(Math.min(...times) - DUPLICATE_WINDOW),
-          new Date(Math.max(...times) + DUPLICATE_WINDOW),
+          new Date(Math.min(...times) - ONE_TIME_WINDOW),
+          new Date(Math.max(...times) + ONE_TIME_WINDOW),
         ),
       ),
     )
+  const oneTime = new Set<string>()
+  const plannedIds = [
+    ...new Set(candidates.flatMap((record) => record.plannedId ?? [])),
+  ]
+  for (const chunk of queryChunks(plannedIds)) {
+    const plans = await tx
+      .select({ id: schema.planned.id })
+      .from(schema.planned)
+      .where(
+        and(
+          inArray(schema.planned.id, chunk),
+          isNull(schema.planned.recurrenceRule),
+        ),
+      )
+    plans.forEach((planned) => oneTime.add(planned.id))
+  }
   const taken = new Set<string>()
   const set = (row: ReviewedRow, status: RowStatus, recordId?: string) => {
     row.status = status
@@ -911,21 +977,36 @@ async function markStored(
     }
   }
   await matchPlanned(tx, readable, taken, missingId)
+  // a stored payment of a one-time planned payment, such as a pending payment the user validated, may be the row booked at another amount
+  const window = (record: schema.Record, row: ReviewedRow) =>
+    sameValue(record, row)
+      ? DUPLICATE_WINDOW
+      : record.plannedId &&
+          oneTime.has(record.plannedId) &&
+          record.accountId === row.records[0]!.accountId &&
+          payeeKey(record) !== null &&
+          payeeKey(record) === payeeKey(row.records[0]!)
+        ? ONE_TIME_WINDOW
+        : null
   const pairs = readable
-    .filter((row) => row.status === 'new')
+    .filter((row) => row.status === 'new' && !row.validates)
     .flatMap((row) =>
       candidates
-        .filter((record) => !taken.has(record.id) && sameValue(record, row))
+        .filter((record) => !taken.has(record.id))
         .map((record) => ({
           row,
           record,
+          window: window(record, row),
+          exact: sameValue(record, row),
           distance: Math.abs(
             record.datetime.getTime() - row.records[0]!.datetime.getTime(),
           ),
         })),
     )
-    .filter((pair) => pair.distance <= DUPLICATE_WINDOW)
-    .sort((a, b) => a.distance - b.distance)
+    .filter((pair) => pair.window !== null && pair.distance <= pair.window)
+    .sort(
+      (a, b) => Number(b.exact) - Number(a.exact) || a.distance - b.distance,
+    )
   for (const { row, record } of pairs) {
     if (row.status === 'new' && !taken.has(record.id)) {
       set(row, 'duplicate', record.id)
@@ -978,7 +1059,7 @@ async function matchPlanned(
     const recurrence =
       planned.recurrenceRule &&
       parseRecurrence(planned.recurrenceRule, planned.startDate, zone)
-    const window = recurrence ? paymentWindow(recurrence) : DUPLICATE_WINDOW
+    const window = recurrence ? paymentWindow(recurrence) : ONE_TIME_WINDOW
     const reach = Math.max(window, DUPLICATE_WINDOW)
     return occurrencesBetween(
       planned.startDate,
@@ -1016,9 +1097,16 @@ async function matchPlanned(
     entries.forEach((entry) => dismissed.add(entry.id))
   }
 
-  const sameRow = (held: schema.Record, record: ResolvedRecord) =>
+  // for a one-time planned payment, a row of another amount is the booked payment, not the row imported before
+  const sameRow = (
+    held: schema.Record,
+    record: ResolvedRecord,
+    planned: schema.Planned,
+  ) =>
     held.datetime.getTime() === record.datetime.getTime() &&
-    held.description === record.description
+    held.description === record.description &&
+    (planned.recurrenceRule !== null ||
+      moneyToNumber(held.value) === moneyToNumber(record.value))
   const free = (
     occurrence: (typeof occurrences)[number],
     record: ResolvedRecord,
@@ -1027,7 +1115,7 @@ async function matchPlanned(
     return (
       !held ||
       held.deleted ||
-      sameRow(held, record) ||
+      sameRow(held, record, occurrence.planned) ||
       (held.datetime.getTime() === occurrence.date.getTime() &&
         held.description === occurrence.planned.description)
     )
@@ -1041,10 +1129,11 @@ async function matchPlanned(
     const exact =
       moneyToNumber(planned.value) === moneyToNumber(record.value) &&
       distance <= DUPLICATE_WINDOW
+    // a one-time planned payment, such as a pending payment, may be booked at another amount
     const samePayee =
       payeeKey(planned) !== null &&
       payeeKey(planned) === payeeKey(record) &&
-      nearAmount(record.value, planned.value) &&
+      (!planned.recurrenceRule || nearAmount(record.value, planned.value)) &&
       distance <= occurrence.window
     return exact || samePayee
   }
@@ -1060,11 +1149,23 @@ async function matchPlanned(
           !taken.has(occurrence.recordId) &&
           pays(occurrence, record, distance) &&
           free(occurrence, record)
-          ? [{ row, occurrence, distance }]
+          ? [
+              {
+                row,
+                occurrence,
+                distance,
+                exact:
+                  moneyToNumber(occurrence.planned.value) ===
+                  moneyToNumber(record.value),
+              },
+            ]
           : []
       })
     })
-    .sort((a, b) => a.distance - b.distance)
+    // pending payments at one payee pair with the booked rows of their own amount before nearer ones
+    .sort(
+      (a, b) => Number(b.exact) - Number(a.exact) || a.distance - b.distance,
+    )
   const matched: typeof pairs = []
   for (const pair of pairs) {
     if (!pair.row.validates && !taken.has(pair.occurrence.recordId)) {
@@ -1077,7 +1178,7 @@ async function matchPlanned(
     return
   }
 
-  const labels = await tx
+  const plannedLabels = await tx
     .select()
     .from(schema.plannedLabels)
     .where(
@@ -1089,28 +1190,55 @@ async function matchPlanned(
         not(schema.plannedLabels.deleted),
       ),
     )
+  const recordLabels = await tx
+    .select()
+    .from(schema.recordLabels)
+    .where(
+      and(
+        inArray(
+          schema.recordLabels.recordId,
+          matched.map(({ occurrence }) => occurrence.recordId),
+        ),
+        not(schema.recordLabels.deleted),
+      ),
+    )
   for (const { row, occurrence } of matched) {
     const { planned } = occurrence
     const record = row.records[0]!
     const held = stored.get(occurrence.recordId)
-    if (held && !held.deleted && sameRow(held, record)) {
+    if (held && !held.deleted && sameRow(held, record, planned)) {
       row.status = 'imported'
       row.checked = false
       continue
     }
+    // the record replaced keeps what the user gave it when validating the occurrence
+    const live = held && !held.deleted ? held : null
+    const base = live ?? planned
     // a planned payment under Missing takes the row's category instead, see `categorisePlanned`
     const categoryId =
-      planned.categoryId === missingId ? row.categoryId : planned.categoryId
+      base.categoryId === missingId ? row.categoryId : base.categoryId
     Object.assign(record, {
       id: occurrence.recordId,
       plannedId: planned.id,
       categoryId,
-      labelIds: labels
-        .filter((link) => link.plannedId === planned.id)
-        .map((link) => link.labelId),
-      payee: planned.payee ?? record.payee,
+      labelIds: live
+        ? recordLabels
+            .filter((link) => link.recordId === live.id)
+            .map((link) => link.labelId)
+        : plannedLabels
+            .filter((link) => link.plannedId === planned.id)
+            .map((link) => link.labelId),
+      payee: base.payee ?? record.payee,
     })
     row.categoryId = categoryId
+    const before = base.value
+    if (
+      !planned.recurrenceRule &&
+      moneyToNumber(before) !== moneyToNumber(record.value)
+    ) {
+      row.changedFrom = before
+      row.checked = false
+    }
     if (held?.deleted) {
       row.status = 'deleted'
       row.checked = false
@@ -1178,6 +1306,7 @@ function sheetDrafts(
     debtId: null,
     plannedId: null,
     counterpart: false,
+    pending: row.pending,
   })
   const isTransfer = rows.map(
     (row) =>
@@ -1210,8 +1339,11 @@ function sheetDrafts(
       a.datetime!.getTime() === b.datetime!.getTime()
     return converted || opposite(a, b)
   }
+  // a pending row becomes a planned payment. A planned payment can't be one half of a transfer
   const candidates = rows.flatMap((row, i) =>
-    isTransfer[i] && row.datetime && row.value !== null ? [i] : [],
+    isTransfer[i] && !row.pending && row.datetime && row.value !== null
+      ? [i]
+      : [],
   )
   const options = candidates
     .flatMap((a, n) =>
@@ -1339,7 +1471,10 @@ export async function writeImport(
       // a planned payment imported before is left as it is, even deleted
       await inner
         .insert(schema.planned)
-        .values(made.planned as typeof schema.planned.$inferInsert)
+        .values({
+          ...made.planned,
+          autoValidate: !row.pending,
+        } as typeof schema.planned.$inferInsert)
         .onConflictDoNothing()
       if (made.labels.length > 0) {
         await inner

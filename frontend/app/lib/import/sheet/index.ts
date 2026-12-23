@@ -1,6 +1,6 @@
 import { parseCurrency } from '../../currencies'
 import { addMoney, negateMoney, type Money } from '../../money'
-import { KINDS, words, YES_NO, type Role } from './keywords'
+import { KINDS, PENDING, words, YES_NO, type Role } from './keywords'
 import type { Sheet } from './read'
 import { cleanText } from './text'
 import {
@@ -74,6 +74,10 @@ export interface SourceRow {
    * Account at the other end of a transfer, when the file names it
    */
   toAccount: string | null
+  /**
+   * True if the bank has yet to book the payment, such as a card payment it only reserved
+   */
+  pending: boolean
   /**
    * The payee and description cells as written, before any cleanup. `importedId` derives the record's id from them
    */
@@ -180,6 +184,7 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
       category = null
       subcategory = null
     }
+    const status = words(textOf(cells, 'pending') ?? '').join(' ')
     const transferTo = payee && TRANSFER_PAYEE.exec(payee)?.[1]
     if (transferTo) {
       toAccount = transferTo.trim()
@@ -204,6 +209,7 @@ export function readRows(sheet: Sheet, settings: ReadSettings): SourceRow[] {
       currency: currencyOf(cells),
       transfer: Boolean(kind?.transfer || marked || transferTo),
       toAccount,
+      pending: PENDING.has(status) || YES_NO.get(status) === true,
       text,
     }
   })

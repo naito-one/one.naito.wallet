@@ -138,6 +138,7 @@ function mergeDrafts(contents: Map<ClientSyncTable, Row[]>): DraftRow[] {
     shareOf: (row.shareOf as string | undefined) ?? null,
     plannedId: (row.plannedId as string | undefined) ?? null,
     counterpart: false,
+    pending: false,
   })
   const shown = new Set<string>()
   const rows: DraftRow[] = []
