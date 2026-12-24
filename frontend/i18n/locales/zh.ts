@@ -2283,6 +2283,10 @@ export default {
        */
       expected: '预算',
       /**
+       * Line of the chart of the past periods of a budget that rolls over: the amount each period had, with what earlier periods left or overspent
+       */
+      available: '含结转',
+      /**
        * Button before the dates of the shown period, which shows the period before it
        */
       older: '上一期间',
@@ -2792,6 +2796,10 @@ export default {
        */
       endedOn: '结束于 {date}',
       /**
+       * Badge on a budget whose periods carry what they leave or overspend into the next ones
+       */
+      rollsOver: '结转',
+      /**
        * Shown in place of the days left when the user looks at a past period of a budget that goes on
        */
       past: '过往期间',
@@ -2835,6 +2843,15 @@ export default {
        * Help of the amounts of the budget, listed with the period each one starts from
        */
       amountHelp: '每个金额从其所属期间生效，直到下一个金额',
+      /**
+       * Switch making what a budget's period leaves or overspends add to, or take from, the periods after it
+       */
+      rollover: '结转',
+      /**
+       * Help of the switch making what a budget's period leaves or overspends carry into the periods after it, until the next amount starts
+       */
+      rolloverHelp:
+        '每个期间的结余或超支会结转到之后的期间，直到下一个金额生效',
       /**
        * Period an amount applies from. {date} is the start of that period
        */
@@ -3600,6 +3617,10 @@ export default {
        * Tooltip of the button at the end of a search box that empties it
        */
       clearSearch: '清除搜索',
+      /**
+       * Tooltip and accessible name of the button standing for the search and the clear button on a phone, while the span selector takes their room. Pressing it shows them again
+       */
+      more: '搜索和清除筛选',
     },
     persistenceModal: {
       /**
@@ -3632,7 +3653,7 @@ export default {
       steps:
         '请先下载备份，再重置。服务器上存储的钱包会重新下载，不在服务器上的钱包可由应用从备份中恢复。尚未上传的更改只存在于备份中。',
       /**
-       * Button downloading one export file per wallet, before the user resets the local data
+       * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: '下载备份',
       /**
@@ -5396,16 +5417,16 @@ export default {
       span: '时间范围',
       groups: {
         /**
-         * Heading of the spans that end now, such as the last 30 days, in the span selector
-         */
-        durations: '时长',
-        /**
          * Heading of the spans that follow the calendar, such as a month, in the span selector
          */
-        periods: '时段',
+        periods: '日历时段',
+        /**
+         * Heading of the spans as long as a calendar period but starting on a day the user picks, such as a month from the 25th, in the span selector
+         */
+        cycles: '自定义起始日',
       },
       /**
-       * Name of the span covering every moment, which only the export offers
+       * Name of the span covering every moment, which only the records page offers
        */
       allTime: '全部时间',
       /**
@@ -5421,6 +5442,36 @@ export default {
        */
       to: '结束日期',
       /**
+       * Accessible name of the select next to the span selector choosing the day a span from the group "Periods from a chosen day" starts on: a weekday, a day of the month or a month
+       */
+      start: '起始于',
+      /**
+       * Option of the select choosing the day of the month a span starts on, where the day is interpolated as {day}. A day past the end of a shorter month starts on its last day
+       */
+      startDay: '{day} 日',
+      cycles: {
+        /**
+         * Name of a span of one week starting on a weekday the user picks in a select next to it, in the span selector
+         */
+        week: '每周自',
+        /**
+         * Name of a span of one month starting on a day of the month the user picks in a select next to it, in the span selector
+         */
+        month: '每月自',
+        /**
+         * Name of a span of three months starting on a month the user picks in a select next to it, in the span selector
+         */
+        quarter: '每季度自',
+        /**
+         * Name of a span of six months starting on a month the user picks in a select next to it, in the span selector
+         */
+        halfyear: '每半年自',
+        /**
+         * Name of a span of twelve months starting on a month the user picks in a select next to it, in the span selector
+         */
+        year: '每年自',
+      },
+      /**
        * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: '更早的时段',
@@ -5428,24 +5479,6 @@ export default {
        * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: '更晚的时段',
-      durations: {
-        /**
-         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
-         */
-        days: '最近 {count} 天',
-        /**
-         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
-         */
-        weeks: '最近 {count} 周',
-        /**
-         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
-         */
-        months: '最近 {count} 个月',
-        /**
-         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
-         */
-        years: '最近 {count} 年',
-      },
       units: {
         /**
          * Name of the calendar day as a span the list of records can cover
@@ -5524,6 +5557,20 @@ export default {
            * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
            */
           past: '{count} 个季度前',
+        },
+        halfyear: {
+          /**
+           * Shown when the list of records covers the current six months of a span from the group "Periods from a chosen day"
+           */
+          current: '本半年',
+          /**
+           * Shown when the list of records covers the six months before the current ones
+           */
+          previous: '上半年',
+          /**
+           * Shown when the list of records covers earlier six months, where how many half-years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} 个半年前',
         },
         year: {
           /**
@@ -5895,6 +5942,16 @@ export default {
        */
       nothing: '此设备上没有钱包',
     },
+    walletExportListModal: {
+      /**
+       * Text of the modal listing every wallet, each with a button saving its export file. The modal closes once every wallet was saved
+       */
+      description: '将每个钱包导出为单独的文件。',
+      /**
+       * Button of a row of the wallet list, saving that wallet's export file. Shows a check once saved
+       */
+      export: '导出',
+    },
     settingsDeleteAccountModal: {
       /**
        * Notice at the top of the account deletion modal, proposing to switch to the offline version instead, which keeps the wallets on this device
@@ -5922,7 +5979,7 @@ export default {
        */
       portabilityTooltip: '了解 naito Wallet 的可移植性',
       /**
-       * Label of the button in the account deletion modal that exports every wallet on this device, one file each
+       * Label of the button in the account deletion modal that opens the list of every wallet on this device, to export each to its own file
        */
       export: '导出所有钱包',
       /**

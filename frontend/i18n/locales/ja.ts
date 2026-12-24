@@ -2319,6 +2319,10 @@ export default {
        */
       expected: '予算額',
       /**
+       * Line of the chart of the past periods of a budget that rolls over: the amount each period had, with what earlier periods left or overspent
+       */
+      available: '繰り越し込み',
+      /**
        * Button before the dates of the shown period, which shows the period before it
        */
       older: '前の期間',
@@ -2836,6 +2840,10 @@ export default {
        */
       endedOn: '{date}に終了',
       /**
+       * Badge on a budget whose periods carry what they leave or overspend into the next ones
+       */
+      rollsOver: '繰り越しあり',
+      /**
        * Shown in place of the days left when the user looks at a past period of a budget that goes on
        */
       past: '過去の期間',
@@ -2879,6 +2887,15 @@ export default {
        * Help of the amounts of the budget, listed with the period each one starts from
        */
       amountHelp: '各金額は、その期間から次の金額の期間まで適用されます',
+      /**
+       * Switch making what a budget's period leaves or overspends add to, or take from, the periods after it
+       */
+      rollover: '繰り越す',
+      /**
+       * Help of the switch making what a budget's period leaves or overspends carry into the periods after it, until the next amount starts
+       */
+      rolloverHelp:
+        '期間の余りや超過分が、次の金額が始まるまで後の期間に繰り越されます',
       /**
        * Period an amount applies from. {date} is the start of that period
        */
@@ -3647,6 +3664,10 @@ export default {
        * Tooltip of the button at the end of a search box that empties it
        */
       clearSearch: '検索をクリア',
+      /**
+       * Tooltip and accessible name of the button standing for the search and the clear button on a phone, while the span selector takes their room. Pressing it shows them again
+       */
+      more: '検索とフィルターの解除',
     },
     persistenceModal: {
       /**
@@ -3679,7 +3700,7 @@ export default {
       steps:
         '先にバックアップをダウンロードしてから、リセットしてください。サーバーに保存されているウォレットは再ダウンロードされ、そうでないウォレットはバックアップから復元できます。まだアップロードされていない変更は、バックアップにのみ残っています。',
       /**
-       * Button downloading one export file per wallet, before the user resets the local data
+       * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'バックアップをダウンロード',
       /**
@@ -5479,16 +5500,16 @@ export default {
       span: '期間',
       groups: {
         /**
-         * Heading of the spans that end now, such as the last 30 days, in the span selector
-         */
-        durations: '直近',
-        /**
          * Heading of the spans that follow the calendar, such as a month, in the span selector
          */
         periods: '暦の期間',
+        /**
+         * Heading of the spans as long as a calendar period but starting on a day the user picks, such as a month from the 25th, in the span selector
+         */
+        cycles: '開始日を指定',
       },
       /**
-       * Name of the span covering every moment, which only the export offers
+       * Name of the span covering every moment, which only the records page offers
        */
       allTime: '全期間',
       /**
@@ -5504,6 +5525,36 @@ export default {
        */
       to: '終了日',
       /**
+       * Accessible name of the select next to the span selector choosing the day a span from the group "Periods from a chosen day" starts on: a weekday, a day of the month or a month
+       */
+      start: '開始日',
+      /**
+       * Option of the select choosing the day of the month a span starts on, where the day is interpolated as {day}. A day past the end of a shorter month starts on its last day
+       */
+      startDay: '{day}日',
+      cycles: {
+        /**
+         * Name of a span of one week starting on a weekday the user picks in a select next to it, in the span selector
+         */
+        week: '1週間(起点)',
+        /**
+         * Name of a span of one month starting on a day of the month the user picks in a select next to it, in the span selector
+         */
+        month: '1か月(起点)',
+        /**
+         * Name of a span of three months starting on a month the user picks in a select next to it, in the span selector
+         */
+        quarter: '四半期(起点)',
+        /**
+         * Name of a span of six months starting on a month the user picks in a select next to it, in the span selector
+         */
+        halfyear: '半年(起点)',
+        /**
+         * Name of a span of twelve months starting on a month the user picks in a select next to it, in the span selector
+         */
+        year: '1年(起点)',
+      },
+      /**
        * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: '前の期間',
@@ -5511,24 +5562,6 @@ export default {
        * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: '次の期間',
-      durations: {
-        /**
-         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
-         */
-        days: '直近{count}日',
-        /**
-         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
-         */
-        weeks: '直近{count}週間',
-        /**
-         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
-         */
-        months: '直近{count}か月',
-        /**
-         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
-         */
-        years: '直近{count}年',
-      },
       units: {
         /**
          * Name of the calendar day as a span the list of records can cover
@@ -5607,6 +5640,20 @@ export default {
            * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
            */
           past: '{count}四半期前',
+        },
+        halfyear: {
+          /**
+           * Shown when the list of records covers the current six months of a span from the group "Periods from a chosen day"
+           */
+          current: '今回の半年',
+          /**
+           * Shown when the list of records covers the six months before the current ones
+           */
+          previous: '前の半年',
+          /**
+           * Shown when the list of records covers earlier six months, where how many half-years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count}半年前',
         },
         year: {
           /**
@@ -5980,6 +6027,16 @@ export default {
        */
       nothing: 'このデバイスにウォレットはありません',
     },
+    walletExportListModal: {
+      /**
+       * Text of the modal listing every wallet, each with a button saving its export file. The modal closes once every wallet was saved
+       */
+      description: 'ウォレットごとに別々のファイルにエクスポートします。',
+      /**
+       * Button of a row of the wallet list, saving that wallet's export file. Shows a check once saved
+       */
+      export: 'エクスポート',
+    },
     settingsDeleteAccountModal: {
       /**
        * Notice at the top of the account deletion modal, proposing to switch to the offline version instead, which keeps the wallets on this device
@@ -6009,7 +6066,7 @@ export default {
        */
       portabilityTooltip: 'naito Walletのポータビリティについて読む',
       /**
-       * Label of the button in the account deletion modal that exports every wallet on this device, one file each
+       * Label of the button in the account deletion modal that opens the list of every wallet on this device, to export each to its own file
        */
       export: 'すべてのウォレットをエクスポート',
       /**

@@ -5,9 +5,12 @@
 // with `--all`, both treat the locale file as empty, so every key is translated again and apply writes the whole file in en.ts order
 // a key is stale when its value or comment in en.ts changed since the key was last edited in the locale file
 // git blame on the locale file tells us when that edit happened, uncommitted changes included. We compare en.ts at that commit with en.ts now
+// a translation can still fit after en.ts changed. Its line then stays the same, and git blame can't tell it was checked
+// apply records such a key in confirmed.json, with a fingerprint of the English it was checked against
 // apply only touches the lines of the keys it inserts, replaces or removes, so git blame keeps the dates of every other translation
 
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   existsSync,
   mkdirSync,
@@ -22,6 +25,18 @@ import ts from 'typescript'
 const i18nDir = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const localesDir = join(i18nDir, 'locales')
 const reference = 'en'
+const confirmedPath = join(i18nDir, 'confirmed.json')
+
+/**
+ * The translations checked as still correct after en.ts changed, by locale then key. Each holds the fingerprint of the English they were checked against
+ */
+type Confirmed = Record<string, Record<string, string>>
+
+function readConfirmed(): Confirmed {
+  return existsSync(confirmedPath)
+    ? (JSON.parse(readFileSync(confirmedPath, 'utf8')) as Confirmed)
+    : {}
+}
 
 /**
  * A string of a locale file, with the positions apply needs to edit it
@@ -41,6 +56,10 @@ interface Leaf {
 interface Branch {
   kind: 'branch'
   property?: ts.PropertyAssignment
+  /**
+   * Line of the object's key. Unset for the root
+   */
+  line?: number
   object: ts.ObjectLiteralExpression
   children: Map<string, Node>
 }
@@ -140,7 +159,13 @@ function parseLocale(path: string, text: string): LocaleFile {
         )
       }
     }
-    return { kind: 'branch', property, object, children }
+    return {
+      kind: 'branch',
+      property,
+      line: property && lineOf(property.getStart()),
+      object,
+      children,
+    }
   }
 
   return { path, text, root: branch(expression) }
@@ -160,6 +185,20 @@ function find(root: Branch, key: string): Node | undefined {
     node = node?.kind === 'branch' ? node.children.get(name) : undefined
   }
   return node
+}
+
+/**
+ * Get the objects holding the key, outermost first, without the root
+ */
+function ancestors(root: Branch, key: string): Branch[] {
+  const result: Branch[] = []
+  let node: Node | undefined = root
+  for (const name of key.split('.').slice(0, -1)) {
+    node = node?.kind === 'branch' ? node.children.get(name) : undefined
+    if (node?.kind !== 'branch') break
+    result.push(node)
+  }
+  return result
 }
 
 /**
@@ -271,6 +310,15 @@ async function pluralBranches(): Promise<Record<string, number>> {
 const typography = (value: string) =>
   value.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/\s+/g, ' ').trim()
 
+/**
+ * Get a short hash of the English text and comment of a key. It changes whenever the key would need a new translation
+ */
+const fingerprint = (en: Leaf) =>
+  createHash('sha256')
+    .update(`${typography(en.value)}\n${commentText(en.comment)}`)
+    .digest('hex')
+    .slice(0, 12)
+
 const isPlural = (value: string) => value.includes('|')
 
 const placeholders = (value: string) =>
@@ -282,7 +330,11 @@ interface Analysis {
   obsolete: string[]
 }
 
-function analyse(enFile: LocaleFile, target: LocaleFile): Analysis {
+function analyse(
+  enFile: LocaleFile,
+  target: LocaleFile,
+  confirmed: Record<string, string> = {},
+): Analysis {
   const lines = blame(target.path)
   const missing: string[] = []
   const stale = new Map<string, NonNullable<Item['previous']>>()
@@ -292,8 +344,12 @@ function analyse(enFile: LocaleFile, target: LocaleFile): Analysis {
       missing.push(key)
       continue
     }
+    // the lines of the objects holding the key count too. Moving keys under a renamed object only changes that object's line
+    const keyLines = ancestors(target.root, key).map((branch) => branch.line!)
+    for (let line = translated.firstLine; line <= translated.lastLine; line++)
+      keyLines.push(line)
     let newest = lines[translated.firstLine] ?? uncommitted
-    for (let line = translated.firstLine; line <= translated.lastLine; line++) {
+    for (const line of keyLines) {
       const sha = lines[line] ?? uncommitted
       if (commitRank(sha) > commitRank(newest)) newest = sha
     }
@@ -305,7 +361,7 @@ function analyse(enFile: LocaleFile, target: LocaleFile): Analysis {
     const sameComment =
       before?.kind === 'leaf' &&
       commentText(before.comment) === commentText(en.comment)
-    if (!sameValue || !sameComment) {
+    if ((!sameValue || !sameComment) && confirmed[key] !== fingerprint(en)) {
       stale.set(key, {
         changed: sameValue ? 'comment' : 'value',
         en: before?.kind === 'leaf' ? before.value : undefined,
@@ -362,11 +418,16 @@ async function extract(dir: string, requested: string[]) {
       )
   }
   const branches = await pluralBranches()
+  const confirmed = readConfirmed()
   for (const locale of targetLocales(requested)) {
     if (!branches[locale])
       throw new Error(`i18n.config.ts has no plural rule for ${locale}`)
     const target = readLocale(locale, regenerate)
-    const { missing, stale, obsolete } = analyse(enFile, target)
+    const { missing, stale, obsolete } = analyse(
+      enFile,
+      target,
+      confirmed[locale],
+    )
     const pending = new Set([...missing, ...stale.keys()])
     const items: Item[] = []
     const context: Record<string, Record<string, string>> = {}
@@ -539,6 +600,7 @@ function edits(
 async function apply(dir: string, requested: string[]) {
   const enFile = readLocale(reference)
   const branches = await pluralBranches()
+  const confirmed = readConfirmed()
   let failed = false
   for (const locale of targetLocales(requested)) {
     const file = join(dir, `${locale}.out.json`)
@@ -547,7 +609,7 @@ async function apply(dir: string, requested: string[]) {
       continue
     }
     const target = readLocale(locale, regenerate)
-    const analysis = analyse(enFile, target)
+    const analysis = analyse(enFile, target, confirmed[locale])
     const pending = new Set([...analysis.missing, ...analysis.stale.keys()])
     const translations = new Map<string, string>()
     const problems: string[] = []
@@ -576,6 +638,20 @@ async function apply(dir: string, requested: string[]) {
     }
     const untranslated = [...pending].filter((key) => !translations.has(key))
 
+    const localeConfirmed = (confirmed[locale] ??= {})
+    for (const [key, previous] of analysis.stale) {
+      if (translations.get(key) === previous.translation) {
+        localeConfirmed[key] = fingerprint(find(enFile.root, key) as Leaf)
+      }
+    }
+    // an entry is only needed while it matches en.ts
+    for (const [key, hash] of Object.entries(localeConfirmed)) {
+      const en = find(enFile.root, key)
+      if (en?.kind !== 'leaf' || fingerprint(en) !== hash) {
+        delete localeConfirmed[key]
+      }
+    }
+
     const changes = edits(enFile, target, analysis, translations).sort(
       (a, b) => b.start - a.start || b.end - a.end,
     )
@@ -591,6 +667,18 @@ async function apply(dir: string, requested: string[]) {
     for (const key of untranslated) console.log(`  waiting: ${key}`)
     if (problems.length || untranslated.length) failed = true
   }
+  const sorted = Object.fromEntries(
+    Object.entries(confirmed)
+      .filter(([, keys]) => Object.keys(keys).length)
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([locale, keys]) => [
+        locale,
+        Object.fromEntries(
+          Object.entries(keys).sort(([a], [b]) => a.localeCompare(b)),
+        ),
+      ]),
+  )
+  writeFileSync(confirmedPath, `${JSON.stringify(sorted, null, 2)}\n`)
   if (failed) process.exitCode = 1
 }
 

@@ -38,23 +38,25 @@ When a term changes, edit `ru.ts` and this file in the same change.
 
 ## Wallet structure
 
-| English         | Russian             | Notes                                                                            |
-| --------------- | ------------------- | -------------------------------------------------------------------------------- |
-| wallet          | кошелёк             | Shared wallet _Общий кошелёк_, leave _покинуть_.                                 |
-| account (money) | счёт                | A bank account, cash, a card.                                                    |
-| category        | категория           | Subcategory _подкатегория_, parent _Внутри_, unknown _Неизвестная категория_.    |
-| label           | метка               |                                                                                  |
-| budget          | бюджет              | Budgeted _По бюджету_, recorded _Записано_, amount per period _Сумма за период_. |
-| debt            | долг                | Lent _Дано в долг_, borrowed _Взято в долг_.                                     |
-| settled         | погашен             | Once the balance is back to zero.                                                |
-| closed          | закрыто             | Open _Открытые_, reopen _открыть снова_.                                         |
-| forgive a debt  | простить долг       |                                                                                  |
-| repayment       | возврат             |                                                                                  |
-| period          | период              | Past period _Прошлый период_.                                                    |
-| length          | длина               | A budget's period length.                                                        |
-| overview        | обзор               | Page title of a wallet.                                                          |
-| filters, sort   | фильтры, сортировка | Sort options read _По названию_, _Сначала новые_.                                |
-| search          | поиск               |                                                                                  |
+| English         | Russian             | Notes                                                                                                                                                                        |
+| --------------- | ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| wallet          | кошелёк             | Shared wallet _Общий кошелёк_, leave _покинуть_.                                                                                                                             |
+| account (money) | счёт                | A bank account, cash, a card.                                                                                                                                                |
+| category        | категория           | Subcategory _подкатегория_, parent _Внутри_, unknown _Неизвестная категория_.                                                                                                |
+| label           | метка               |                                                                                                                                                                              |
+| budget          | бюджет              | Budgeted _По бюджету_, recorded _Записано_, amount per period _Сумма за период_.                                                                                             |
+| rollover        | перенос остатка     | What a budget period leaves unspent or overspends, carried into the next one. Roll over _Переносить остаток_, rolls over _С переносом_, with rollover _С переносом остатка_. |
+| debt            | долг                | Lent _Дано в долг_, borrowed _Взято в долг_.                                                                                                                                 |
+| settled         | погашен             | Once the balance is back to zero.                                                                                                                                            |
+| closed          | закрыто             | Open _Открытые_, reopen _открыть снова_.                                                                                                                                     |
+| forgive a debt  | простить долг       |                                                                                                                                                                              |
+| repayment       | возврат             |                                                                                                                                                                              |
+| period          | период              | Past period _Прошлый период_.                                                                                                                                                |
+| semester        | полугодие           |                                                                                                                                                                              |
+| length          | длина               | A budget's period length.                                                                                                                                                    |
+| overview        | обзор               | Page title of a wallet.                                                                                                                                                      |
+| filters, sort   | фильтры, сортировка | Sort options read _По названию_, _Сначала новые_.                                                                                                                            |
+| search          | поиск               |                                                                                                                                                                              |
 
 ## Sharing and security
 

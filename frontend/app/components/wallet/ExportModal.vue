@@ -150,9 +150,8 @@ async function onExport() {
         :items="formatItems"
         indicator="hidden"
         variant="card"
-        orientation="horizontal"
         :ui="{
-          fieldset: 'grid grid-cols-2',
+          fieldset: 'grid sm:grid-cols-2',
           item: 'group min-w-0',
           wrapper:
             'grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-0 text-start',

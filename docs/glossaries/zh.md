@@ -38,23 +38,25 @@ When a term changes, edit `zh.ts` and this file in the same change.
 
 ## Wallet structure
 
-| English         | Chinese    | Notes                                                             |
-| --------------- | ---------- | ----------------------------------------------------------------- |
-| wallet          | 钱包       | Shared wallet _共享钱包_, leave _退出_.                           |
-| account (money) | 账户       | A bank account, cash, a card.                                     |
-| category        | 分类       | Subcategory _子分类_, parent _上级_, unknown _未知分类_.          |
-| label           | 标签       |                                                                   |
-| budget          | 预算       | Budgeted _预算_, recorded _已记录_, amount per period _每期金额_. |
-| debt            | 债务       | Lent _借出_, borrowed _借入_.                                     |
-| settled         | 已结清     | Once the balance is back to zero.                                 |
-| closed          | 已关闭     | Open _未结清_, reopen _重新开启_.                                 |
-| forgive a debt  | 免除债务   |                                                                   |
-| repayment       | 还款       |                                                                   |
-| period          | 期间       | Past period _过往期间_.                                           |
-| length          | 时长       | A budget's period length.                                         |
-| overview        | 概览       | Page title of a wallet.                                           |
-| filters, sort   | 筛选, 排序 | Sort options read _按名称_, _最近_.                               |
-| search          | 搜索       |                                                                   |
+| English         | Chinese    | Notes                                                                                                                                  |
+| --------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------- |
+| wallet          | 钱包       | Shared wallet _共享钱包_, leave _退出_.                                                                                                |
+| account (money) | 账户       | A bank account, cash, a card.                                                                                                          |
+| category        | 分类       | Subcategory _子分类_, parent _上级_, unknown _未知分类_.                                                                               |
+| label           | 标签       |                                                                                                                                        |
+| budget          | 预算       | Budgeted _预算_, recorded _已记录_, amount per period _每期金额_.                                                                      |
+| rollover        | 结转       | What a budget period leaves unspent or overspends, carried into the next one. Roll over and rolls over _结转_, with rollover _含结转_. |
+| debt            | 债务       | Lent _借出_, borrowed _借入_.                                                                                                          |
+| settled         | 已结清     | Once the balance is back to zero.                                                                                                      |
+| closed          | 已关闭     | Open _未结清_, reopen _重新开启_.                                                                                                      |
+| forgive a debt  | 免除债务   |                                                                                                                                        |
+| repayment       | 还款       |                                                                                                                                        |
+| period          | 期间       | Past period _过往期间_.                                                                                                                |
+| semester        | 半年       | Last half-year _上半年_.                                                                                                               |
+| length          | 时长       | A budget's period length.                                                                                                              |
+| overview        | 概览       | Page title of a wallet.                                                                                                                |
+| filters, sort   | 筛选, 排序 | Sort options read _按名称_, _最近_.                                                                                                    |
+| search          | 搜索       |                                                                                                                                        |
 
 ## Sharing and security
 

@@ -74,7 +74,7 @@ const categoryItems = computed(() =>
         :content="false"
         :items="kindItems"
         :aria-label="$t('components.recordFilter.kind')"
-        :ui="{ list: 'bg-default', label: 'max-sm:sr-only' }"
+        :ui="{ list: 'bg-default', label: 'max-xl:sr-only' }"
         @update:model-value="emit('update', { kind: $event as FilterKind })"
       >
         <template #leading="{ item }">

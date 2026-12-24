@@ -38,23 +38,25 @@ When a term changes, edit `es.ts` and this file in the same change.
 
 ## Wallet structure
 
-| English         | Spanish              | Notes                                                                                     |
-| --------------- | -------------------- | ----------------------------------------------------------------------------------------- |
-| wallet          | la cartera           | Shared wallet _Cartera compartida_, leave _salir_.                                        |
-| account (money) | la cuenta            | A bank account, cash, a card.                                                             |
-| category        | la categoría         | Subcategory _subcategoría_, parent _Dentro de_, unknown _Categoría desconocida_.          |
-| label           | la etiqueta          |                                                                                           |
-| budget          | el presupuesto       | Budgeted _Presupuestado_, recorded _Registrado_, amount per period _Importe por periodo_. |
-| debt            | la deuda             | Lent _Prestado_, borrowed _Recibido en préstamo_.                                         |
-| settled         | saldada              | Once the balance is back to zero.                                                         |
-| closed          | cerrada              | Open _abiertas_, reopen _reabrir_.                                                        |
-| forgive a debt  | perdonar la deuda    |                                                                                           |
-| repayment       | la devolución        |                                                                                           |
-| period          | el periodo           | Past period _Periodo pasado_.                                                             |
-| length          | la duración          | A budget's period length.                                                                 |
-| overview        | el resumen           | Page title of a wallet.                                                                   |
-| filters, sort   | los filtros, ordenar | Sort options read _Por nombre_, _Más recientes_.                                          |
-| search          | buscar               |                                                                                           |
+| English         | Spanish              | Notes                                                                                                                                                              |
+| --------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| wallet          | la cartera           | Shared wallet _Cartera compartida_, leave _salir_.                                                                                                                 |
+| account (money) | la cuenta            | A bank account, cash, a card.                                                                                                                                      |
+| category        | la categoría         | Subcategory _subcategoría_, parent _Dentro de_, unknown _Categoría desconocida_.                                                                                   |
+| label           | la etiqueta          |                                                                                                                                                                    |
+| budget          | el presupuesto       | Budgeted _Presupuestado_, recorded _Registrado_, amount per period _Importe por periodo_.                                                                          |
+| rollover        | el arrastre          | What a budget period leaves unspent or overspends, carried into the next one. Roll over _Arrastrar saldo_, rolls over _Se arrastra_, with rollover _Con arrastre_. |
+| debt            | la deuda             | Lent _Prestado_, borrowed _Recibido en préstamo_.                                                                                                                  |
+| settled         | saldada              | Once the balance is back to zero.                                                                                                                                  |
+| closed          | cerrada              | Open _abiertas_, reopen _reabrir_.                                                                                                                                 |
+| forgive a debt  | perdonar la deuda    |                                                                                                                                                                    |
+| repayment       | la devolución        |                                                                                                                                                                    |
+| period          | el periodo           | Past period _Periodo pasado_.                                                                                                                                      |
+| semester        | el semestre          |                                                                                                                                                                    |
+| length          | la duración          | A budget's period length.                                                                                                                                          |
+| overview        | el resumen           | Page title of a wallet.                                                                                                                                            |
+| filters, sort   | los filtros, ordenar | Sort options read _Por nombre_, _Más recientes_.                                                                                                                   |
+| search          | buscar               |                                                                                                                                                                    |
 
 ## Sharing and security
 

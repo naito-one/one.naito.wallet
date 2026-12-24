@@ -38,23 +38,25 @@ When a term changes, edit `ja.ts` and this file in the same change.
 
 ## Wallet structure
 
-| English         | Japanese             | Notes                                                                                  |
-| --------------- | -------------------- | -------------------------------------------------------------------------------------- |
-| wallet          | ウォレット           | Shared wallet _共有ウォレット_, leave _退出_.                                          |
-| account (money) | 口座                 | A bank account, cash, a card.                                                          |
-| category        | カテゴリ             | Subcategory _サブカテゴリ_, parent _親カテゴリ_, unknown _不明なカテゴリ_.             |
-| label           | ラベル               |                                                                                        |
-| budget          | 予算                 | Budgeted _予算額_, recorded _記録済み_, amount per period _期間ごとの金額_.            |
-| debt            | 債務                 | Lent _貸し_, borrowed _借り_. The person's name takes _さん_: _{payee}さんに返済予定_. |
-| settled         | 精算済み             | Once the balance is back to zero.                                                      |
-| closed          | 完了                 | Open _未完了_, reopen _再開_.                                                          |
-| forgive a debt  | 債務を免除           |                                                                                        |
-| repayment       | 返済                 |                                                                                        |
-| period          | 期間                 | Past period _過去の期間_.                                                              |
-| length          | 間隔                 | A budget's period length.                                                              |
-| overview        | 概要                 | Page title of a wallet.                                                                |
-| filters, sort   | フィルター, 並べ替え | Sort options read _名前順_, _新しい順_.                                                |
-| search          | 検索                 |                                                                                        |
+| English         | Japanese             | Notes                                                                                                                                                        |
+| --------------- | -------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| wallet          | ウォレット           | Shared wallet _共有ウォレット_, leave _退出_.                                                                                                                |
+| account (money) | 口座                 | A bank account, cash, a card.                                                                                                                                |
+| category        | カテゴリ             | Subcategory _サブカテゴリ_, parent _親カテゴリ_, unknown _不明なカテゴリ_.                                                                                   |
+| label           | ラベル               |                                                                                                                                                              |
+| budget          | 予算                 | Budgeted _予算額_, recorded _記録済み_, amount per period _期間ごとの金額_.                                                                                  |
+| rollover        | 繰り越し             | What a budget period leaves unspent or overspends, carried into the next one. Roll over _繰り越す_, rolls over _繰り越しあり_, with rollover _繰り越し込み_. |
+| debt            | 債務                 | Lent _貸し_, borrowed _借り_. The person's name takes _さん_: _{payee}さんに返済予定_.                                                                       |
+| settled         | 精算済み             | Once the balance is back to zero.                                                                                                                            |
+| closed          | 完了                 | Open _未完了_, reopen _再開_.                                                                                                                                |
+| forgive a debt  | 債務を免除           |                                                                                                                                                              |
+| repayment       | 返済                 |                                                                                                                                                              |
+| period          | 期間                 | Past period _過去の期間_.                                                                                                                                    |
+| semester        | 半年                 | This half-year _今回の半年_.                                                                                                                                 |
+| length          | 間隔                 | A budget's period length.                                                                                                                                    |
+| overview        | 概要                 | Page title of a wallet.                                                                                                                                      |
+| filters, sort   | フィルター, 並べ替え | Sort options read _名前順_, _新しい順_.                                                                                                                      |
+| search          | 検索                 |                                                                                                                                                              |
 
 ## Sharing and security
 

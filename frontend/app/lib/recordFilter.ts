@@ -10,6 +10,8 @@ import {
   ALL_TIME,
   CUSTOM,
   customRange,
+  cycleStartEndingToday,
+  cycleStarts,
   DEFAULT_SPAN,
   FIRST_DAY,
   LAST_DAY,
@@ -89,9 +91,13 @@ export interface RecordFilter {
    */
   spanIndex: number
   /**
-   * How many periods back from the current one. Only for a period span
+   * How many periods or cycles back from the current one. Only for a period or cycle span
    */
   page: number
+  /**
+   * Where a cycle starts, from `cycleStarts`. 0 for other spans
+   */
+  start: number
   /**
    * First day of a custom span, as an ISO date. Empty for other spans
    */
@@ -114,6 +120,7 @@ export function defaultRecordFilter(): RecordFilter {
     text: '',
     spanIndex: DEFAULT_SPAN,
     page: 0,
+    start: 0,
     from: '',
     to: '',
   }
@@ -144,14 +151,29 @@ function ids(value: string): string[] {
 }
 
 /**
- * Parse a page number. Anything but a non-negative integer becomes 0, because luxon throws on invalid values
+ * Parse a page number or the start of a cycle. Anything but a non-negative integer becomes 0, because luxon throws on invalid values
  */
-function page(value: string): number {
+function wholeNumber(value: string): number {
   if (!/^\d+$/.test(value)) {
     return 0
   }
   const count = Number(value)
   return Number.isSafeInteger(count) ? count : 0
+}
+
+/**
+ * Returns true if the span picker shows fields beside its select: the days of a custom span or the start of a cycle
+ */
+export function spanShowsFields(filter: RecordFilter): boolean {
+  const type = SPANS[filter.spanIndex]!.type
+  return type === 'custom' || type === 'cycle'
+}
+
+/**
+ * Returns true if the span has pages going back in time: periods and cycles
+ */
+export function pageable(span: Span): boolean {
+  return span.type === 'period' || span.type === 'cycle'
 }
 
 /**
@@ -205,6 +227,14 @@ export function parseRecordFilter(
       spanIndex = DEFAULT_SPAN
     }
   }
+  const span = SPANS[spanIndex]!
+  let start = 0
+  if (span.type === 'cycle') {
+    const value = wholeNumber(single(query, 'start'))
+    start = cycleStarts(span.unit).includes(value)
+      ? value
+      : cycleStartEndingToday(span.unit)
+  }
   const kind = single(query, 'kind') as FilterKind
   return {
     accountIds: ids(single(query, 'accounts')),
@@ -213,8 +243,8 @@ export function parseRecordFilter(
     kind: KINDS.includes(kind) ? kind : 'all',
     text: single(query, 'q').trim(),
     spanIndex,
-    // a duration always ends now, so it has no pages
-    page: SPANS[spanIndex]?.type === 'period' ? page(single(query, 'page')) : 0,
+    page: pageable(span) ? wholeNumber(single(query, 'page')) : 0,
+    start,
     ...dates,
   }
 }
@@ -243,8 +273,12 @@ export function recordFilterQuery(filter: RecordFilter): LocationQuery {
   if (span && filter.spanIndex !== DEFAULT_SPAN) {
     query.span = spanKey(span)
   }
-  if (span?.type === 'period' && filter.page > 0) {
+  if (span && pageable(span) && filter.page > 0) {
     query.page = String(filter.page)
+  }
+  // a missing start follows today, so the link would show other days tomorrow
+  if (span?.type === 'cycle') {
+    query.start = String(filter.start)
   }
   if (span?.type === 'custom') {
     query.from = filter.from
@@ -270,7 +304,7 @@ export function recordFilterActive(filter: RecordFilter): boolean {
  * Get the filters reset by the clear control, without the span
  */
 export function clearedRecordFilter(): Partial<RecordFilter> {
-  const { spanIndex, page, from, to, ...cleared } = defaultRecordFilter()
+  const { spanIndex, page, start, from, to, ...cleared } = defaultRecordFilter()
   return cleared
 }
 
@@ -278,33 +312,38 @@ export function clearedRecordFilter(): Partial<RecordFilter> {
  * Get the range of the span the filters select
  */
 export function filterRange(
-  filter: Pick<RecordFilter, 'spanIndex' | 'page' | 'from' | 'to'>,
+  filter: Pick<RecordFilter, 'spanIndex' | 'page' | 'start' | 'from' | 'to'>,
   now: DateTime = DateTime.now(),
 ): Range {
   // `parseRecordFilter` always returns a valid index
   const span = SPANS[filter.spanIndex]!
   return span.type === 'custom'
     ? customRange(filter.from, filter.to)
-    : spanRange(span, filter.page, now)
+    : spanRange(span, filter.page, filter.start, now)
 }
 
 /**
  * Get the filters to change when the user chooses the span at `spanIndex`
  *
- * A custom span starts on the days shown, or on the default span when coming from all time. Other spans start on their current period
+ * A custom span starts on the days shown, or on the default span when coming from all time. A cycle starts so that its current cycle ends today. Other spans start on their current period
  */
 export function chooseSpan(
   filter: RecordFilter,
   spanIndex: number,
 ): Partial<RecordFilter> {
+  const span = SPANS[spanIndex]!
+  if (span.type === 'cycle') {
+    const start = cycleStartEndingToday(span.unit)
+    return { spanIndex, page: 0, start, from: '', to: '' }
+  }
   if (spanIndex !== CUSTOM) {
-    return { spanIndex, page: 0, from: '', to: '' }
+    return { spanIndex, page: 0, start: 0, from: '', to: '' }
   }
   const shown =
     filter.spanIndex === ALL_TIME
       ? filterRange({ ...filter, spanIndex: DEFAULT_SPAN, page: 0 })
       : filterRange(filter)
-  return { spanIndex, page: 0, ...rangeDates(shown) }
+  return { spanIndex, page: 0, start: 0, ...rangeDates(shown) }
 }
 
 // escape \, % and _ in one pass, so a search for "50%" finds that text. separate passes would escape the escapes
@@ -354,15 +393,18 @@ const SPAN_DEBOUNCE = 250
 export function recordQueryInputs(filter: () => RecordFilter): {
   span: ComputedRef<Span>
   range: ComputedRef<Range>
+  start: ComputedRef<number>
   text: ComputedRef<string>
 } {
   const spanIndex = computed(() => filter().spanIndex)
   const page = computed(() => filter().page)
+  const start = computed(() => filter().start)
   const from = computed(() => filter().from)
   const to = computed(() => filter().to)
   const chosen = computed(() => ({
     spanIndex: spanIndex.value,
     page: page.value,
+    start: start.value,
     from: from.value,
     to: to.value,
   }))
@@ -390,6 +432,7 @@ export function recordQueryInputs(filter: () => RecordFilter): {
     range: computed(() =>
       filterRange(settled.value, DateTime.fromMillis(hour.value)),
     ),
+    start: computed(() => settled.value.start),
     text: computed(() => filter().text),
   }
 }

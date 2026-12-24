@@ -15,6 +15,7 @@ import {
   NO_LABELS,
   parseRecordFilter,
   recordFilterActive,
+  spanShowsFields,
   recordFilterConditions,
   recordFilterQuery,
   recordQueryInputs,
@@ -256,6 +257,7 @@ const importedActions = computed(() => {
     :text="filter.text"
     :placeholder="t('general.searchRecords')"
     :clearable="recordFilterActive(filter)"
+    :span-crowded="spanShowsFields(filter)"
     @update:text="setFilter({ text: $event })"
     @clear="setFilter(clearedRecordFilter())"
   >

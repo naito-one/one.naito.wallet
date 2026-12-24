@@ -38,23 +38,25 @@ When a term changes, edit `ar.ts` and this file in the same change.
 
 ## Wallet structure
 
-| English         | Arabic             | Notes                                                                         |
-| --------------- | ------------------ | ----------------------------------------------------------------------------- |
-| wallet          | محفظة              | Shared wallet _محفظة مشتركة_, leave _مغادرة_.                                 |
-| account (money) | حساب               | A bank account, cash, a card.                                                 |
-| category        | فئة                | Subcategory _فئة فرعية_, parent _داخل_, unknown _فئة غير معروفة_.             |
-| label           | وسم                |                                                                               |
-| budget          | ميزانية            | Budgeted _المتوقّع_, recorded _المسجّل_, amount per period _المبلغ لكل فترة_. |
-| debt            | دين                | Lent _مُقرَضة_, borrowed _مُقترَضة_.                                          |
-| settled         | مسدَّد             | Once the balance is back to zero.                                             |
-| closed          | مغلقة              | Open _المفتوحة_, reopen _إعادة فتح_.                                          |
-| forgive a debt  | التنازل عن الدين   |                                                                               |
-| repayment       | سداد               | Same word as settle.                                                          |
-| period          | فترة               | Past period _فترة سابقة_.                                                     |
-| length          | المدة              | A budget's period length.                                                     |
-| overview        | نظرة عامة          | Page title of a wallet.                                                       |
-| filters, sort   | المرشّحات، الترتيب | Sort options read _حسب الاسم_, _الأحدث_.                                      |
-| search          | بحث                |                                                                               |
+| English         | Arabic             | Notes                                                                                                                                                     |
+| --------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| wallet          | محفظة              | Shared wallet _محفظة مشتركة_, leave _مغادرة_.                                                                                                             |
+| account (money) | حساب               | A bank account, cash, a card.                                                                                                                             |
+| category        | فئة                | Subcategory _فئة فرعية_, parent _داخل_, unknown _فئة غير معروفة_.                                                                                         |
+| label           | وسم                |                                                                                                                                                           |
+| budget          | ميزانية            | Budgeted _المتوقّع_, recorded _المسجّل_, amount per period _المبلغ لكل فترة_.                                                                             |
+| rollover        | ترحيل              | What a budget period leaves unspent or overspends, carried into the next one. Roll over _ترحيل الرصيد_, rolls over _يُرحَّل_, with rollover _مع الترحيل_. |
+| debt            | دين                | Lent _مُقرَضة_, borrowed _مُقترَضة_.                                                                                                                      |
+| settled         | مسدَّد             | Once the balance is back to zero.                                                                                                                         |
+| closed          | مغلقة              | Open _المفتوحة_, reopen _إعادة فتح_.                                                                                                                      |
+| forgive a debt  | التنازل عن الدين   |                                                                                                                                                           |
+| repayment       | سداد               | Same word as settle.                                                                                                                                      |
+| period          | فترة               | Past period _فترة سابقة_.                                                                                                                                 |
+| semester        | نصف سنة            | This half-year _نصف السنة هذا_.                                                                                                                           |
+| length          | المدة              | A budget's period length.                                                                                                                                 |
+| overview        | نظرة عامة          | Page title of a wallet.                                                                                                                                   |
+| filters, sort   | المرشّحات، الترتيب | Sort options read _حسب الاسم_, _الأحدث_.                                                                                                                  |
+| search          | بحث                |                                                                                                                                                           |
 
 ## Sharing and security
 

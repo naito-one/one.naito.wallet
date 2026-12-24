@@ -1,3 +1,10 @@
+<script lang="ts">
+import { ref } from 'vue'
+
+// the select whose menu is open, across every select of the page
+const openMenu = ref<symbol | null>(null)
+</script>
+
 <script
   setup
   lang="ts"
@@ -28,15 +35,30 @@ const ui = computed(() => {
 
 const touch = useTouch()
 
-const menuOpen = ref(false)
+const id = Symbol()
+const menuOpen = computed(() => openMenu.value === id)
 const listing = ref(false)
 
-function openMenu(open: boolean) {
-  if (open && touch.value) {
+// a select removed with its menu open would keep the next click from opening another
+onUnmounted(() => {
+  if (menuOpen.value) openMenu.value = null
+})
+
+// a click on another select while a menu is open only closes that menu, like a click on empty space. Reka would open both, because the filter bar lets clicks through to its controls
+function changeOpen(open: boolean) {
+  if (!open) {
+    if (menuOpen.value) openMenu.value = null
+    return
+  }
+  if (openMenu.value !== null) {
+    openMenu.value = null
+    return
+  }
+  if (touch.value) {
     listing.value = true
     return
   }
-  menuOpen.value = open
+  openMenu.value = id
 }
 
 // Reka opens a select when a finger lifts from it, even at the end of a scroll. iOS still sends that lift after a scroll
@@ -58,7 +80,7 @@ function onClick() {
     @update:model-value="value = $event as Value"
     :items="items"
     :open="menuOpen"
-    @update:open="openMenu"
+    @update:open="changeOpen"
     @pointerup.capture="onPointerUp"
     @click="onClick"
   >

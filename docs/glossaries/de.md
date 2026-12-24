@@ -38,23 +38,25 @@ When a term changes, edit `de.ts` and this file in the same change.
 
 ## Wallet structure
 
-| English         | German            | Notes                                                                                 |
-| --------------- | ----------------- | ------------------------------------------------------------------------------------- |
-| wallet          | das Wallet        | Shared wallet _Geteiltes Wallet_, leave _verlassen_.                                  |
-| account (money) | das Konto         | A bank account, cash, a card.                                                         |
-| category        | die Kategorie     | Subcategory _Unterkategorie_, parent _Innerhalb von_, unknown _Unbekannte Kategorie_. |
-| label           | das Label         |                                                                                       |
-| budget          | das Budget        | Budgeted _Budgetiert_, recorded _Gebucht_, amount per period _Betrag pro Periode_.    |
-| debt            | die Schuld        | Lent _Verliehen_, borrowed _Geliehen_.                                                |
-| settled         | beglichen         | Once the balance is back to zero.                                                     |
-| closed          | abgeschlossen     | Open _Offen_, reopen _wieder öffnen_.                                                 |
-| forgive a debt  | Schuld erlassen   |                                                                                       |
-| repayment       | die Rückzahlung   |                                                                                       |
-| period          | die Periode       | Past period _Vergangene Periode_.                                                     |
-| length          | die Länge         | A budget's period length.                                                             |
-| overview        | die Übersicht     | Page title of a wallet.                                                               |
-| filters, sort   | Filter, sortieren | Sort options read _Nach Name_, _Neueste zuerst_.                                      |
-| search          | suchen            |                                                                                       |
+| English         | German            | Notes                                                                                                                                              |
+| --------------- | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| wallet          | das Wallet        | Shared wallet _Geteiltes Wallet_, leave _verlassen_.                                                                                               |
+| account (money) | das Konto         | A bank account, cash, a card.                                                                                                                      |
+| category        | die Kategorie     | Subcategory _Unterkategorie_, parent _Innerhalb von_, unknown _Unbekannte Kategorie_.                                                              |
+| label           | das Label         |                                                                                                                                                    |
+| budget          | das Budget        | Budgeted _Budgetiert_, recorded _Gebucht_, amount per period _Betrag pro Periode_.                                                                 |
+| rollover        | der Übertrag      | What a budget period leaves unspent or overspends, carried into the next one. Roll over _Übertragen_, rolls over and with rollover _Mit Übertrag_. |
+| debt            | die Schuld        | Lent _Verliehen_, borrowed _Geliehen_.                                                                                                             |
+| settled         | beglichen         | Once the balance is back to zero.                                                                                                                  |
+| closed          | abgeschlossen     | Open _Offen_, reopen _wieder öffnen_.                                                                                                              |
+| forgive a debt  | Schuld erlassen   |                                                                                                                                                    |
+| repayment       | die Rückzahlung   |                                                                                                                                                    |
+| period          | die Periode       | Past period _Vergangene Periode_.                                                                                                                  |
+| semester        | das Semester      | As used in Switzerland. Semester from _Semester ab_.                                                                                               |
+| length          | die Länge         | A budget's period length.                                                                                                                          |
+| overview        | die Übersicht     | Page title of a wallet.                                                                                                                            |
+| filters, sort   | Filter, sortieren | Sort options read _Nach Name_, _Neueste zuerst_.                                                                                                   |
+| search          | suchen            |                                                                                                                                                    |
 
 ## Sharing and security
 

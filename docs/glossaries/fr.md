@@ -38,23 +38,25 @@ When a term changes, edit `fr.ts` and this file in the same change.
 
 ## Wallet structure
 
-| English           | French             | Notes                                                                                  |
-| ----------------- | ------------------ | -------------------------------------------------------------------------------------- |
-| wallet            | un portefeuille    | Shared wallet _un portefeuille partagé_, leave _quitter_, delete _supprimer_.          |
-| account (money)   | un compte          | A bank account, cash, a card.                                                          |
-| category          | une catégorie      | Subcategory _une sous-catégorie_; parent _dans_; unknown _catégorie inconnue_.         |
-| label             | une étiquette      |                                                                                        |
-| budget            | un budget          | Budgeted _budgété_, spent _dépensé_, amount per period _montant par période_.          |
-| debt              | une dette          | Money lent _les prêts_, money borrowed _les emprunts_.                                 |
-| settled           | soldée             | Once the balance is back to zero. Never _réglée_.                                      |
-| closed            | clôturée           | The closed tab and state take the debts settled or closed by hand.                     |
-| forgive a debt    | pardonner la dette |                                                                                        |
-| repayment         | un remboursement   |                                                                                        |
-| period            | une période        | Quarter _un trimestre_, past period _période passée_, period paid _période payée_.     |
-| duration / length | une durée          | A recurrence interval; a budget's length is also _durée_, an interval _un intervalle_. |
-| overview          | l'aperçu           | Page title of a wallet.                                                                |
-| filters, sort     | les filtres, trier | Sort options read _par nom_, _par solde_, _plus récent_.                               |
-| search            | rechercher         |                                                                                        |
+| English           | French             | Notes                                                                                                                                                                 |
+| ----------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| wallet            | un portefeuille    | Shared wallet _un portefeuille partagé_, leave _quitter_, delete _supprimer_.                                                                                         |
+| account (money)   | un compte          | A bank account, cash, a card.                                                                                                                                         |
+| category          | une catégorie      | Subcategory _une sous-catégorie_; parent _dans_; unknown _catégorie inconnue_.                                                                                        |
+| label             | une étiquette      |                                                                                                                                                                       |
+| budget            | un budget          | Budgeted _budgété_, spent _dépensé_, amount per period _montant par période_.                                                                                         |
+| rollover          | le report          | What a budget period leaves unspent or overspends, carried into the next one. Roll over _Reporter le reste_, rolls over _Avec report_, with rollover _Report inclus_. |
+| debt              | une dette          | Money lent _les prêts_, money borrowed _les emprunts_.                                                                                                                |
+| settled           | soldée             | Once the balance is back to zero. Never _réglée_.                                                                                                                     |
+| closed            | clôturée           | The closed tab and state take the debts settled or closed by hand.                                                                                                    |
+| forgive a debt    | pardonner la dette |                                                                                                                                                                       |
+| repayment         | un remboursement   |                                                                                                                                                                       |
+| period            | une période        | Quarter _un trimestre_, past period _période passée_, period paid _période payée_.                                                                                    |
+| semester          | le semestre        |                                                                                                                                                                       |
+| duration / length | une durée          | A recurrence interval; a budget's length is also _durée_, an interval _un intervalle_.                                                                                |
+| overview          | l'aperçu           | Page title of a wallet.                                                                                                                                               |
+| filters, sort     | les filtres, trier | Sort options read _par nom_, _par solde_, _plus récent_.                                                                                                              |
+| search            | rechercher         |                                                                                                                                                                       |
 
 ## Sharing and security
 

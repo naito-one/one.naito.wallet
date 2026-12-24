@@ -17,6 +17,7 @@ import {
   chooseSpan,
   clearedRecordFilter,
   defaultRecordFilter,
+  filterRange,
   matchesRecordFilter,
   OUTSIDE,
   parseRecordFilter,
@@ -39,7 +40,10 @@ const LABEL = '00000000-0000-4000-8000-0000000000b1'
 const OTHER_LABEL = '00000000-0000-4000-8000-0000000000b2'
 
 const MONTH = spanIndexFromKey('month')!
-const THIRTY_DAYS = spanIndexFromKey('30days')!
+const WEEK = spanIndexFromKey('week')!
+const MONTH_FROM = spanIndexFromKey('month-from')!
+const WEEK_FROM = spanIndexFromKey('week-from')!
+const QUARTER_FROM = spanIndexFromKey('quarter-from')!
 
 function record(overrides: Partial<schema.Record> = {}): schema.Record {
   return {
@@ -117,6 +121,16 @@ describe('parseRecordFilter', () => {
     expect(parseRecordFilter({ span: 'all' }).spanIndex).toBe(DEFAULT_SPAN)
   })
 
+  it('reads where a cycle starts and how many cycles back the page is', () => {
+    expect(
+      parseRecordFilter({ span: 'month-from', start: '25', page: '2' }),
+    ).toMatchObject({ spanIndex: MONTH_FROM, start: 25, page: 2 })
+  })
+
+  it('ignores the start of a span that is not a cycle', () => {
+    expect(parseRecordFilter({ span: 'month', start: '25' }).start).toBe(0)
+  })
+
   it('reads how many periods back the page is', () => {
     expect(parseRecordFilter({ span: 'month', page: '3' }).page).toBe(3)
   })
@@ -186,10 +200,6 @@ describe('parseRecordFilter', () => {
         to: '2026-11-30',
       }),
     ).toMatchObject({ from: '', to: '' })
-  })
-
-  it('always starts a duration span on the current period', () => {
-    expect(parseRecordFilter({ span: '30days', page: '3' }).page).toBe(0)
   })
 
   it('reads the kind of records to show', () => {
@@ -276,8 +286,19 @@ describe('recordFilterQuery', () => {
     ])
   })
 
-  it('leaves out the page of a duration span', () => {
-    const query = recordFilterQuery(filter({ spanIndex: THIRTY_DAYS, page: 2 }))
+  it('round-trips a cycle, with where it starts and how many cycles back', () => {
+    const original = filter({ spanIndex: MONTH_FROM, start: 25, page: 2 })
+
+    expect(recordFilterQuery(original)).toEqual({
+      span: 'month-from',
+      page: '2',
+      start: '25',
+    })
+    expect(parseRecordFilter(recordFilterQuery(original))).toEqual(original)
+  })
+
+  it('leaves out the page of a span without pages', () => {
+    const query = recordFilterQuery(filter({ spanIndex: ALL_TIME, page: 2 }))
 
     expect(query.page).toBe(undefined)
   })
@@ -326,6 +347,7 @@ describe('clearedRecordFilter', () => {
     expect('page' in cleared).toBe(false)
     expect('from' in cleared).toBe(false)
     expect('to' in cleared).toBe(false)
+    expect('start' in cleared).toBe(false)
   })
 })
 
@@ -348,17 +370,9 @@ describe('chooseSpan', () => {
     expect(chooseSpan(shown, CUSTOM)).toEqual({
       spanIndex: CUSTOM,
       page: 0,
+      start: 0,
       from: '2026-10-01',
       to: '2026-10-31',
-    })
-  })
-
-  it('ends a custom range started from a duration today', () => {
-    const shown = filter({ spanIndex: THIRTY_DAYS })
-
-    expect(chooseSpan(shown, CUSTOM)).toMatchObject({
-      from: '2026-11-03',
-      to: '2026-12-03',
     })
   })
 
@@ -383,12 +397,48 @@ describe('chooseSpan', () => {
       page: 0,
       from: '',
       to: '',
+      start: 0,
     })
+  })
+
+  it('starts a cycle so that the current one ends today', () => {
+    const shown = filter({ spanIndex: MONTH })
+
+    // 3 December 2026 is a Thursday
+    const week = filterRange({ ...shown, ...chooseSpan(shown, WEEK_FROM) })
+    expect(week.from).toEqual(DateTime.fromISO('2026-11-27').toJSDate())
+    const month = filterRange({ ...shown, ...chooseSpan(shown, MONTH_FROM) })
+    expect(month.from).toEqual(DateTime.fromISO('2026-11-04').toJSDate())
+    const quarter = filterRange({
+      ...shown,
+      ...chooseSpan(shown, QUARTER_FROM),
+    })
+    expect(quarter.from).toEqual(DateTime.fromISO('2026-10-01').toJSDate())
+  })
+
+  it('starts a custom range on the days of the cycle shown', () => {
+    const shown = filter({ spanIndex: MONTH_FROM, start: 25, page: 1 })
+
+    expect(chooseSpan(shown, CUSTOM)).toMatchObject({
+      from: '2026-10-25',
+      to: '2026-11-24',
+    })
+  })
+
+  it('starts a cycle whose start is missing or out of range so that the current one ends today', () => {
+    expect(parseRecordFilter({ span: 'month-from' }).start).toBe(4)
+    for (const start of ['', '0', '32', '1.5', 'abc', '0x5', ' 5']) {
+      expect(parseRecordFilter({ span: 'month-from', start }).start).toBe(4)
+    }
+    expect(parseRecordFilter({ span: 'week-from', start: '8' }).start).toBe(5)
+    expect(parseRecordFilter({ span: 'quarter-from', start: '13' }).start).toBe(
+      1,
+    )
   })
 
   it('goes back to the current period when another span is chosen', () => {
     expect(
-      chooseSpan(filter({ spanIndex: MONTH, page: 3 }), THIRTY_DAYS),
+      chooseSpan(filter({ spanIndex: MONTH, page: 3 }), WEEK),
     ).toMatchObject({
       page: 0,
     })
@@ -826,6 +876,20 @@ describe('recordQueryInputs', () => {
     const rebuilds = countRebuilds(filter)
 
     filter.value = { ...filter.value, to: '2026-12-01' }
+    await settle()
+
+    expect(rebuilds.count).toBe(2)
+  })
+
+  it('builds the query again when the start of a cycle changes', async () => {
+    const filter = ref({
+      ...defaultRecordFilter(),
+      spanIndex: MONTH_FROM,
+      start: 25,
+    })
+    const rebuilds = countRebuilds(filter)
+
+    filter.value = { ...filter.value, start: 10 }
     await settle()
 
     expect(rebuilds.count).toBe(2)

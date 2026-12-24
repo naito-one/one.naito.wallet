@@ -3677,6 +3677,10 @@ export default {
        * Tooltip of the button at the end of a search box that empties it
        */
       clearSearch: 'Clear search',
+      /**
+       * Tooltip and accessible name of the button standing for the search and the clear button on a phone, while the span selector takes their room. Pressing it shows them again
+       */
+      more: 'Search and clear filters',
     },
     persistenceModal: {
       /**
@@ -5543,16 +5547,16 @@ export default {
       span: 'Time span',
       groups: {
         /**
-         * Heading of the spans that end now, such as the last 30 days, in the span selector
-         */
-        durations: 'Durations',
-        /**
          * Heading of the spans that follow the calendar, such as a month, in the span selector
          */
-        periods: 'Periods',
+        periods: 'Calendar periods',
+        /**
+         * Heading of the spans as long as a calendar period but starting on a day the user picks, such as a month from the 25th, in the span selector
+         */
+        cycles: 'Custom start',
       },
       /**
-       * Name of the span covering every moment, which only the export offers
+       * Name of the span covering every moment, which only the records page offers
        */
       allTime: 'All time',
       /**
@@ -5568,6 +5572,36 @@ export default {
        */
       to: 'End date',
       /**
+       * Accessible name of the select next to the span selector choosing the day a span from the group "Periods from a chosen day" starts on: a weekday, a day of the month or a month
+       */
+      start: 'Starts on',
+      /**
+       * Option of the select choosing the day of the month a span starts on, where the day is interpolated as {day}. A day past the end of a shorter month starts on its last day
+       */
+      startDay: 'Day {day}',
+      cycles: {
+        /**
+         * Name of a span of one week starting on a weekday the user picks in a select next to it, in the span selector
+         */
+        week: 'Week from',
+        /**
+         * Name of a span of one month starting on a day of the month the user picks in a select next to it, in the span selector
+         */
+        month: 'Month from',
+        /**
+         * Name of a span of three months starting on a month the user picks in a select next to it, in the span selector
+         */
+        quarter: 'Quarter from',
+        /**
+         * Name of a span of six months starting on a month the user picks in a select next to it, in the span selector
+         */
+        halfyear: 'Semester from',
+        /**
+         * Name of a span of twelve months starting on a month the user picks in a select next to it, in the span selector
+         */
+        year: 'Year from',
+      },
+      /**
        * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: 'Earlier period',
@@ -5575,24 +5609,6 @@ export default {
        * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: 'Later period',
-      durations: {
-        /**
-         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
-         */
-        days: 'Last {count} day | Last {count} days',
-        /**
-         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
-         */
-        weeks: 'Last {count} week | Last {count} weeks',
-        /**
-         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
-         */
-        months: 'Last {count} month | Last {count} months',
-        /**
-         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
-         */
-        years: 'Last {count} year | Last {count} years',
-      },
       units: {
         /**
          * Name of the calendar day as a span the list of records can cover
@@ -5671,6 +5687,20 @@ export default {
            * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
            */
           past: '{count} quarter ago | {count} quarters ago',
+        },
+        halfyear: {
+          /**
+           * Shown when the list of records covers the current six months of a span from the group "Periods from a chosen day"
+           */
+          current: 'This semester',
+          /**
+           * Shown when the list of records covers the six months before the current ones
+           */
+          previous: 'Last semester',
+          /**
+           * Shown when the list of records covers earlier six months, where how many semesters back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} semester ago | {count} semesters ago',
         },
         year: {
           /**

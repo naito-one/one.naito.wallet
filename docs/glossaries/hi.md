@@ -38,23 +38,25 @@ When a term changes, edit `hi.ts` and this file in the same change.
 
 ## Wallet structure
 
-| English         | Hindi                  | Notes                                                                        |
-| --------------- | ---------------------- | ---------------------------------------------------------------------------- |
-| wallet          | वॉलेट                  | Shared wallet _साझा वॉलेट_, leave _छोड़ें_.                                  |
-| account (money) | खाता                   | A bank account, cash, a card.                                                |
-| category        | श्रेणी                 | Subcategory _उप-श्रेणी_, parent _इसके अंदर_, unknown _अज्ञात श्रेणी_.        |
-| label           | लेबल                   |                                                                              |
-| budget          | बजट                    | Budgeted _बजट में तय_, recorded _दर्ज_, amount per period _हर अवधि की राशि_. |
-| debt            | उधार                   | Lent _दिया_, borrowed _लिया_.                                                |
-| settled         | चुकता                  | Once the balance is back to zero.                                            |
-| closed          | बंद                    | Open _खुले_, reopen _दोबारा खोलें_.                                          |
-| forgive a debt  | उधार माफ़ करें         |                                                                              |
-| repayment       | चुकौती                 |                                                                              |
-| period          | अवधि                   | Past period _पिछली अवधि_.                                                    |
-| length          | अवधि की लंबाई          | A budget's period length.                                                    |
-| overview        | अवलोकन                 | Page title of a wallet.                                                      |
-| filters, sort   | फ़िल्टर, क्रमबद्ध करें | Sort options read _नाम से_, _सबसे हाल के_.                                   |
-| search          | खोजें                  |                                                                              |
+| English         | Hindi                  | Notes                                                                                                                                                                |
+| --------------- | ---------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| wallet          | वॉलेट                  | Shared wallet _साझा वॉलेट_, leave _छोड़ें_.                                                                                                                          |
+| account (money) | खाता                   | A bank account, cash, a card.                                                                                                                                        |
+| category        | श्रेणी                 | Subcategory _उप-श्रेणी_, parent _इसके अंदर_, unknown _अज्ञात श्रेणी_.                                                                                                |
+| label           | लेबल                   |                                                                                                                                                                      |
+| budget          | बजट                    | Budgeted _बजट में तय_, recorded _दर्ज_, amount per period _हर अवधि की राशि_.                                                                                         |
+| rollover        | आगे बढ़ाना             | What a budget period leaves unspent or overspends, carried into the next one. Roll over _आगे बढ़ाएँ_, rolls over _आगे बढ़ता है_, with rollover _आगे बढ़ी राशि सहित_. |
+| debt            | उधार                   | Lent _दिया_, borrowed _लिया_.                                                                                                                                        |
+| settled         | चुकता                  | Once the balance is back to zero.                                                                                                                                    |
+| closed          | बंद                    | Open _खुले_, reopen _दोबारा खोलें_.                                                                                                                                  |
+| forgive a debt  | उधार माफ़ करें         |                                                                                                                                                                      |
+| repayment       | चुकौती                 |                                                                                                                                                                      |
+| period          | अवधि                   | Past period _पिछली अवधि_.                                                                                                                                            |
+| semester        | छमाही                  |                                                                                                                                                                      |
+| length          | अवधि की लंबाई          | A budget's period length.                                                                                                                                            |
+| overview        | अवलोकन                 | Page title of a wallet.                                                                                                                                              |
+| filters, sort   | फ़िल्टर, क्रमबद्ध करें | Sort options read _नाम से_, _सबसे हाल के_.                                                                                                                           |
+| search          | खोजें                  |                                                                                                                                                                      |
 
 ## Sharing and security
 

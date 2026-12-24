@@ -2330,6 +2330,10 @@ export default {
        */
       expected: 'Budgetiert',
       /**
+       * Line of the chart of the past periods of a budget that rolls over: the amount each period had, with what earlier periods left or overspent
+       */
+      available: 'Mit Übertrag',
+      /**
        * Button before the dates of the shown period, which shows the period before it
        */
       older: 'Frühere Periode',
@@ -2857,6 +2861,10 @@ export default {
        */
       endedOn: 'Endete am {date}',
       /**
+       * Badge on a budget whose periods carry what they leave or overspend into the next ones
+       */
+      rollsOver: 'Mit Übertrag',
+      /**
        * Shown in place of the days left when the user looks at a past period of a budget that goes on
        */
       past: 'Vergangene Periode',
@@ -2900,6 +2908,15 @@ export default {
        * Help of the amounts of the budget, listed with the period each one starts from
        */
       amountHelp: 'Jeder Betrag gilt von seiner Periode bis zur nächsten',
+      /**
+       * Switch making what a budget's period leaves or overspends add to, or take from, the periods after it
+       */
+      rollover: 'Übertragen',
+      /**
+       * Help of the switch making what a budget's period leaves or overspends carry into the periods after it, until the next amount starts
+       */
+      rolloverHelp:
+        'Was eine Periode übrig lässt oder zu viel ausgibt, geht in die folgenden über, bis zum nächsten Betrag',
       /**
        * Period an amount applies from. {date} is the start of that period
        */
@@ -3675,6 +3692,10 @@ export default {
        * Tooltip of the button at the end of a search box that empties it
        */
       clearSearch: 'Suche leeren',
+      /**
+       * Tooltip and accessible name of the button standing for the search and the clear button on a phone, while the span selector takes their room. Pressing it shows them again
+       */
+      more: 'Suche und Filter zurücksetzen',
     },
     persistenceModal: {
       /**
@@ -3707,7 +3728,7 @@ export default {
       steps:
         'Laden Sie zuerst ein Backup herunter und setzen Sie dann zurück. Die Wallets auf dem Server werden erneut geladen, und die App bietet an, die übrigen aus dem Backup wiederherzustellen. Noch nicht hochgeladene Änderungen sind nur im Backup enthalten.',
       /**
-       * Button downloading one export file per wallet, before the user resets the local data
+       * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'Backup herunterladen',
       /**
@@ -5526,16 +5547,16 @@ export default {
       span: 'Zeitraum',
       groups: {
         /**
-         * Heading of the spans that end now, such as the last 30 days, in the span selector
-         */
-        durations: 'Zeitspannen',
-        /**
          * Heading of the spans that follow the calendar, such as a month, in the span selector
          */
-        periods: 'Perioden',
+        periods: 'Kalenderperioden',
+        /**
+         * Heading of the spans as long as a calendar period but starting on a day the user picks, such as a month from the 25th, in the span selector
+         */
+        cycles: 'Eigener Beginn',
       },
       /**
-       * Name of the span covering every moment, which only the export offers
+       * Name of the span covering every moment, which only the records page offers
        */
       allTime: 'Gesamter Zeitraum',
       /**
@@ -5551,6 +5572,36 @@ export default {
        */
       to: 'Enddatum',
       /**
+       * Accessible name of the select next to the span selector choosing the day a span from the group "Periods from a chosen day" starts on: a weekday, a day of the month or a month
+       */
+      start: 'Beginnt am',
+      /**
+       * Option of the select choosing the day of the month a span starts on, where the day is interpolated as {day}. A day past the end of a shorter month starts on its last day
+       */
+      startDay: 'Tag {day}',
+      cycles: {
+        /**
+         * Name of a span of one week starting on a weekday the user picks in a select next to it, in the span selector
+         */
+        week: 'Woche ab',
+        /**
+         * Name of a span of one month starting on a day of the month the user picks in a select next to it, in the span selector
+         */
+        month: 'Monat ab',
+        /**
+         * Name of a span of three months starting on a month the user picks in a select next to it, in the span selector
+         */
+        quarter: 'Quartal ab',
+        /**
+         * Name of a span of six months starting on a month the user picks in a select next to it, in the span selector
+         */
+        halfyear: 'Semester ab',
+        /**
+         * Name of a span of twelve months starting on a month the user picks in a select next to it, in the span selector
+         */
+        year: 'Jahr ab',
+      },
+      /**
        * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: 'Frühere Periode',
@@ -5558,24 +5609,6 @@ export default {
        * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: 'Spätere Periode',
-      durations: {
-        /**
-         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
-         */
-        days: 'Letzter {count} Tag | Letzte {count} Tage',
-        /**
-         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
-         */
-        weeks: 'Letzte {count} Woche | Letzte {count} Wochen',
-        /**
-         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
-         */
-        months: 'Letzter {count} Monat | Letzte {count} Monate',
-        /**
-         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
-         */
-        years: 'Letztes {count} Jahr | Letzte {count} Jahre',
-      },
       units: {
         /**
          * Name of the calendar day as a span the list of records can cover
@@ -5654,6 +5687,20 @@ export default {
            * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
            */
           past: 'Vor {count} Quartal | Vor {count} Quartalen',
+        },
+        halfyear: {
+          /**
+           * Shown when the list of records covers the current six months of a span from the group "Periods from a chosen day"
+           */
+          current: 'Dieses Semester',
+          /**
+           * Shown when the list of records covers the six months before the current ones
+           */
+          previous: 'Letztes Semester',
+          /**
+           * Shown when the list of records covers earlier six months, where how many half-years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Vor {count} Semester | Vor {count} Semestern',
         },
         year: {
           /**
@@ -6029,6 +6076,16 @@ export default {
        */
       nothing: 'Auf diesem Gerät gibt es keine Wallets',
     },
+    walletExportListModal: {
+      /**
+       * Text of the modal listing every wallet, each with a button saving its export file. The modal closes once every wallet was saved
+       */
+      description: 'Jedes Wallet in eine eigene Datei exportieren.',
+      /**
+       * Button of a row of the wallet list, saving that wallet's export file. Shows a check once saved
+       */
+      export: 'Exportieren',
+    },
     settingsDeleteAccountModal: {
       /**
        * Notice at the top of the account deletion modal, proposing to switch to the offline version instead, which keeps the wallets on this device
@@ -6058,7 +6115,7 @@ export default {
        */
       portabilityTooltip: 'Mehr zur Übertragbarkeit von naito Wallet lesen',
       /**
-       * Label of the button in the account deletion modal that exports every wallet on this device, one file each
+       * Label of the button in the account deletion modal that opens the list of every wallet on this device, to export each to its own file
        */
       export: 'Alle Wallets exportieren',
       /**

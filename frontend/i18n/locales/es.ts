@@ -2327,6 +2327,10 @@ export default {
        */
       expected: 'Presupuestado',
       /**
+       * Line of the chart of the past periods of a budget that rolls over: the amount each period had, with what earlier periods left or overspent
+       */
+      available: 'Con arrastre',
+      /**
        * Button before the dates of the shown period, which shows the period before it
        */
       older: 'Periodo anterior',
@@ -2852,6 +2856,10 @@ export default {
        */
       endedOn: 'Terminó el {date}',
       /**
+       * Badge on a budget whose periods carry what they leave or overspend into the next ones
+       */
+      rollsOver: 'Se arrastra',
+      /**
        * Shown in place of the days left when the user looks at a past period of a budget that goes on
        */
       past: 'Periodo pasado',
@@ -2896,6 +2904,15 @@ export default {
        * Help of the amounts of the budget, listed with the period each one starts from
        */
       amountHelp: 'Cada importe se aplica desde su periodo hasta el siguiente',
+      /**
+       * Switch making what a budget's period leaves or overspends add to, or take from, the periods after it
+       */
+      rollover: 'Arrastrar saldo',
+      /**
+       * Help of the switch making what a budget's period leaves or overspends carry into the periods after it, until the next amount starts
+       */
+      rolloverHelp:
+        'Lo que sobra o se gasta de más en un periodo pasa a los siguientes, hasta el próximo importe',
       /**
        * Period an amount applies from. {date} is the start of that period
        */
@@ -3669,6 +3686,10 @@ export default {
        * Tooltip of the button at the end of a search box that empties it
        */
       clearSearch: 'Borrar la búsqueda',
+      /**
+       * Tooltip and accessible name of the button standing for the search and the clear button on a phone, while the span selector takes their room. Pressing it shows them again
+       */
+      more: 'Buscar y borrar filtros',
     },
     persistenceModal: {
       /**
@@ -3701,7 +3722,7 @@ export default {
       steps:
         'Primero descargue una copia de seguridad y después restablezca. Las carteras guardadas en el servidor se descargarán de nuevo, y la app le ofrecerá restaurar desde la copia las que no estén allí. Los cambios que aún no se habían subido solo están en la copia de seguridad.',
       /**
-       * Button downloading one export file per wallet, before the user resets the local data
+       * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'Descargar copia de seguridad',
       /**
@@ -5511,16 +5532,16 @@ export default {
       span: 'Periodo de tiempo',
       groups: {
         /**
-         * Heading of the spans that end now, such as the last 30 days, in the span selector
-         */
-        durations: 'Duraciones',
-        /**
          * Heading of the spans that follow the calendar, such as a month, in the span selector
          */
-        periods: 'Periodos',
+        periods: 'Periodos del calendario',
+        /**
+         * Heading of the spans as long as a calendar period but starting on a day the user picks, such as a month from the 25th, in the span selector
+         */
+        cycles: 'Inicio personalizado',
       },
       /**
-       * Name of the span covering every moment, which only the export offers
+       * Name of the span covering every moment, which only the records page offers
        */
       allTime: 'Todo el historial',
       /**
@@ -5536,6 +5557,36 @@ export default {
        */
       to: 'Fecha de fin',
       /**
+       * Accessible name of the select next to the span selector choosing the day a span from the group "Periods from a chosen day" starts on: a weekday, a day of the month or a month
+       */
+      start: 'Empieza el',
+      /**
+       * Option of the select choosing the day of the month a span starts on, where the day is interpolated as {day}. A day past the end of a shorter month starts on its last day
+       */
+      startDay: 'Día {day}',
+      cycles: {
+        /**
+         * Name of a span of one week starting on a weekday the user picks in a select next to it, in the span selector
+         */
+        week: 'Semana desde',
+        /**
+         * Name of a span of one month starting on a day of the month the user picks in a select next to it, in the span selector
+         */
+        month: 'Mes desde',
+        /**
+         * Name of a span of three months starting on a month the user picks in a select next to it, in the span selector
+         */
+        quarter: 'Trimestre desde',
+        /**
+         * Name of a span of six months starting on a month the user picks in a select next to it, in the span selector
+         */
+        halfyear: 'Semestre desde',
+        /**
+         * Name of a span of twelve months starting on a month the user picks in a select next to it, in the span selector
+         */
+        year: 'Año desde',
+      },
+      /**
        * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: 'Periodo anterior',
@@ -5543,24 +5594,6 @@ export default {
        * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: 'Periodo posterior',
-      durations: {
-        /**
-         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
-         */
-        days: 'Último día | Últimos {count} días',
-        /**
-         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
-         */
-        weeks: 'Última semana | Últimas {count} semanas',
-        /**
-         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
-         */
-        months: 'Último mes | Últimos {count} meses',
-        /**
-         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
-         */
-        years: 'Último año | Últimos {count} años',
-      },
       units: {
         /**
          * Name of the calendar day as a span the list of records can cover
@@ -5639,6 +5672,20 @@ export default {
            * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
            */
           past: 'Hace {count} trimestre | Hace {count} trimestres',
+        },
+        halfyear: {
+          /**
+           * Shown when the list of records covers the current six months of a span from the group "Periods from a chosen day"
+           */
+          current: 'Este semestre',
+          /**
+           * Shown when the list of records covers the six months before the current ones
+           */
+          previous: 'Último semestre',
+          /**
+           * Shown when the list of records covers earlier six months, where how many half-years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'Hace {count} semestre | Hace {count} semestres',
         },
         year: {
           /**
@@ -6013,6 +6060,16 @@ export default {
        */
       nothing: 'No hay carteras en este dispositivo',
     },
+    walletExportListModal: {
+      /**
+       * Text of the modal listing every wallet, each with a button saving its export file. The modal closes once every wallet was saved
+       */
+      description: 'Exporte cada cartera a su propio archivo.',
+      /**
+       * Button of a row of the wallet list, saving that wallet's export file. Shows a check once saved
+       */
+      export: 'Exportar',
+    },
     settingsDeleteAccountModal: {
       /**
        * Notice at the top of the account deletion modal, proposing to switch to the offline version instead, which keeps the wallets on this device
@@ -6042,7 +6099,7 @@ export default {
        */
       portabilityTooltip: 'Leer sobre la portabilidad de naito Wallet',
       /**
-       * Label of the button in the account deletion modal that exports every wallet on this device, one file each
+       * Label of the button in the account deletion modal that opens the list of every wallet on this device, to export each to its own file
        */
       export: 'Exportar todas las carteras',
       /**

@@ -2316,6 +2316,10 @@ export default {
        */
       expected: 'المتوقّع',
       /**
+       * Line of the chart of the past periods of a budget that rolls over: the amount each period had, with what earlier periods left or overspent
+       */
+      available: 'مع الترحيل',
+      /**
        * Button before the dates of the shown period, which shows the period before it
        */
       older: 'الفترة الأقدم',
@@ -2834,6 +2838,10 @@ export default {
        */
       endedOn: 'انتهت في {date}',
       /**
+       * Badge on a budget whose periods carry what they leave or overspend into the next ones
+       */
+      rollsOver: 'يُرحَّل',
+      /**
        * Shown in place of the days left when the user looks at a past period of a budget that goes on
        */
       past: 'فترة سابقة',
@@ -2877,6 +2885,15 @@ export default {
        * Help of the amounts of the budget, listed with the period each one starts from
        */
       amountHelp: 'يسري كل مبلغ من فترته حتى المبلغ التالي',
+      /**
+       * Switch making what a budget's period leaves or overspends add to, or take from, the periods after it
+       */
+      rollover: 'ترحيل الرصيد',
+      /**
+       * Help of the switch making what a budget's period leaves or overspends carry into the periods after it, until the next amount starts
+       */
+      rolloverHelp:
+        'ما تتركه الفترة أو تتجاوزه ينتقل إلى الفترات التالية، حتى المبلغ التالي',
       /**
        * Period an amount applies from. {date} is the start of that period
        */
@@ -3654,6 +3671,10 @@ export default {
        * Tooltip of the button at the end of a search box that empties it
        */
       clearSearch: 'مسح البحث',
+      /**
+       * Tooltip and accessible name of the button standing for the search and the clear button on a phone, while the span selector takes their room. Pressing it shows them again
+       */
+      more: 'البحث ومسح المرشّحات',
     },
     persistenceModal: {
       /**
@@ -3686,7 +3707,7 @@ export default {
       steps:
         'نزّل نسخة احتياطية أولًا، ثم أعد الضبط. تُنزَّل المحافظ المخزّنة على الخادم مجددًا، ويعرض التطبيق استعادة غيرها من النسخة الاحتياطية. التغييرات التي لم تُرفع بعد موجودة في النسخة الاحتياطية فقط.',
       /**
-       * Button downloading one export file per wallet, before the user resets the local data
+       * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'تنزيل نسخة احتياطية',
       /**
@@ -5482,16 +5503,16 @@ export default {
       span: 'الفترة الزمنية',
       groups: {
         /**
-         * Heading of the spans that end now, such as the last 30 days, in the span selector
-         */
-        durations: 'المدد',
-        /**
          * Heading of the spans that follow the calendar, such as a month, in the span selector
          */
-        periods: 'الفترات',
+        periods: 'الفترات التقويمية',
+        /**
+         * Heading of the spans as long as a calendar period but starting on a day the user picks, such as a month from the 25th, in the span selector
+         */
+        cycles: 'بداية مخصّصة',
       },
       /**
-       * Name of the span covering every moment, which only the export offers
+       * Name of the span covering every moment, which only the records page offers
        */
       allTime: 'كل الأوقات',
       /**
@@ -5507,6 +5528,36 @@ export default {
        */
       to: 'تاريخ الانتهاء',
       /**
+       * Accessible name of the select next to the span selector choosing the day a span from the group "Periods from a chosen day" starts on: a weekday, a day of the month or a month
+       */
+      start: 'تبدأ في',
+      /**
+       * Option of the select choosing the day of the month a span starts on, where the day is interpolated as {day}. A day past the end of a shorter month starts on its last day
+       */
+      startDay: 'اليوم {day}',
+      cycles: {
+        /**
+         * Name of a span of one week starting on a weekday the user picks in a select next to it, in the span selector
+         */
+        week: 'أسبوع من',
+        /**
+         * Name of a span of one month starting on a day of the month the user picks in a select next to it, in the span selector
+         */
+        month: 'شهر من',
+        /**
+         * Name of a span of three months starting on a month the user picks in a select next to it, in the span selector
+         */
+        quarter: 'ربع سنة من',
+        /**
+         * Name of a span of six months starting on a month the user picks in a select next to it, in the span selector
+         */
+        halfyear: 'نصف سنة من',
+        /**
+         * Name of a span of twelve months starting on a month the user picks in a select next to it, in the span selector
+         */
+        year: 'سنة من',
+      },
+      /**
        * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: 'الفترة السابقة',
@@ -5514,27 +5565,6 @@ export default {
        * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: 'الفترة التالية',
-      durations: {
-        /**
-         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
-         */
-        days: 'آخر {count} يوم | آخر يوم | آخر يومين | آخر {count} أيام | آخر {count} يومًا | آخر {count} يوم',
-        /**
-         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
-         */
-        weeks:
-          'آخر {count} أسبوع | آخر أسبوع | آخر أسبوعين | آخر {count} أسابيع | آخر {count} أسبوعًا | آخر {count} أسبوع',
-        /**
-         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
-         */
-        months:
-          'آخر {count} شهر | آخر شهر | آخر شهرين | آخر {count} أشهر | آخر {count} شهرًا | آخر {count} شهر',
-        /**
-         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
-         */
-        years:
-          'آخر {count} سنة | آخر سنة | آخر سنتين | آخر {count} سنوات | آخر {count} سنة | آخر {count} سنة',
-      },
       units: {
         /**
          * Name of the calendar day as a span the list of records can cover
@@ -5613,6 +5643,20 @@ export default {
            * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
            */
           past: 'قبل {count} ربع | قبل ربع | قبل ربعين | قبل {count} أرباع | قبل {count} ربعًا | قبل {count} ربع',
+        },
+        halfyear: {
+          /**
+           * Shown when the list of records covers the current six months of a span from the group "Periods from a chosen day"
+           */
+          current: 'نصف السنة هذا',
+          /**
+           * Shown when the list of records covers the six months before the current ones
+           */
+          previous: 'نصف السنة الماضي',
+          /**
+           * Shown when the list of records covers earlier six months, where how many half-years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: 'قبل {count} نصف سنة | قبل نصف سنة | قبل نصفي سنة | قبل {count} أنصاف سنة | قبل {count} نصف سنة | قبل {count} نصف سنة',
         },
         year: {
           /**
@@ -5985,6 +6029,16 @@ export default {
        */
       nothing: 'لا محافظ على هذا الجهاز',
     },
+    walletExportListModal: {
+      /**
+       * Text of the modal listing every wallet, each with a button saving its export file. The modal closes once every wallet was saved
+       */
+      description: 'صدّر كل محفظة إلى ملف خاص بها.',
+      /**
+       * Button of a row of the wallet list, saving that wallet's export file. Shows a check once saved
+       */
+      export: 'تصدير',
+    },
     settingsDeleteAccountModal: {
       /**
        * Notice at the top of the account deletion modal, proposing to switch to the offline version instead, which keeps the wallets on this device
@@ -6013,7 +6067,7 @@ export default {
        */
       portabilityTooltip: 'اقرأ عن قابلية نقل بيانات naito Wallet',
       /**
-       * Label of the button in the account deletion modal that exports every wallet on this device, one file each
+       * Label of the button in the account deletion modal that opens the list of every wallet on this device, to export each to its own file
        */
       export: 'تصدير كل المحافظ',
       /**

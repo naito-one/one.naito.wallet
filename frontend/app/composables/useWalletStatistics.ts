@@ -80,11 +80,13 @@ export default function useWalletStatistics(
 ) {
   const id = toRef(walletId)
 
-  const { span, range, text } = recordQueryInputs(filter)
+  const { span, range, start, text } = recordQueryInputs(filter)
 
-  const previous = computed(() => previousRange(span.value, range.value))
+  const previous = computed(() =>
+    previousRange(span.value, range.value, start.value),
+  )
   const lastYear = computed(() => lastYearRange(range.value))
-  const next = computed(() => nextRange(span.value, range.value))
+  const next = computed(() => nextRange(span.value, range.value, start.value))
 
   /**
    * Range covering the three compared periods

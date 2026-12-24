@@ -2326,6 +2326,10 @@ export default {
        */
       expected: 'По бюджету',
       /**
+       * Line of the chart of the past periods of a budget that rolls over: the amount each period had, with what earlier periods left or overspent
+       */
+      available: 'С переносом остатка',
+      /**
        * Button before the dates of the shown period, which shows the period before it
        */
       older: 'Предыдущий период',
@@ -2848,6 +2852,10 @@ export default {
        */
       endedOn: 'Конец {date}',
       /**
+       * Badge on a budget whose periods carry what they leave or overspend into the next ones
+       */
+      rollsOver: 'С переносом',
+      /**
        * Shown in place of the days left when the user looks at a past period of a budget that goes on
        */
       past: 'Прошлый период',
@@ -2891,6 +2899,15 @@ export default {
        * Help of the amounts of the budget, listed with the period each one starts from
        */
       amountHelp: 'Каждая сумма действует со своего периода до следующей',
+      /**
+       * Switch making what a budget's period leaves or overspends add to, or take from, the periods after it
+       */
+      rollover: 'Переносить остаток',
+      /**
+       * Help of the switch making what a budget's period leaves or overspends carry into the periods after it, until the next amount starts
+       */
+      rolloverHelp:
+        'Остаток или перерасход периода переносится на следующие периоды до следующей суммы',
       /**
        * Period an amount applies from. {date} is the start of that period
        */
@@ -3665,6 +3682,10 @@ export default {
        * Tooltip of the button at the end of a search box that empties it
        */
       clearSearch: 'Очистить поиск',
+      /**
+       * Tooltip and accessible name of the button standing for the search and the clear button on a phone, while the span selector takes their room. Pressing it shows them again
+       */
+      more: 'Поиск и сброс фильтров',
     },
     persistenceModal: {
       /**
@@ -3697,7 +3718,7 @@ export default {
       steps:
         'Сначала скачайте резервную копию, затем сбросьте данные. Кошельки, хранящиеся на сервере, загрузятся снова, а приложение предложит восстановить из копии остальные. Изменения, которые не успели загрузиться, есть только в копии.',
       /**
-       * Button downloading one export file per wallet, before the user resets the local data
+       * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'Скачать копию',
       /**
@@ -5505,16 +5526,16 @@ export default {
       span: 'Период',
       groups: {
         /**
-         * Heading of the spans that end now, such as the last 30 days, in the span selector
-         */
-        durations: 'Длительность',
-        /**
          * Heading of the spans that follow the calendar, such as a month, in the span selector
          */
-        periods: 'Периоды',
+        periods: 'Календарные периоды',
+        /**
+         * Heading of the spans as long as a calendar period but starting on a day the user picks, such as a month from the 25th, in the span selector
+         */
+        cycles: 'Свой день начала',
       },
       /**
-       * Name of the span covering every moment, which only the export offers
+       * Name of the span covering every moment, which only the records page offers
        */
       allTime: 'За всё время',
       /**
@@ -5530,6 +5551,36 @@ export default {
        */
       to: 'Дата окончания',
       /**
+       * Accessible name of the select next to the span selector choosing the day a span from the group "Periods from a chosen day" starts on: a weekday, a day of the month or a month
+       */
+      start: 'Начало с',
+      /**
+       * Option of the select choosing the day of the month a span starts on, where the day is interpolated as {day}. A day past the end of a shorter month starts on its last day
+       */
+      startDay: 'День {day}',
+      cycles: {
+        /**
+         * Name of a span of one week starting on a weekday the user picks in a select next to it, in the span selector
+         */
+        week: 'Неделя с',
+        /**
+         * Name of a span of one month starting on a day of the month the user picks in a select next to it, in the span selector
+         */
+        month: 'Месяц с',
+        /**
+         * Name of a span of three months starting on a month the user picks in a select next to it, in the span selector
+         */
+        quarter: 'Квартал с',
+        /**
+         * Name of a span of six months starting on a month the user picks in a select next to it, in the span selector
+         */
+        halfyear: 'Полугодие с',
+        /**
+         * Name of a span of twelve months starting on a month the user picks in a select next to it, in the span selector
+         */
+        year: 'Год с',
+      },
+      /**
        * Tooltip and accessible name of the button moving to the period before the one shown
        */
       older: 'Предыдущий период',
@@ -5537,27 +5588,6 @@ export default {
        * Tooltip and accessible name of the button moving to the period after the one shown
        */
       newer: 'Следующий период',
-      durations: {
-        /**
-         * Name of a span of days ending now, where how many days it covers is interpolated as {count}. One form per plural form of the language. Keyed by Luxon's duration units, so the keys are plural
-         */
-        days: 'Последний {count} день | Последние {count} дня | Последние {count} дней',
-        /**
-         * Name of a span of weeks ending now, where how many weeks it covers is interpolated as {count}. One form per plural form of the language
-         */
-        weeks:
-          'Последняя {count} неделя | Последние {count} недели | Последние {count} недель',
-        /**
-         * Name of a span of months ending now, where how many months it covers is interpolated as {count}. One form per plural form of the language
-         */
-        months:
-          'Последний {count} месяц | Последние {count} месяца | Последние {count} месяцев',
-        /**
-         * Name of a span of years ending now, where how many years it covers is interpolated as {count}. One form per plural form of the language
-         */
-        years:
-          'Последний {count} год | Последние {count} года | Последние {count} лет',
-      },
       units: {
         /**
          * Name of the calendar day as a span the list of records can cover
@@ -5636,6 +5666,20 @@ export default {
            * Shown when the list of records covers an earlier quarter, where how many quarters back it is interpolated as {count}. One form per plural form of the language
            */
           past: '{count} квартал назад | {count} квартала назад | {count} кварталов назад',
+        },
+        halfyear: {
+          /**
+           * Shown when the list of records covers the current six months of a span from the group "Periods from a chosen day"
+           */
+          current: 'Это полугодие',
+          /**
+           * Shown when the list of records covers the six months before the current ones
+           */
+          previous: 'Прошлое полугодие',
+          /**
+           * Shown when the list of records covers earlier six months, where how many half-years back it is interpolated as {count}. One form per plural form of the language
+           */
+          past: '{count} полугодие назад | {count} полугодия назад | {count} полугодий назад',
         },
         year: {
           /**
@@ -6011,6 +6055,16 @@ export default {
        */
       nothing: 'На этом устройстве нет кошельков',
     },
+    walletExportListModal: {
+      /**
+       * Text of the modal listing every wallet, each with a button saving its export file. The modal closes once every wallet was saved
+       */
+      description: 'Экспортируйте каждый кошелёк в отдельный файл.',
+      /**
+       * Button of a row of the wallet list, saving that wallet's export file. Shows a check once saved
+       */
+      export: 'Экспорт',
+    },
     settingsDeleteAccountModal: {
       /**
        * Notice at the top of the account deletion modal, proposing to switch to the offline version instead, which keeps the wallets on this device
@@ -6040,7 +6094,7 @@ export default {
        */
       portabilityTooltip: 'Прочитать о переносе данных из naito Wallet',
       /**
-       * Label of the button in the account deletion modal that exports every wallet on this device, one file each
+       * Label of the button in the account deletion modal that opens the list of every wallet on this device, to export each to its own file
        */
       export: 'Экспортировать все кошельки',
       /**

@@ -26,6 +26,10 @@ const props = defineProps<{
    * Enables the clear button, shown only with a drawer
    */
   clearable?: boolean
+  /**
+   * The span picker shows fields beside its select. Below sm, the expanded picker then takes the room of the search and the clear button
+   */
+  spanCrowded?: boolean
 }>()
 
 const emit = defineEmits<{
@@ -101,6 +105,19 @@ const expanded = ref<'span' | 'kind' | 'text'>('text')
 // without a search box, the span takes its room on every screen
 const spanGrows = computed(() => text.value === undefined)
 
+// below sm, an expanded span folds the search and the clear button into one button, since the span needs the room
+const moreShown = computed(
+  () =>
+    !labelShown.value &&
+    props.spanCrowded &&
+    expanded.value === 'span' &&
+    !spanGrows.value &&
+    !!slots.drawer,
+)
+
+// a filter is on whenever the clear button can clear something
+const clearEnabled = computed(() => props.clearable || !!search.value)
+
 const kindItems = computed(() =>
   (props.kinds ?? []).map(
     ({ value, label }) =>
@@ -132,7 +149,7 @@ const [DefineBar, ReuseBar] = createReusableTemplate()
   <DefineBar>
     <!-- the gaps between the controls let taps through to what is behind the bar -->
     <div
-      class="pointer-events-none flex h-13 items-center gap-2 px-3 *:pointer-events-auto sm:gap-4 sm:px-6"
+      class="pointer-events-none flex h-13 items-center gap-1 px-3 *:pointer-events-auto sm:gap-2 sm:px-6 xl:gap-4"
     >
       <div
         v-if="slots.span"
@@ -180,8 +197,13 @@ const [DefineBar, ReuseBar] = createReusableTemplate()
         icon="material-symbols:search-rounded"
         :placeholder="placeholder ?? $t('general.search')"
         :aria-label="placeholder ?? $t('general.search')"
-        class="min-w-0 grow basis-9 transition-[flex-grow] duration-300"
-        :class="expanded !== 'text' && 'max-sm:grow-0'"
+        class="min-w-0 grow basis-9 transition-[flex-grow,flex-basis,opacity,margin] duration-300"
+        :class="[
+          expanded !== 'text' && 'max-sm:grow-0',
+          // folded, the box shrinks to nothing and its gap goes with it
+          moreShown && 'pointer-events-none -me-1 basis-0 opacity-0',
+        ]"
+        :inert="moreShown"
         :ui="{
           leading: [
             'pointer-events-none transition-[padding] duration-300',
@@ -238,22 +260,37 @@ const [DefineBar, ReuseBar] = createReusableTemplate()
           </TouchSelect>
         </div>
       </UTooltip>
-      <!-- below sm, only the icon shows -->
-      <IconButton
-        v-if="slots.drawer"
-        :label="$t('components.filterBar.clear')"
-        :tooltip="{ disabled: labelShown }"
-        color="warning"
-        variant="soft"
-        icon="material-symbols:filter-list-off-rounded"
-        class="shrink-0 max-sm:size-9 max-sm:justify-center max-sm:p-0"
-        :disabled="!clearable && !search"
-        @click="clear"
-      >
-        <span class="max-sm:hidden">{{
-          $t('components.filterBar.clear')
-        }}</span>
-      </IconButton>
+      <!-- the more button sits on the clear button, and the search folds into it -->
+      <div v-if="slots.drawer" class="grid shrink-0 *:[grid-area:1/1]">
+        <!-- below sm, only the icon shows -->
+        <IconButton
+          :label="$t('components.filterBar.clear')"
+          :tooltip="{ disabled: labelShown }"
+          color="warning"
+          variant="soft"
+          icon="material-symbols:filter-list-off-rounded"
+          class="transition-opacity duration-300 max-sm:size-9 max-sm:justify-center max-sm:p-0"
+          :class="moreShown && 'opacity-0'"
+          :inert="moreShown"
+          :disabled="!clearEnabled"
+          @click="clear"
+        >
+          <span class="max-sm:hidden">{{
+            $t('components.filterBar.clear')
+          }}</span>
+        </IconButton>
+        <!-- in the warning colour while a filter is on, like the clear button it stands for -->
+        <IconButton
+          :label="$t('components.filterBar.more')"
+          :color="clearEnabled ? 'warning' : 'neutral'"
+          variant="soft"
+          icon="material-symbols:more-horiz"
+          class="size-9 justify-center p-0 transition-opacity duration-300 sm:hidden"
+          :class="!moreShown && 'opacity-0'"
+          :inert="!moreShown"
+          @click="expanded = 'text'"
+        />
+      </div>
     </div>
   </DefineBar>
 

@@ -419,7 +419,7 @@ describe('selectWholeWallet', () => {
 
 describe('the all-time span', () => {
   it('covers every record of the wallet, however it is dated', () => {
-    const range = spanRange({ type: 'all' }, 0)
+    const range = spanRange({ type: 'all' }, 0, 0)
 
     const selection = selectForExport(fixture(), filterOf(), range)
 

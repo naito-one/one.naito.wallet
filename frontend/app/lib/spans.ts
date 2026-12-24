@@ -1,11 +1,16 @@
 import { DateTime, Duration, type DateTimeUnit } from 'luxon'
 
 /**
- * Time span to filter a list: a duration ending now, a calendar period, days the user picks, or all time
+ * Length of a cycle. A cycle is as long as a calendar period, but starts on a day the user picks
+ */
+export type CycleUnit = 'week' | 'month' | 'quarter' | 'halfyear' | 'year'
+
+/**
+ * Time span to filter a list: a calendar period, a cycle, days the user picks, or all time
  */
 export type Span =
-  | { type: 'duration'; duration: Duration }
   | { type: 'period'; unit: DateTimeUnit }
+  | { type: 'cycle'; unit: CycleUnit }
   | { type: 'custom' }
   | { type: 'all' }
 
@@ -20,20 +25,6 @@ export type Range = { from: Date; to: Date }
 export type BucketUnit = 'hour' | 'day' | 'week' | 'month'
 
 /**
- * Duration spans offered to the user
- */
-export const DURATION_SPANS: Span[] = [
-  { days: 7 },
-  { days: 30 },
-  { weeks: 12 },
-  { months: 6 },
-  { years: 1 },
-].map((span): Span => ({
-  type: 'duration',
-  duration: Duration.fromObject(span),
-}))
-
-/**
  * Calendar period spans offered to the user
  */
 export const PERIOD_SPANS: Span[] = (
@@ -41,15 +32,11 @@ export const PERIOD_SPANS: Span[] = (
 ).map((unit): Span => ({ type: 'period', unit }))
 
 /**
- * Get the unit and count of a duration span. Each span uses one unit, so a translation needs one plural form
+ * Cycle spans offered to the user
  */
-export function durationParts(span: Span & { type: 'duration' }): {
-  unit: string
-  count: number
-} {
-  const [unit, count] = Object.entries(span.duration.toObject())[0]!
-  return { unit, count }
-}
+export const CYCLE_SPANS: (Span & { type: 'cycle' })[] = (
+  ['week', 'month', 'quarter', 'halfyear', 'year'] as CycleUnit[]
+).map((unit) => ({ type: 'cycle', unit }))
 
 /**
  * Span covering the days the user picks. The days themselves are stored outside the span, such as in `RecordFilter`
@@ -62,13 +49,13 @@ export const CUSTOM_SPAN: Span = { type: 'custom' }
 export const ALL_TIME_SPAN: Span = { type: 'all' }
 
 /**
- * Every span offered to the user, durations first, then periods, custom and all time. The picker stores an index into this array
+ * Every span offered to the user, in the order the picker shows them. The picker stores an index into this array
  */
 export const SPANS: Span[] = [
-  ...DURATION_SPANS,
-  ...PERIOD_SPANS,
-  CUSTOM_SPAN,
   ALL_TIME_SPAN,
+  ...PERIOD_SPANS,
+  ...CYCLE_SPANS,
+  CUSTOM_SPAN,
 ]
 
 /**
@@ -102,30 +89,110 @@ export const FIRST_DAY = '1900-01-01'
  */
 export const LAST_DAY = '2199-12-31'
 
+// how many months each cycle lasts. a week cycle is counted in days
+const CYCLE_MONTHS: Record<Exclude<CycleUnit, 'week'>, number> = {
+  month: 1,
+  quarter: 3,
+  halfyear: 6,
+  year: 12,
+}
+
+/**
+ * Get the values the start of a cycle can take: a weekday from 1 for Monday to 7 for a week, a day of the month for a month, and a month from 1 to 12 for longer cycles
+ */
+export function cycleStarts(unit: CycleUnit): number[] {
+  const count = unit === 'week' ? 7 : unit === 'month' ? 31 : 12
+  return Array.from({ length: count }, (_, index) => index + 1)
+}
+
+/**
+ * Get the start that makes the current cycle end today, the default when the user picks a cycle
+ */
+export function cycleStartEndingToday(
+  unit: CycleUnit,
+  now: DateTime = DateTime.now(),
+): number {
+  const tomorrow = now.plus({ days: 1 })
+  if (unit === 'week') {
+    return tomorrow.weekday
+  }
+  return unit === 'month' ? tomorrow.day : now.plus({ months: 1 }).month
+}
+
+/**
+ * Move the first day of a cycle by `count` cycles. A start day past the end of a shorter month falls on its last day
+ */
+function shiftCycle(
+  unit: CycleUnit,
+  start: number,
+  first: DateTime,
+  count: number,
+): DateTime {
+  if (unit === 'week') {
+    return first.plus({ weeks: count })
+  }
+  const shifted = first.plus({ months: count * CYCLE_MONTHS[unit] })
+  return unit === 'month'
+    ? shifted.set({ day: Math.min(start, shifted.daysInMonth!) })
+    : shifted
+}
+
+/**
+ * Get the first day of the cycle holding `moment`
+ */
+function cycleFirstDay(
+  unit: CycleUnit,
+  start: number,
+  moment: DateTime,
+): DateTime {
+  const day = moment.startOf('day')
+  if (unit === 'week') {
+    // count back to the last day falling on the start weekday
+    return day.minus({ days: (day.weekday - start + 7) % 7 })
+  }
+  if (unit === 'month') {
+    const first = shiftCycle(unit, start, day.startOf('month'), 0)
+    return first > moment ? shiftCycle(unit, start, first, -1) : first
+  }
+  const months = CYCLE_MONTHS[unit]
+  return day
+    .startOf('month')
+    .minus({ months: (((day.month - start) % months) + months) % months })
+}
+
 /**
  * Get the range of a span other than custom
  *
- * Durations and the current period end at the next full hour. A record saved during the hour is then inside the range, and the range only changes once an hour
+ * The current period and the current cycle end at the next full hour. A record saved during the hour is then inside the range, and the range only changes once an hour
  *
- * @param page How many periods back from the current one. Ignored by durations and all time
+ * @param page How many periods or cycles back from the current one. Ignored by all time
+ * @param start Where a cycle starts, from `cycleStarts`. Ignored by other spans
  */
 export function spanRange(
   span: Exclude<Span, { type: 'custom' }>,
   page: number,
+  start: number,
   now: DateTime = DateTime.now(),
 ): Range {
   if (span.type === 'all') {
     return { from: ALL_TIME_FROM, to: ALL_TIME_TO }
   }
   const end = now.startOf('hour').plus({ hours: 1 })
-  if (span.type === 'duration') {
-    return { from: end.minus(span.duration).toJSDate(), to: end.toJSDate() }
+  if (span.type === 'cycle') {
+    const first = cycleFirstDay(span.unit, start, now)
+    return {
+      from: shiftCycle(span.unit, start, first, -page).toJSDate(),
+      to: (page === 0
+        ? end
+        : shiftCycle(span.unit, start, first, 1 - page)
+      ).toJSDate(),
+    }
   }
-  const start = now.startOf(span.unit)
+  const first = now.startOf(span.unit)
   return {
-    from: start.minus({ [span.unit]: page }).toJSDate(),
+    from: first.minus({ [span.unit]: page }).toJSDate(),
     // a record dated later in the current period isn't counted yet
-    to: (page === 0 ? end : start.minus({ [span.unit]: page - 1 })).toJSDate(),
+    to: (page === 0 ? end : first.minus({ [span.unit]: page - 1 })).toJSDate(),
   }
 }
 
@@ -141,8 +208,7 @@ export function spanKey(span: Span): string {
   if (span.type === 'period') {
     return span.unit
   }
-  const { unit, count } = durationParts(span)
-  return `${count}${unit}`
+  return `${span.unit}-from`
 }
 
 /**
@@ -196,15 +262,30 @@ export function rangeDays(range: Range): number {
 /**
  * Get the range to compare `range` against
  *
- * A period span shifts back by one unit, so March 1st compares with February 1st. Other ranges shift back by their own length
+ * A period span shifts back by one unit, so March 1st compares with February 1st. A cycle compares with the cycle before it. While a cycle is current, it compares with as long a stretch from the start of the cycle before. Other ranges shift back by their own length
+ *
+ * @param start Where a cycle starts. Ignored by other spans
  */
-export function previousRange(span: Span, range: Range): Range {
+export function previousRange(span: Span, range: Range, start: number): Range {
+  if (span.type === 'cycle') {
+    const first = cycleFirstDay(
+      span.unit,
+      start,
+      DateTime.fromJSDate(range.from),
+    )
+    const before = shiftCycle(span.unit, start, first, -1)
+    // cycles differ in length, so a whole cycle compares with the whole cycle before
+    const whole = range.to >= shiftCycle(span.unit, start, first, 1).toJSDate()
+    const elapsed = before.plus(rangeLength(range))
+    return {
+      from: before.toJSDate(),
+      to: (whole || elapsed > first ? first : elapsed).toJSDate(),
+    }
+  }
   const shift =
-    span.type === 'custom' || span.type === 'all'
-      ? rangeLength(range)
-      : span.type === 'duration'
-        ? span.duration
-        : Duration.fromObject({ [span.unit]: 1 })
+    span.type === 'period'
+      ? Duration.fromObject({ [span.unit]: 1 })
+      : rangeLength(range)
   return {
     from: DateTime.fromJSDate(range.from).minus(shift).toJSDate(),
     to: DateTime.fromJSDate(range.to).minus(shift).toJSDate(),
@@ -222,21 +303,36 @@ export function lastYearRange(range: Range): Range {
 }
 
 /**
- * Get the range of a projection: the whole next period, or the same length after any other range
+ * Get the range of a projection: the whole next period or cycle, or the same length after any other range
+ *
+ * @param start Where a cycle starts. Ignored by other spans
  */
-export function nextRange(span: Span, range: Range): Range {
+export function nextRange(span: Span, range: Range, start: number): Range {
+  if (span.type === 'cycle') {
+    const first = cycleFirstDay(
+      span.unit,
+      start,
+      DateTime.fromJSDate(range.from),
+    )
+    return {
+      from: shiftCycle(span.unit, start, first, 1).toJSDate(),
+      to: shiftCycle(span.unit, start, first, 2).toJSDate(),
+    }
+  }
   if (span.type === 'period') {
-    const start = DateTime.fromJSDate(range.from)
+    const first = DateTime.fromJSDate(range.from)
       .startOf(span.unit)
       .plus({ [span.unit]: 1 })
     return {
-      from: start.toJSDate(),
-      to: start.plus({ [span.unit]: 1 }).toJSDate(),
+      from: first.toJSDate(),
+      to: first.plus({ [span.unit]: 1 }).toJSDate(),
     }
   }
-  const length = span.type === 'duration' ? span.duration : rangeLength(range)
-  const start = DateTime.fromJSDate(range.to)
-  return { from: start.toJSDate(), to: start.plus(length).toJSDate() }
+  const first = DateTime.fromJSDate(range.to)
+  return {
+    from: first.toJSDate(),
+    to: first.plus(rangeLength(range)).toJSDate(),
+  }
 }
 
 // longest range for each unit that keeps the axis readable, in days. longer ranges use months

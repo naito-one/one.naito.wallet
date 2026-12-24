@@ -11,15 +11,20 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 ### Added
 
 - Budgets can roll over. What a period doesn't spend is added to the next one, and what it overspends is taken from it. Setting a new amount starts again from zero. The budget's chart shows both the amount and the total with rollover, and the projections spread the rollover over the period they show
-
-### Breaking changes in the SDK
-
-- `budgets` has a `rollover` column
+- Records and statistics can show a week, month, quarter, half-year or year starting when you choose, such as a month from the 25th, and step back through earlier ones
 
 ### Fixed
 
 - The API access switch no longer shows as loading when you use the app without an account
 - Exporting every wallet shows a list with a button for each, since many browsers do not support downloading multiple files at once
+
+### Removed
+
+- Spans such as the last 30 days are gone, since the spans from a chosen day cover them
+
+### Breaking changes in the SDK
+
+- `budgets` has a `rollover` column
 
 ## [1.2.0] - 2026-12-24
 

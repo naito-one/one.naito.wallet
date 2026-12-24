@@ -6,6 +6,7 @@ import {
   clearedRecordFilter,
   parseRecordFilter,
   recordFilterActive,
+  spanShowsFields,
   recordFilterQuery,
   type RecordFilter,
   type RecordFilterControl,
@@ -247,6 +248,7 @@ const dates = computed(() => {
     :text="CONTROLS[tab].includes('text') ? filter.text : undefined"
     :placeholder="t('general.searchRecords')"
     :clearable="recordFilterActive(filter)"
+    :span-crowded="spanShowsFields(filter)"
     @update:text="setQuery({ text: $event })"
     @clear="setQuery(clearedRecordFilter())"
   >
