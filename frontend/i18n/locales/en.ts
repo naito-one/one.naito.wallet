@@ -5890,6 +5890,21 @@ export default {
        */
       noPayments: 'Nothing planned or budgeted for the next period',
       /**
+       * Step of the trail back to every period of the payments chart, shown before the period the user opened
+       */
+      everyPeriod: 'All periods',
+      tip: {
+        /**
+         * Title of the tip on the statistics page, pointing at the chart of the payments expected per period
+         */
+        paymentsTitle: 'Open a period',
+        /**
+         * Text of the tip on the statistics page, on the chart of the payments expected per period
+         */
+        paymentsBody:
+          'Click a column to see its income and expenses in detail.',
+      },
+      /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
       balance: 'Balance end of next period',

@@ -15,7 +15,12 @@ import {
   lighter,
   type ChartConfiguration,
 } from '~/lib/chart'
-import { ADJUSTMENTS, categorySubtree, TRANSFERS } from '~/lib/categories'
+import {
+  ADJUSTMENTS,
+  categoryAncestors,
+  categorySubtree,
+  TRANSFERS,
+} from '~/lib/categories'
 import {
   addMoney,
   moneySign,
@@ -24,6 +29,7 @@ import {
   type Money,
 } from '~/lib/money'
 import type { RecordFilter } from '~/lib/recordFilter'
+import { distinctChartColors } from '~/utils'
 import { bucketsOf, type Range } from '~/lib/spans'
 import { bucketOf, projectedBalance } from '~/lib/statistics'
 import type { ProjectedItem } from '~/composables/useBudgetItems'
@@ -272,19 +278,35 @@ function categoryName(id: string) {
 }
 
 /**
- * Bars of the items of each category, income and expenses in their own stacks
+ * Get the top-level category containing the given category
  */
-function categoryBars(items: ProjectedItem[], label: (name: string) => string) {
+function rootOf(categoryId: string): string {
+  return (
+    categoryAncestors(props.view.categoriesById, categoryId).at(-1)?.id ??
+    categoryId
+  )
+}
+
+/**
+ * Bars of the items of each category, income and expenses in their own stacks
+ *
+ * @param shownAs Category whose bar draws the items of the given category
+ */
+function categoryBars(
+  items: ProjectedItem[],
+  label: (name: string) => string,
+  shownAs: (categoryId: string) => string,
+) {
   const groups = new Map<string, ProjectedItem[]>()
   for (const item of items) {
-    const key = `${moneySign(item.value) > 0 ? 'income' : 'expense'}:${item.categoryId}`
+    const key = `${moneySign(item.value) > 0 ? 'income' : 'expense'}:${shownAs(item.categoryId)}`
     groups.set(key, [...(groups.get(key) ?? []), item])
   }
   return [...groups].map(([key, group]) => {
-    const categoryId = group[0]!.categoryId
+    const [stack, categoryId] = key.split(':') as [string, string]
     return {
       label: label(categoryName(categoryId)),
-      stack: key.split(':')[0],
+      stack,
       backgroundColor: categoryColor(categoryId),
       data: bucketTotals(group),
     }
@@ -324,13 +346,37 @@ function budgetBars() {
   })
 }
 
-const bars = computed(() => [
-  ...categoryBars(drawn.value.counted, (name) => name),
-  ...budgetBars(),
-  ...categoryBars(drawn.value.recorded, (name) =>
-    t('components.statisticsProjections.recorded', { name }),
-  ),
-])
+/**
+ * Get the bars of the payments charts. Bars of the same colour, such as subcategories, each get a slightly different shade
+ *
+ * @param shownAs Category whose bar draws the items of the given category
+ */
+function paymentBars(shownAs: (categoryId: string) => string) {
+  const listed = [
+    ...categoryBars(drawn.value.counted, (name) => name, shownAs),
+    ...budgetBars(),
+    ...categoryBars(
+      drawn.value.recorded,
+      (name) => t('components.statisticsProjections.recorded', { name }),
+      shownAs,
+    ),
+  ]
+  const colors = distinctChartColors(listed.map((bar) => bar.backgroundColor))
+  return listed.map((bar, index) => ({
+    ...bar,
+    backgroundColor: colors[index]!,
+  }))
+}
+
+/**
+ * Bars of each category, drawn when the user opens a bucket
+ */
+const bars = computed(() => paymentBars((categoryId) => categoryId))
+
+/**
+ * Bars of each top-level category, drawn over every bucket
+ */
+const rootBars = computed(() => paymentBars(rootOf))
 
 /**
  * Income less expenses of each bucket, over everything the bars draw
@@ -360,7 +406,7 @@ const payments = computed<ChartConfiguration>(() => ({
         borderColor: CHART_COLORS.net,
         tension: 0.2,
       },
-      ...bars.value,
+      ...rootBars.value,
     ],
   },
   options: {
@@ -372,6 +418,92 @@ const payments = computed<ChartConfiguration>(() => ({
         callbacks: {
           label: (item) =>
             `${item.dataset.label}: ${chartMoney(item.parsed.y, props.view.currency, props.view.decimals, numberLocale.value)}`,
+        },
+      },
+    },
+  },
+}))
+
+/**
+ * Start of the bucket the user opened in the payments chart, as a timestamp. Null to show every bucket
+ */
+const opened = ref<number | null>(null)
+
+const openedIndex = computed(() =>
+  buckets.value.findIndex((from) => from.getTime() === opened.value),
+)
+
+// close the bucket when a new span or unit no longer has it
+watch(openedIndex, (index) => {
+  if (index < 0) {
+    opened.value = null
+  }
+})
+
+useTip(
+  'statistics-projections',
+  () => [
+    {
+      target: 'statistics-payments',
+      title: t('components.statisticsProjections.tip.paymentsTitle'),
+      body: t('components.statisticsProjections.tip.paymentsBody'),
+    },
+  ],
+  () => !loading.value && bars.value.length > 0,
+)
+
+useModalHistory(
+  computed({
+    get: () => openedIndex.value >= 0,
+    set: (open) => {
+      if (!open) {
+        opened.value = null
+      }
+    },
+  }),
+)
+
+function openBucket(_datasetIndex: number, index: number) {
+  opened.value = buckets.value[index]?.getTime() ?? null
+}
+
+/**
+ * Income and expenses of the opened bucket, each a stack of its bars across the whole width
+ */
+const bucketDetail = computed<ChartConfiguration>(() => ({
+  type: 'bar',
+  data: {
+    labels: [
+      t('components.statisticsProjections.income'),
+      t('components.statisticsProjections.expense'),
+    ],
+    // the legend lists the datasets in order, so income comes before expenses
+    datasets: [
+      ...bars.value.filter((bar) => bar.stack === 'income'),
+      ...bars.value.filter((bar) => bar.stack !== 'income'),
+    ]
+      .filter((bar) => (bar.data[openedIndex.value] ?? 0) > 0)
+      .map((bar) => {
+        const value = bar.data[openedIndex.value]!
+        return {
+          label: bar.label,
+          backgroundColor: bar.backgroundColor,
+          data: bar.stack === 'income' ? [value, 0] : [0, value],
+        }
+      }),
+  },
+  options: {
+    indexAxis: 'y',
+    scales: {
+      // the axis ends at the longer row of the shown bars instead of a round number, so that row fills the width
+      x: { stacked: true, bounds: 'data' },
+      y: { stacked: true },
+    },
+    plugins: {
+      tooltip: {
+        callbacks: {
+          label: (item) =>
+            `${item.dataset.label}: ${chartMoney(item.parsed.x, props.view.currency, props.view.decimals, numberLocale.value)}`,
         },
       },
     },
@@ -489,13 +621,41 @@ const total = computed(() =>
         :decimals="view.decimals"
         colored
       />
+      <!-- the trail keeps its line while empty, so opening a bucket doesn't move the chart -->
+      <div class="flex min-h-6 flex-wrap items-center gap-1">
+        <template v-if="openedIndex >= 0">
+          <UButton
+            color="neutral"
+            variant="link"
+            size="xs"
+            @click="opened = null"
+          >
+            {{ $t('components.statisticsProjections.everyPeriod') }}
+          </UButton>
+          <UIcon
+            name="material-symbols:chevron-right-rounded"
+            class="rtl:-scale-x-100"
+          />
+          <UButton color="neutral" variant="link" size="xs" disabled>
+            {{ payments.data.labels?.[openedIndex] }}
+          </UButton>
+        </template>
+      </div>
       <p v-if="bars.length === 0" class="text-muted text-center italic">
         {{ $t('components.statisticsProjections.noPayments') }}
       </p>
       <StatisticsChart
+        v-else-if="openedIndex >= 0"
+        :config="bucketDetail"
+        value-axis="x"
+        :label="$t('components.statisticsProjections.payments')"
+      />
+      <StatisticsChart
         v-else
         :config="payments"
+        data-tip="statistics-payments"
         :label="$t('components.statisticsProjections.payments')"
+        @pick="openBucket"
       />
     </section>
 

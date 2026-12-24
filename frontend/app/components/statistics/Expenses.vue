@@ -245,6 +245,17 @@ function unpickAll() {
   picked.value = null
 }
 
+useModalHistory(
+  computed({
+    get: () => opened.value !== null || picked.value !== null,
+    set: (open) => {
+      if (!open) {
+        unpickAll()
+      }
+    },
+  }),
+)
+
 /**
  * Open a category of the trail and unpick the picked slice. We unpick it even when the category was already open
  */

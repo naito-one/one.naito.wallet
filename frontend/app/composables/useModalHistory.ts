@@ -1,9 +1,9 @@
 import type { Ref } from 'vue'
 
 /**
- * Close the modal or drawer with the back button instead of leaving the page
+ * Close the modal, drawer or opened part of a chart with the back button instead of leaving the page
  *
- * Every overlay that the user can dismiss calls it with its `open` ref
+ * Everything the user can open and dismiss calls it with its `open` ref
  *
  * @param dismissible False while Back must leave it open, such as during an operation it waits for
  */

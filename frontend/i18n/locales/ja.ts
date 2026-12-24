@@ -5843,6 +5843,20 @@ export default {
        */
       noPayments: '次の期間に予定や予算はありません',
       /**
+       * Step of the trail back to every period of the payments chart, shown before the period the user opened
+       */
+      everyPeriod: 'すべての期間',
+      tip: {
+        /**
+         * Title of the tip on the statistics page, pointing at the chart of the payments expected per period
+         */
+        paymentsTitle: '期間を開く',
+        /**
+         * Text of the tip on the statistics page, on the chart of the payments expected per period
+         */
+        paymentsBody: '列をクリックすると、収入と支出の詳細を確認できます。',
+      },
+      /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
       balance: '次の期間末の残高',

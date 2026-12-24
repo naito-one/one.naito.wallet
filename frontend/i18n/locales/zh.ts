@@ -5760,6 +5760,20 @@ export default {
        */
       noPayments: '下一期没有计划或预算',
       /**
+       * Step of the trail back to every period of the payments chart, shown before the period the user opened
+       */
+      everyPeriod: '全部期间',
+      tip: {
+        /**
+         * Title of the tip on the statistics page, pointing at the chart of the payments expected per period
+         */
+        paymentsTitle: '打开一个期间',
+        /**
+         * Text of the tip on the statistics page, on the chart of the payments expected per period
+         */
+        paymentsBody: '点击一列，即可查看该期间收入和支出的详情。',
+      },
+      /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
       balance: '下一期末的余额',

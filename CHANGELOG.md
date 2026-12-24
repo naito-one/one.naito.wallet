@@ -12,9 +12,15 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 - Budgets can roll over. What a period doesn't spend is added to the next one, and what it overspends is taken from it. Setting a new amount starts again from zero. The budget's chart shows both the amount and the total with rollover, and the projections spread the rollover over the period they show
 - Records and statistics can show a week, month, quarter, half-year or year starting when you choose, such as a month from the 25th, and step back through earlier ones
+- Clicking a period of the projected payments chart shows its income and expenses each as one bar across the whole width, split by category and budget.
+
+### Changed
+
+- Pressing the back button exits a sub chart
 
 ### Fixed
 
+- The mouse's back button closes an open window without also leaving the page
 - The API access switch no longer shows as loading when you use the app without an account
 - Exporting every wallet shows a list with a button for each, since many browsers do not support downloading multiple files at once
 

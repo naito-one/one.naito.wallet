@@ -22,6 +22,7 @@ export const TIPS = [
   'debt-details',
   'categories-labels',
   'statistics',
+  'statistics-projections',
   'known-user-version',
   'apple-pay',
 ] as const

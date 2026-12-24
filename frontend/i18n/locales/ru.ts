@@ -5870,6 +5870,21 @@ export default {
       noPayments:
         'На следующий период ничего не запланировано и не заложено в бюджет',
       /**
+       * Step of the trail back to every period of the payments chart, shown before the period the user opened
+       */
+      everyPeriod: 'Все периоды',
+      tip: {
+        /**
+         * Title of the tip on the statistics page, pointing at the chart of the payments expected per period
+         */
+        paymentsTitle: 'Откройте период',
+        /**
+         * Text of the tip on the statistics page, on the chart of the payments expected per period
+         */
+        paymentsBody:
+          'Нажмите на столбец, чтобы увидеть его доходы и расходы подробнее.',
+      },
+      /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
       balance: 'Баланс в конце следующего периода',

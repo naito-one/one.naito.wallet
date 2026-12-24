@@ -5850,6 +5850,21 @@ export default {
        */
       noPayments: 'अगली अवधि के लिए कुछ नियोजित या बजट में तय नहीं',
       /**
+       * Step of the trail back to every period of the payments chart, shown before the period the user opened
+       */
+      everyPeriod: 'सभी अवधियाँ',
+      tip: {
+        /**
+         * Title of the tip on the statistics page, pointing at the chart of the payments expected per period
+         */
+        paymentsTitle: 'कोई अवधि खोलें',
+        /**
+         * Text of the tip on the statistics page, on the chart of the payments expected per period
+         */
+        paymentsBody:
+          'किसी कॉलम पर क्लिक करके उसकी आय और खर्च का ब्योरा देखें।',
+      },
+      /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
       balance: 'अगली अवधि के अंत में शेष',

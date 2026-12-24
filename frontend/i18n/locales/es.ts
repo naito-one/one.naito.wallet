@@ -5875,6 +5875,21 @@ export default {
        */
       noPayments: 'Nada programado ni presupuestado para el próximo periodo',
       /**
+       * Step of the trail back to every period of the payments chart, shown before the period the user opened
+       */
+      everyPeriod: 'Todos los periodos',
+      tip: {
+        /**
+         * Title of the tip on the statistics page, pointing at the chart of the payments expected per period
+         */
+        paymentsTitle: 'Abra un periodo',
+        /**
+         * Text of the tip on the statistics page, on the chart of the payments expected per period
+         */
+        paymentsBody:
+          'Haga clic en una columna para ver sus ingresos y gastos al detalle.',
+      },
+      /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
       balance: 'Saldo al final del próximo periodo',

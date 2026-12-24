@@ -5846,6 +5846,20 @@ export default {
        */
       noPayments: 'لا شيء مخطّط له أو متوقّع للفترة القادمة',
       /**
+       * Step of the trail back to every period of the payments chart, shown before the period the user opened
+       */
+      everyPeriod: 'كل الفترات',
+      tip: {
+        /**
+         * Title of the tip on the statistics page, pointing at the chart of the payments expected per period
+         */
+        paymentsTitle: 'افتح فترة',
+        /**
+         * Text of the tip on the statistics page, on the chart of the payments expected per period
+         */
+        paymentsBody: 'انقر على عمود لرؤية دخله ومصروفاته بالتفصيل.',
+      },
+      /**
        * Title of the chart drawing what the accounts would hold at the end of the period ahead
        */
       balance: 'الرصيد في نهاية الفترة القادمة',
