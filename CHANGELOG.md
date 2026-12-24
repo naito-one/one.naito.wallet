@@ -6,6 +6,8 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 
 ## [Unreleased]
 
+## [1.3.0] - 2026-12-25
+
 ### Added
 
 - Budgets can roll over. What a period doesn't spend is added to the next one, and what it overspends is taken from it. Setting a new amount starts again from zero. The budget's chart shows both the amount and the total with rollover, and the projections spread the rollover over the period they show
