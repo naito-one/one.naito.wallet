@@ -79,6 +79,20 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: cd frontend/android && ./gradlew ${{ matrix.task }}
 
+      # the Android build can rename or drop a web file, such as decompressing a `.gz` and removing its extension, which only shows on a device.
+      # it never packages a path starting with a dot, such as `.well-known/`, which only the web server needs
+      - name: Check that the build holds every web file
+        run: |
+          comm -23 \
+            <(cd frontend/.output/public && find . -type f -not -path './.*' | sed 's|^\./||' | sort) \
+            <(unzip -Z1 frontend/android/app/build/outputs/${{ matrix.output }} | sed -n 's|^\(base/\)\{0,1\}assets/public/||p' | sort) \
+            > "$RUNNER_TEMP/missing"
+          if [ -s "$RUNNER_TEMP/missing" ]; then
+            echo "Missing from the build:"
+            cat "$RUNNER_TEMP/missing"
+            exit 1
+          fi
+
       - name: Upload the build
         uses: actions/upload-artifact@v6
         with:
