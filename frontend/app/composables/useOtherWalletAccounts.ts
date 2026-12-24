@@ -68,6 +68,7 @@ export default function useOtherWalletAccounts(
           asc(schema.wallets.name),
           asc(schema.wallets.id),
           asc(schema.accounts.name),
+          asc(schema.accounts.id),
         ),
     schema.accounts.id,
   )

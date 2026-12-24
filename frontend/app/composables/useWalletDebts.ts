@@ -78,7 +78,7 @@ export default function useWalletDebts(walletId: MaybeRefOrGetter<string>) {
           and(eq(schema.debts.walletId, id.value), not(schema.debts.deleted)),
         )
         .groupBy(schema.debts.id)
-        .orderBy(asc(schema.debts.created)),
+        .orderBy(asc(schema.debts.created), asc(schema.debts.id)),
     schema.debts.id,
   )
 

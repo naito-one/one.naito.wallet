@@ -14,7 +14,7 @@ export default function useWalletBudgets(walletId: MaybeRefOrGetter<string>) {
     categoriesById,
     query: categoriesQuery,
   } = useWalletCategories(walletId)
-  const { labelsById } = useWalletLabels(walletId)
+  const { labelsById, labelsByHolder } = useWalletLabels(walletId)
 
   const budgets = liveIncrementalQuery(
     () =>
@@ -27,7 +27,7 @@ export default function useWalletBudgets(walletId: MaybeRefOrGetter<string>) {
             not(schema.budgets.deleted),
           ),
         )
-        .orderBy(asc(schema.budgets.created)),
+        .orderBy(asc(schema.budgets.created), asc(schema.budgets.id)),
     schema.budgets.id,
   )
 
@@ -73,11 +73,14 @@ export default function useWalletBudgets(walletId: MaybeRefOrGetter<string>) {
   )
 
   const budgetList = computed<BudgetWithRules[]>(() => {
-    const labelIds = groupBy(labels.rows.value ?? [], (row) => row.budgetId)
+    const labelsByBudget = labelsByHolder(
+      labels.rows.value ?? [],
+      (row) => row.budgetId,
+    )
     const amountRows = groupBy(amounts.rows.value ?? [], (row) => row.budgetId)
     return (budgets.rows.value ?? []).map((budget) => ({
       ...budget,
-      labelIds: (labelIds.get(budget.id) ?? []).map((row) => row.labelId),
+      labelIds: (labelsByBudget.get(budget.id) ?? []).map((label) => label.id),
       amounts: amountRows.get(budget.id) ?? [],
     }))
   })

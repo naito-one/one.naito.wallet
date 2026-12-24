@@ -1,13 +1,14 @@
-import { and, asc, eq, getTableColumns, not, sql } from 'drizzle-orm'
+import { and, eq, getTableColumns, not, sql } from 'drizzle-orm'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import { balanceAsOf, type AccountWithBalance } from '~/lib/accounts'
 
 /**
- * Get every account of a wallet with its live balance
+ * Get every account of a wallet with its live balance, sorted by name
  */
 export default function useWalletAccounts(walletId: MaybeRefOrGetter<string>) {
   const id = toRef(walletId)
+  const { locale } = useI18n()
 
   const accounts = liveIncrementalQuery(
     () =>
@@ -28,13 +29,16 @@ export default function useWalletAccounts(walletId: MaybeRefOrGetter<string>) {
             not(schema.accounts.deleted),
           ),
         )
-        .groupBy(schema.accounts.id)
-        .orderBy(asc(schema.accounts.name)),
+        .groupBy(schema.accounts.id),
     schema.accounts.id,
   )
 
-  const accountList = computed<AccountWithBalance[]>(
-    () => accounts.rows.value ?? [],
+  const accountList = computed<AccountWithBalance[]>(() =>
+    (accounts.rows.value ?? []).toSorted(
+      (one, other) =>
+        one.name.localeCompare(other.name, locale.value) ||
+        one.id.localeCompare(other.id),
+    ),
   )
 
   const accountsById = computed(

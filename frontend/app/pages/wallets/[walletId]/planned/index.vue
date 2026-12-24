@@ -10,7 +10,7 @@ definePageMeta({
 })
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const { describePlanned } = useRecurrenceText()
 const sides = useInlineSides()
 
@@ -112,12 +112,18 @@ const shown = computed(() => {
   )
   return matching.sort((one, other) => {
     if (sort.value === 'name') {
-      return (one.description ?? '').localeCompare(other.description ?? '')
+      return (
+        (one.description ?? '').localeCompare(
+          other.description ?? '',
+          locale.value,
+        ) || one.id.localeCompare(other.id)
+      )
     }
-    // payments with no next occurrence go last
+    // payments with no next occurrence go last. Two of them give NaN, so the id decides
     return (
       (one.nextDate?.getTime() ?? Infinity) -
-      (other.nextDate?.getTime() ?? Infinity)
+        (other.nextDate?.getTime() ?? Infinity) ||
+      one.id.localeCompare(other.id)
     )
   })
 })

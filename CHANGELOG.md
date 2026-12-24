@@ -23,6 +23,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - The mouse's back button closes an open window without also leaving the page
 - The API access switch no longer shows as loading when you use the app without an account
 - Exporting every wallet shows a list with a button for each, since many browsers do not support downloading multiple files at once
+- Use stable alphabetical ordering for everything
 
 ### Removed
 

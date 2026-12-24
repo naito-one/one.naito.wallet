@@ -17,7 +17,7 @@ definePageMeta({
 })
 
 const route = useRoute()
-const { t } = useI18n()
+const { t, locale } = useI18n()
 
 // the global wallet middleware already checked that walletId is a UUID, and the wallet layout that the wallet exists
 const walletId = computed(() => route.params.walletId as string)
@@ -130,10 +130,12 @@ const rows = computed(() =>
 const shown = computed(() =>
   rows.value
     .filter((row) => matchesSearch(text.value, [row.name]))
-    .sort((one, other) =>
-      sort.value === 'name'
-        ? one.name.localeCompare(other.name)
-        : other.ratio - one.ratio,
+    .sort(
+      (one, other) =>
+        (sort.value === 'name'
+          ? one.name.localeCompare(other.name, locale.value)
+          : other.ratio - one.ratio) ||
+        one.budget.id.localeCompare(other.budget.id),
     ),
 )
 

@@ -28,7 +28,7 @@ export default function useWalletItems(placeholderName: string) {
         eq(schema.demoWallets.walletId, schema.wallets.id),
       )
       .where(not(schema.wallets.deleted))
-      .orderBy(schema.wallets.created),
+      .orderBy(schema.wallets.created, schema.wallets.id),
     schema.wallets.id,
   )
   const grants = liveIncrementalQuery(

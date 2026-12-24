@@ -53,7 +53,11 @@ export default function useWalletCategories(
         ...category,
         name: shownCategoryName(category, defaults.value, t),
       }))
-      .sort((a, b) => a.name.localeCompare(b.name, locale.value)),
+      .sort(
+        (a, b) =>
+          a.name.localeCompare(b.name, locale.value) ||
+          a.id.localeCompare(b.id),
+      ),
   )
 
   const categoriesById = computed(

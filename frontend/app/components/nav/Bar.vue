@@ -44,10 +44,10 @@ function active(to: string) {
 }
 </script>
 <template>
-  <nav class="sticky bottom-0 flex w-full justify-center">
+  <nav class="pointer-events-none sticky bottom-0 flex w-full justify-center">
     <!-- the height includes the border. Chrome draws a 1px border as a whole device pixel, which is a fraction of a pixel at some zoom levels. the bar would then shift by that fraction when we reach the bottom of the page -->
     <ul
-      class="bg-default dark:bg-elevated border-accented flex h-[calc(--spacing(14)+var(--safe-bottom))] grow border-t pb-(--safe-bottom) sm:max-w-md sm:rounded-t-lg sm:border-x"
+      class="bg-default dark:bg-elevated border-accented pointer-events-auto flex h-[calc(--spacing(14)+var(--safe-bottom))] grow border-t pb-(--safe-bottom) sm:max-w-md sm:rounded-t-lg sm:border-x"
     >
       <li class="grow basis-0" v-for="item in dockItems">
         <IconLink

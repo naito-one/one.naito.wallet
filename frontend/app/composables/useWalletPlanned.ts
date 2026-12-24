@@ -36,7 +36,7 @@ export type PlannedWithSchedule = schema.Planned & {
 export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
   const id = toRef(walletId)
 
-  const { labelsById, query: labelsQuery } = useWalletLabels(walletId)
+  const { labelsByHolder, query: labelsQuery } = useWalletLabels(walletId)
 
   // a planned payment belongs to a wallet through its account
   const planned = liveIncrementalQuery(
@@ -55,7 +55,7 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
             not(schema.planned.deleted),
           ),
         )
-        .orderBy(asc(schema.planned.startDate)),
+        .orderBy(asc(schema.planned.startDate), asc(schema.planned.id)),
     schema.planned.id,
   )
 
@@ -198,22 +198,9 @@ export default function useWalletPlanned(walletId: MaybeRefOrGetter<string>) {
   /**
    * Labels of each planned payment, by planned payment id. Deleted labels are left out
    */
-  const labelsByPlanned = computed(() => {
-    const byPlanned = new Map<string, schema.Label[]>()
-    for (const link of plannedLabels.rows.value ?? []) {
-      const label = labelsById.value.get(link.labelId)
-      if (!label) {
-        continue
-      }
-      const held = byPlanned.get(link.plannedId)
-      if (held) {
-        held.push(label)
-      } else {
-        byPlanned.set(link.plannedId, [label])
-      }
-    }
-    return byPlanned
-  })
+  const labelsByPlanned = computed(() =>
+    labelsByHolder(plannedLabels.rows.value ?? [], (link) => link.plannedId),
+  )
 
   /**
    * Get every occurrence of a planned payment, newest first, with its record or dismissal

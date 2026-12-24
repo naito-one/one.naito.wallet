@@ -23,6 +23,7 @@ export default function useWalletData(walletId: MaybeRefOrGetter<string>) {
   const {
     labels: labelList,
     labelsById,
+    labelsByHolder,
     query: labels,
   } = useWalletLabels(walletId)
 
@@ -52,22 +53,9 @@ export default function useWalletData(walletId: MaybeRefOrGetter<string>) {
   /**
    * Labels of each record, by record id. Deleted labels are left out
    */
-  const labelsByRecord = computed(() => {
-    const byRecord = new Map<string, schema.Label[]>()
-    for (const link of recordLabels.rows.value ?? []) {
-      const label = labelsById.value.get(link.labelId)
-      if (!label) {
-        continue
-      }
-      const held = byRecord.get(link.recordId)
-      if (held) {
-        held.push(label)
-      } else {
-        byRecord.set(link.recordId, [label])
-      }
-    }
-    return byRecord
-  })
+  const labelsByRecord = computed(() =>
+    labelsByHolder(recordLabels.rows.value ?? [], (link) => link.recordId),
+  )
 
   return {
     accounts: accountList,
