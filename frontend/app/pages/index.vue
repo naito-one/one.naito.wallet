@@ -8,7 +8,7 @@ import {
 import { unverifiedIssuer } from '~/lib/keyring'
 import { lockedSession, session, untrustedSession } from '~/lib/session'
 import { forkWallet } from '~/lib/wallet'
-import type { WalletItem } from '~/lib/walletItem'
+import type { AccessTarget, WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
 const { t } = useI18n()
@@ -101,11 +101,7 @@ const sharing = computed<WalletItem | null>({
     sharingId.value = item?.wallet.id ?? null
   },
 })
-const access = ref<
-  | { item: WalletItem; revoking: schema.WalletGrant }
-  | { item: WalletItem; sharing: schema.KeptGrant }
-  | null
->(null)
+const access = ref<AccessTarget | null>(null)
 const deleting = ref<WalletItem | null>(null)
 const exporting = ref<WalletItem | null>(null)
 
@@ -132,6 +128,12 @@ const incomplete = ref<WalletItem | null>(null)
 function startRevoke(grant: schema.WalletGrant) {
   if (sharing.value) {
     access.value = { item: sharing.value, revoking: grant }
+  }
+}
+
+function startRotate() {
+  if (sharing.value) {
+    access.value = { item: sharing.value }
   }
 }
 
@@ -265,6 +267,7 @@ async function copy(item: WalletItem) {
       :peers="peers"
       @revoke="startRevoke"
       @share-again="startShareAgain"
+      @rotate="startRotate"
     />
     <WalletAccessModal
       v-model="access"

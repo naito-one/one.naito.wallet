@@ -53,7 +53,7 @@ describe('checkCaller', () => {
   it("passes a session that exists and hasn't expired", async () => {
     const sessionId = await fixtures.session(await fixtures.user())
 
-    await expect(checkCaller(sessionId)).resolves.toBeUndefined()
+    await expect(checkCaller({ sessionId })).resolves.toBeUndefined()
   })
 
   it('refuses a session that has expired', async () => {
@@ -62,20 +62,22 @@ describe('checkCaller', () => {
       DateTime.utc().minus({ seconds: 1 }).toJSDate(),
     )
 
-    await expect(checkCaller(sessionId)).rejects.toThrow(SessionEndedError)
+    await expect(checkCaller({ sessionId })).rejects.toThrow(SessionEndedError)
   })
 
   it('refuses a session that logging out deleted', async () => {
     const sessionId = await fixtures.session(await fixtures.user())
     await deleteSession(sessionId)
 
-    await expect(checkCaller(sessionId)).rejects.toThrow(SessionEndedError)
+    await expect(checkCaller({ sessionId })).rejects.toThrow(SessionEndedError)
   })
 
   it('refuses an account that never paid, since reading needs time paid', async () => {
     const sessionId = await fixtures.session(await fixtures.user({}))
 
-    await expect(checkCaller(sessionId)).rejects.toThrow(AccountSuspendedError)
+    await expect(checkCaller({ sessionId })).rejects.toThrow(
+      AccountSuspendedError,
+    )
   })
 
   it('refuses an account whose grace period ended', async () => {
@@ -83,7 +85,9 @@ describe('checkCaller', () => {
       await fixtures.user({ paidUntil: afterGrace() }),
     )
 
-    await expect(checkCaller(sessionId)).rejects.toThrow(AccountSuspendedError)
+    await expect(checkCaller({ sessionId })).rejects.toThrow(
+      AccountSuspendedError,
+    )
   })
 
   it('passes an account whose grace period ended while support lets it read', async () => {
@@ -94,7 +98,7 @@ describe('checkCaller', () => {
       }),
     )
 
-    await expect(checkCaller(sessionId)).resolves.toBeUndefined()
+    await expect(checkCaller({ sessionId })).resolves.toBeUndefined()
   })
 
   it('refuses an account whose read window ended', async () => {
@@ -105,7 +109,9 @@ describe('checkCaller', () => {
       }),
     )
 
-    await expect(checkCaller(sessionId)).rejects.toThrow(AccountSuspendedError)
+    await expect(checkCaller({ sessionId })).rejects.toThrow(
+      AccountSuspendedError,
+    )
   })
 })
 
@@ -116,20 +122,22 @@ describe('checkWriter', () => {
       DateTime.utc().minus({ seconds: 1 }).toJSDate(),
     )
 
-    await expect(checkWriter(sessionId)).rejects.toThrow(SessionEndedError)
+    await expect(checkWriter({ sessionId })).rejects.toThrow(SessionEndedError)
   })
 
   it('refuses an account that never paid as suspended', async () => {
     const sessionId = await fixtures.session(await fixtures.user({}))
 
-    await expect(checkWriter(sessionId)).rejects.toThrow(AccountSuspendedError)
+    await expect(checkWriter({ sessionId })).rejects.toThrow(
+      AccountSuspendedError,
+    )
   })
 
   it('passes an account that never paid on a server without a payment provider', async () => {
     const sessionId = await fixtures.session(await fixtures.user({}))
     vi.mocked(paymentsOn).mockReturnValue(false)
 
-    await expect(checkWriter(sessionId)).resolves.toBeUndefined()
+    await expect(checkWriter({ sessionId })).resolves.toBeUndefined()
   })
 
   it('refuses an account whose grace period ended as suspended, even while its session holds a rotation lock', async () => {
@@ -139,7 +147,9 @@ describe('checkWriter', () => {
     await fixtures.grant({ userId, walletId, grantedBy: userId })
     await fixtures.lockRow(walletId, sessionId)
 
-    await expect(checkWriter(sessionId)).rejects.toThrow(AccountSuspendedError)
+    await expect(checkWriter({ sessionId })).rejects.toThrow(
+      AccountSuspendedError,
+    )
   })
 
   it('refuses uploads, but not as suspended, while support lets an expired account read', async () => {
@@ -150,7 +160,9 @@ describe('checkWriter', () => {
       }),
     )
 
-    const refusal = await checkWriter(sessionId).catch((err: unknown) => err)
+    const refusal = await checkWriter({ sessionId }).catch(
+      (err: unknown) => err,
+    )
     expect(refusal).toBeInstanceOf(AccountInactiveError)
     expect(refusal).not.toBeInstanceOf(AccountSuspendedError)
   })
@@ -162,7 +174,7 @@ describe('checkWriter', () => {
       .toJSDate()
     const sessionId = await fixtures.session(await fixtures.user({ paidUntil }))
 
-    await expect(checkWriter(sessionId)).resolves.toBeUndefined()
+    await expect(checkWriter({ sessionId })).resolves.toBeUndefined()
   })
 })
 
@@ -175,8 +187,12 @@ describe('deleteOtherSessions', () => {
 
     await deleteOtherSessions(userId, caller)
 
-    await expect(checkCaller(caller)).resolves.toBeUndefined()
-    await expect(checkCaller(otherDevice)).rejects.toThrow(SessionEndedError)
-    await expect(checkCaller(anotherUser)).resolves.toBeUndefined()
+    await expect(checkCaller({ sessionId: caller })).resolves.toBeUndefined()
+    await expect(checkCaller({ sessionId: otherDevice })).rejects.toThrow(
+      SessionEndedError,
+    )
+    await expect(
+      checkCaller({ sessionId: anotherUser }),
+    ).resolves.toBeUndefined()
   })
 })

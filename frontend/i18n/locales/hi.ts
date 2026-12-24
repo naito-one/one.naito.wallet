@@ -85,6 +85,11 @@ export default {
      */
     rotationHeldElsewhere: 'कोई दूसरा सेशन इस वॉलेट की कुंजियाँ बदल रहा है',
     /**
+     * Shown when creating an API key from a device that hasn't yet received a wallet's new key, after the wallet's key changed on another device. Trying again a moment later works
+     */
+    apiKeyStaleGrant:
+      'किसी वॉलेट की कुंजी बदल गई है और यह डिवाइस अभी अपडेट हो रहा है। थोड़ी देर बाद फिर कोशिश करें।',
+    /**
      * Shown when the password typed to unlock the session or to change the password is not the user's current password
      */
     wrongPassword: 'पासवर्ड गलत है',
@@ -132,6 +137,10 @@ export default {
     unknown: 'कुछ गड़बड़ हो गई',
   },
   general: {
+    /**
+     * Title of the error toast when the API keys couldn't be loaded
+     */
+    apiKeysLoadFailed: 'API कुंजियाँ लोड नहीं हो सकीं',
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -1644,6 +1653,63 @@ export default {
         scanTooltip:
           'अपने साथ मौजूद किसी का ग्रीटिंग QR कोड स्कैन करने के लिए कैमरा खोलें',
       },
+      apiAccess: {
+        /**
+         * Heading of the share page's section about API keys, which let the user's own programs read or write some of their wallets
+         */
+        title: 'API एक्सेस',
+        /**
+         * Shown under the heading of the API access section
+         */
+        description: 'बाहरी प्रोग्राम को naito Wallet से जुड़ने दें',
+        /**
+         * Label of the button that opens the page managing API keys
+         */
+        manage: 'API कुंजियाँ प्रबंधित करें',
+        /**
+         * Tooltip and accessible name of the switch left of the button managing API keys. The switch turns API access on for this device. Turning it on opens a modal explaining API access first. Turning it off revokes every key
+         */
+        enable: 'API एक्सेस चालू करें',
+      },
+    },
+    'share-api': {
+      /**
+       * Title of the page that manages API keys, which let a program of the user read or write some of their wallets
+       */
+      'share-api': 'API कुंजियाँ',
+      /**
+       * Shown under the title of the API keys page
+       */
+      description:
+        'सिर्फ़ उन्नत यूज़र के लिए। जिस भी बाहरी प्रोग्राम को आपके कुछ वॉलेट तक पहुँचना है, उसके लिए एक कुंजी बनाएँ। अपना डेटा सुरक्षित रखने के लिए अनइस्तेमाल कुंजी हटा दें',
+      /**
+       * Shown instead of the list of API keys when the user has none
+       */
+      empty: 'अभी कोई API कुंजी नहीं',
+      /**
+       * Label of the button that opens the modal creating an API key
+       */
+      create: 'API कुंजी बनाएँ',
+      /**
+       * Shown under an API key's name, with when a program last used it. {date} is a date and time
+       */
+      lastUsed: 'आख़िरी इस्तेमाल {date}',
+      /**
+       * Shown under an API key's name when no program used it yet
+       */
+      neverUsed: 'कभी इस्तेमाल नहीं हुई',
+      /**
+       * Warning on an API key that can no longer reach some of its wallets, because their key was replaced. Shown in place of when the key was last used
+       */
+      lost: 'कुछ वॉलेट अब उपलब्ध नहीं हैं। नई कुंजी बनाएँ',
+      /**
+       * Name shown for an API key whose details can't be decrypted, which only happens if the server tampered with them
+       */
+      unreadable: 'न पढ़ी जा सकने वाली कुंजी',
+      /**
+       * Label of the icon button that revokes an API key
+       */
+      revoke: 'निरस्त करें',
     },
     greeting: {
       /**
@@ -1948,6 +2014,11 @@ export default {
            * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
           title: 'पासवर्ड बदलने की पुष्टि करें',
+          /**
+           * Paragraph of the password change confirmation, shown when API access is on. The password change deletes every API key, because someone who knew the old password could have created one
+           */
+          apiKeys:
+            'आपकी API कुंजियाँ हटा दी जाती हैं, क्योंकि आपका पुराना पासवर्ड जानने वाला कोई भी उन्हें बना सकता था। बाद में साझा करें पेज से नई कुंजियाँ बनाएँ।',
           /**
            * Title of the same modal while the password changes and the wallets get new keys, which needs nothing from the user
            */
@@ -3598,6 +3669,70 @@ export default {
        */
       continue: 'जारी रखें',
     },
+    databaseRescueModal: {
+      /**
+       * Title of the modal shown when this device couldn't update its local database to the app's new version. The app can't be used until the user resets it
+       */
+      title: 'लोकल डेटा अपडेट नहीं हो सका',
+      /**
+       * Text of the modal shown when this device couldn't update its local database to the app's new version
+       */
+      description:
+        'यह डिवाइस अपना लोकल डेटा ऐप के इस वर्शन तक अपडेट नहीं कर सका। आपका डेटा सुरक्षित है, पर ऐप उसे तभी इस्तेमाल कर पाएगा जब आप उसे रीसेट करेंगे।',
+      /**
+       * Text of the modal shown when this device couldn't update its local database, saying what to do. The reset button stays disabled until the user downloaded the backup
+       */
+      steps:
+        'पहले बैकअप डाउनलोड करें, फिर रीसेट करें। सर्वर पर रखे वॉलेट दोबारा डाउनलोड होंगे, और जो वहाँ नहीं हैं, उन्हें बैकअप से रिस्टोर करने का विकल्प ऐप देगा। जो बदलाव अभी अपलोड नहीं हुए थे, वे सिर्फ़ बैकअप में हैं।',
+      /**
+       * Button downloading one export file per wallet, before the user resets the local data
+       */
+      backUp: 'बैकअप डाउनलोड करें',
+      /**
+       * Button deleting the local data that couldn't be updated, then reloading the app
+       */
+      reset: 'लोकल डेटा रीसेट करें',
+      /**
+       * Title of the error shown when the backup couldn't be made. The user can still reset
+       */
+      backupFailed: 'बैकअप नहीं बन सका',
+      /**
+       * Title of the error shown when the local data couldn't be deleted, usually because the app is open in another tab
+       */
+      resetFailed:
+        'रीसेट नहीं हो सका। ऐप के दूसरे टैब बंद करें और फिर कोशिश करें',
+    },
+    databaseRestoreModal: {
+      /**
+       * Title of the modal, or of the notification, shown after the local data was reset
+       */
+      title: 'लोकल डेटा रीसेट हो गया',
+      /**
+       * Text of the modal shown after the local data was reset, asking for the backup files to restore the wallets no account holds
+       */
+      description:
+        'रीसेट हो गया। सिर्फ़ इसी डिवाइस पर रहे वॉलेट रिस्टोर करने के लिए अपनी डाउनलोड की हुई बैकअप फ़ाइलें चुनें। सर्वर पर रखे वॉलेट अपने आप दोबारा डाउनलोड होंगे।',
+      /**
+       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       */
+      downloading: 'आपके वॉलेट सर्वर से दोबारा डाउनलोड हो रहे हैं।',
+      /**
+       * Button opening the file picker to choose the backup files
+       */
+      restore: 'बैकअप से रिस्टोर करें',
+      /**
+       * Button closing the modal without restoring anything. It doesn't show again
+       */
+      skip: 'छोड़ें',
+      /**
+       * Notification shown once the wallets were restored from the backup
+       */
+      restored: '{n} वॉलेट रिस्टोर हुआ | {n} वॉलेट रिस्टोर हुए',
+      /**
+       * Title of the error shown when restoring from the backup failed
+       */
+      failed: 'वॉलेट रिस्टोर नहीं हो सके',
+    },
     unsupportedDeviceModal: {
       /**
        * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
@@ -3849,12 +3984,12 @@ export default {
         unverified:
           'ऐसे व्यक्ति ने साझा किया है जिसे आपने सत्यापित नहीं किया। इस्तेमाल के लिए उनका ग्रीटिंग लिंक खोलें',
         /**
-         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
+         * Shown under the name of a wallet whose sharer replaced their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
          */
         unverifiedKnown:
-          'साझा करने वाले की कुंजियाँ बदल गई हैं। इस वॉलेट के लिए नए ग्रीटिंग लिंक से उनकी पहचान फिर सत्यापित करें',
+          'साझा करने वाले ने अपनी कुंजियाँ बदल ली हैं। इस वॉलेट के लिए नए ग्रीटिंग लिंक से उनकी पहचान फिर सत्यापित करें',
         /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because they replaced their own keys since it was shared with them
          */
         unreadable:
           'साझा करने वाले को एक और ग्रीटिंग लिंक भेजें, ताकि वे आपकी नई पहचान सत्यापित कर सकें',
@@ -4573,6 +4708,15 @@ export default {
        */
       addPeer: 'नया यूज़र सत्यापित करें',
       /**
+       * Button of the share modal that gives the wallet a new key, opening a modal where the owner confirms who keeps access. Used when an API key reaching the wallet leaked
+       */
+      rotate: 'कुंजी बदलें',
+      /**
+       * Tooltip of the button that gives the wallet a new key
+       */
+      rotateTooltip:
+        'वॉलेट को नई कुंजी दें, जैसे किसी API कुंजी के लीक होने पर',
+      /**
        * Button under the list of people the wallet is shared with, opening a form to share it with one more known user
        */
       add: 'ज्ञात यूज़र के साथ साझा करें',
@@ -4633,9 +4777,26 @@ export default {
        */
       titleRevoke: 'पहुँच हटाएँ',
       /**
-       * Title of the modal asking the owner of a wallet to confirm who keeps access when sharing it again with a known user whose keys changed, where the nickname of that known user is interpolated as {nickname}
+       * Title of the modal asking the owner of a wallet to confirm who keeps access when sharing it again with a known user who replaced their keys, where the nickname of that known user is interpolated as {nickname}
        */
       titleShare: '{nickname} के साथ फिर साझा करें',
+      /**
+       * Paragraph of the access modal opened by replacing a wallet's key, where the name of the wallet is interpolated as {name}
+       */
+      rotating:
+        '"{name}" को नई कुंजी मिलेगी, ताकि लीक हुई API कुंजी अब से आपके जोड़े डेटा को न पढ़ सके। इस तक पहुँचने वाली आपकी API कुंजियाँ इसकी पहुँच खो देंगी। जिन्हें आप अनचेक करेंगे उनकी पहुँच चली जाएगी।',
+      /**
+       * Title of the modal asking the owner of a wallet to confirm who keeps access when they give the wallet a new key, and label of its button that confirms it
+       */
+      rotate: 'कुंजी बदलें',
+      /**
+       * Tooltip of the button that confirms giving the wallet a new key
+       */
+      rotateTooltip: 'चेक किए हर व्यक्ति के लिए वॉलेट को नई कुंजी दें',
+      /**
+       * Title of the error notification shown when the wallet's key could not be replaced
+       */
+      failedRotate: 'कुंजी बदली नहीं जा सकी',
       /**
        * Paragraph of the access modal opened by revoking, explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
@@ -4647,10 +4808,10 @@ export default {
       revokingOne:
         '"{nickname}" की "{name}" तक पहुँच चली जाएगी, और उसे नई कुंजी मिलेगी। उनके डिवाइस पर पहले से मौजूद कॉपी उनके पास रहेगी और उन्हें आगे कोई बदलाव नहीं मिलेगा।',
       /**
-       * Paragraph of the access modal opened by sharing again with a known user whose keys changed since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
+       * Paragraph of the access modal opened by sharing again with a known user who replaced their keys since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
        */
       sharing:
-        '{nickname} की कुंजियाँ उनकी पिछली पहुँच के बाद बदल गई हैं, इसलिए "{name}" को नई कुंजी मिलेगी। जिन्हें आप अनचेक करेंगे उनकी इस तक पहुँच चली जाएगी।',
+        '{nickname} ने पिछली पहुँच के बाद अपनी कुंजियाँ बदल ली हैं, इसलिए "{name}" को नई कुंजी मिलेगी। जिन्हें आप अनचेक करेंगे उनकी इस तक पहुँच चली जाएगी।',
       /**
        * Paragraph of the access modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        *
@@ -4720,7 +4881,7 @@ export default {
     },
     shareKnownUser: {
       /**
-       * Shown under the name of a known user whose keys changed since the current user verified them
+       * Shown under the name of a known user who replaced their keys since the current user verified them
        */
       stale: 'आपके पिछले सत्यापन के बाद इस यूज़र की पहचान बदल गई है',
       /**
@@ -4752,7 +4913,7 @@ export default {
          */
         title: 'सत्यापन वर्शन',
         /**
-         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone whose keys changed. A link to the documentation follows
+         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone who replaced their keys. A link to the documentation follows
          */
         body: 'यह संख्या हर बार इस यूज़र को दोबारा सत्यापित करने पर बढ़ती है। कभी घटे तो उनके साथ साझा न करें, क्योंकि इसका मतलब कुछ गड़बड़ है।',
       },
@@ -6015,6 +6176,171 @@ export default {
        * Title of the error notification when the code could not be sent
        */
       failed: 'कोड नहीं भेजा जा सका',
+    },
+    shareApiAccessModal: {
+      /**
+       * Title of the modal that explains API keys before the user turns API access on
+       */
+      title: 'API एक्सेस',
+      /**
+       * Paragraph of the API access modal saying what an API key does
+       */
+      what: 'API एक्सेस से आप ऐसी API कुंजियाँ बना सकते हैं, जिनसे बाहरी प्रोग्राम naito Wallet से जुड़ सकते हैं।',
+      /**
+       * Paragraph of the API access modal saying that the key is shown once and is as sensitive as the wallets it reaches
+       */
+      secret:
+        'आपकी किसी भी API कुंजी को रखने वाला व्यक्ति आपके चुने वॉलेट पढ़ और बदल सकता है। इसलिए यह आपके पासवर्ड जितनी ही संवेदनशील है!',
+      /**
+       * Paragraph of the API access modal saying what revoking a key does, and that a wallet's key changing cuts the API key off it
+       */
+      revoke:
+        'API कुंजी निरस्त करने पर, आपका डेटा सुरक्षित रखने के लिए, उसकी पहुँच वाले आपके वॉलेट की कुंजियाँ बदल दी जाती हैं। किसी और कारण से वॉलेट की कुंजी बदलने पर आपकी API कुंजियाँ उसकी पहुँच खो देती हैं और आपको नई बनानी पड़ती हैं।',
+      /**
+       * Warning of the API access modal about wallets other users shared with the current user, whose keys only their owner can change
+       */
+      trust:
+        'अगर आपके साथ साझा किए वॉलेट तक पहुँचने वाली कोई API कुंजी लीक हो जाए, तो उसे निरस्त करें और मालिक से वॉलेट की साझा विंडो में "कुंजी बदलें" इस्तेमाल करने को कहें। वरना पुराना और आगे का डेटा जोखिम में है।',
+      /**
+       * Label of the button that closes the API access modal without turning API access on
+       */
+      leaveOff: 'बंद रखें',
+      /**
+       * Label of the button that turns API access on, in the API access modal
+       */
+      confirm: 'चालू करें',
+    },
+    apiKeyCreateModal: {
+      /**
+       * Warning in the modal creating an API key, against scammers asking for a key
+       */
+      warning:
+        'naito Wallet सपोर्ट आपसे कभी API कुंजी बनाने को नहीं कहेगा। कुंजी तभी बनाएँ जब आपको पता हो कि आप क्या कर रहे हैं। इसे किसी ऐसे व्यक्ति या प्रोग्राम को न दें जिस पर आपको भरोसा नहीं, क्योंकि इससे आपके चुने हर वॉलेट को देखा और शायद बदला भी जा सकता है।',
+      /**
+       * Title of the modal creating an API key
+       */
+      title: 'API कुंजी बनाएँ',
+      /**
+       * Label of the field naming an API key
+       */
+      name: 'नाम',
+      /**
+       * Hint under the field naming an API key
+       */
+      nameHint: 'सिर्फ़ आपको दिखता है, कुंजियाँ अलग पहचानने के लिए',
+      /**
+       * Heading of the list of wallets an API key can reach, in the modal creating one
+       */
+      wallets: 'वॉलेट',
+      /**
+       * Hint under the heading of the wallets an API key can reach. The access level of a wallet can't be higher than the user's own
+       */
+      walletsHint: 'चुनें कि कुंजी कौन से वॉलेट देख या संपादित कर सकती है',
+      /**
+       * Label of the button that creates the API key
+       */
+      create: 'बनाएँ',
+      /**
+       * Title of the error toast when creating an API key failed
+       */
+      failed: 'API कुंजी नहीं बन सकी',
+    },
+    apiKeyShownModal: {
+      /**
+       * Title of the modal showing a newly created API key
+       */
+      title: 'आपकी नई API कुंजी',
+      /**
+       * Paragraph of the modal showing a new API key, saying it is never shown again
+       */
+      once: 'इसे अभी कॉपी करें। बंद करने के बाद इसे दोबारा नहीं देखा जा सकता।',
+    },
+    apiKeyWalletBadge: {
+      /**
+       * Tooltip of the badge of a wallet an API key can read but not change, on the API keys page
+       */
+      read: 'यह कुंजी वॉलेट देख सकती है, बदल नहीं सकती',
+      /**
+       * Tooltip of the badge of a wallet an API key can read and change, on the API keys page
+       */
+      write: 'यह कुंजी वॉलेट देख और बदल सकती है',
+      /**
+       * Tooltip of the badge of a wallet an API key can no longer reach, because the wallet's key was replaced, on the API keys page
+       */
+      lostTooltip:
+        'वॉलेट की कुंजी बदलने पर इस कुंजी की उस तक पहुँच चली गई। दोबारा पहुँचने के लिए नई कुंजी बनाएँ',
+    },
+    apiKeyRevokeModal: {
+      /**
+       * Title of the modal revoking an API key
+       */
+      title: 'API कुंजी निरस्त करें',
+      /**
+       * Paragraph of the revoke modal saying what revoking does
+       */
+      warning: 'कुंजी तुरंत काम करना बंद कर देती है।',
+      /**
+       * Title of the revoke modal when the user turns API access off, which revokes every API key
+       */
+      allTitle: 'API एक्सेस बंद करें',
+      /**
+       * Paragraph of the revoke modal when the user turns API access off, saying that every API key is revoked
+       */
+      allWarning:
+        'आपकी सभी API कुंजियाँ निरस्त हो जाती हैं और तुरंत काम करना बंद कर देती हैं।',
+      /**
+       * Paragraph of the revoke modal introducing the list of wallets the user owns whose keys are replaced, so a copy of the API key can't open their new rows
+       */
+      rotates:
+        'हम इन वॉलेट की कुंजियाँ भी बदलते हैं, ताकि API कुंजी जानने वाला अब से आपके जोड़े डेटा को न पढ़ सके:',
+      /**
+       * Paragraph of the revoke modal for an account without paid time, which can't replace wallet keys. The key is only deleted
+       */
+      unpaid:
+        'बिना भुगतान वाले समय के हम उसकी पहुँच वाले वॉलेट की कुंजियाँ नहीं बदल सकते, इसलिए जिसने उसे कॉपी किया है वह नई पंक्तियाँ किसी और तरीक़े से पाकर पढ़ सकता है। हम सिर्फ़ कुंजी हटाते हैं।',
+      /**
+       * Paragraph of the revoke modal introducing the list of wallets others shared with the user, which the API key reached
+       */
+      shared:
+        'इन वॉलेट की कुंजियाँ सिर्फ़ इनके मालिक बदल सकते हैं। अगर API कुंजी लीक हुई हो, तो उनसे इनकी साझा विंडो में "कुंजी बदलें" इस्तेमाल करने को कहें:',
+      /**
+       * Shown in the revoke modal while the wallets are still loading
+       */
+      blockedSyncing: 'आपके वॉलेट लोड होने का इंतज़ार है…',
+      /**
+       * Shown in the revoke modal on a device that isn't trusted, which can't change wallet keys
+       */
+      blockedUntrusted:
+        'वॉलेट की कुंजियाँ बदलने के लिए भरोसेमंद डिवाइस चाहिए। कुंजी वहीं से निरस्त करें।',
+      /**
+       * Shown in the revoke modal while offline
+       */
+      blockedOffline: 'कुंजी निरस्त करने के लिए आपका ऑनलाइन होना ज़रूरी है।',
+      /**
+       * Shown in the revoke modal when one of the wallets is being rotated or can't be changed right now
+       */
+      blockedUnavailable:
+        'इनमें से एक वॉलेट अभी बदला नहीं जा सकता। उपलब्ध होने पर फिर कोशिश करें।',
+      /**
+       * Progress of the revoke modal while it changes a wallet's key. {name} is the wallet's name, {current} and {total} count the wallets
+       */
+      rotating: '{name} की कुंजी बदली जा रही है ({current}/{total})…',
+      /**
+       * Progress of the revoke modal while it deletes the API keys
+       */
+      deleting: 'कुंजियाँ हटाई जा रही हैं…',
+      /**
+       * Label of the button that revokes the API key
+       */
+      revoke: 'निरस्त करें',
+      /**
+       * Label of the button that revokes every API key and turns API access off
+       */
+      allRevoke: 'बंद करें',
+      /**
+       * Title of the error toast when revoking failed. Confirming again continues where it stopped
+       */
+      failed: 'API कुंजी निरस्त नहीं हो सकी',
     },
     settingsBackupModal: {
       android: {

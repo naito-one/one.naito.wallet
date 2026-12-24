@@ -2,12 +2,15 @@
 import * as schema from '~/db/schema'
 import { GREETING_NICKNAME_MAX_LENGTH } from '~/lib/crypto/greeting'
 import { greetingLink, lockedSession, loggedOut, session } from '~/lib/session'
+import { listApiKeys, type ApiKey } from '~/lib/apiKeys'
+import { preferences, setPreferences } from '~/lib/preferences'
 import { appOrigin } from '~/lib/origins'
 import { unpaid } from '~/lib/subscription'
 import { runAfterRedraw } from '~/utils'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
+const failed = useErrorToast()
 
 const openGreetingModal = ref(false)
 const openScanModal = ref(false)
@@ -35,6 +38,44 @@ const forgetting = ref<schema.KnownUser | null>(null)
  * The peer whose new keys the user just verified on the greeting page
  */
 const rekeying = ref<schema.KnownUser | null>(null)
+
+/**
+ * The user's API keys, null until loaded
+ */
+const apiKeys = ref<ApiKey[] | null>(null)
+const apiKeysFailed = ref(false)
+const explainingApi = ref(false)
+/**
+ * The keys being revoked by turning API access off
+ */
+const revokingApi = ref<ApiKey[] | null>(null)
+
+async function loadApiKeys() {
+  try {
+    apiKeys.value = await listApiKeys()
+  } catch (e) {
+    apiKeysFailed.value = true
+    failed(t('general.apiKeysLoadFailed'), e)
+  }
+}
+// opening the keys needs the unlocked session
+void until(session).toBeTruthy().then(loadApiKeys)
+
+// turning API access on goes through the modal explaining it, and turning it off revokes every key
+function onApiSwitch(value: boolean) {
+  if (value) {
+    explainingApi.value = true
+  } else if (apiKeys.value?.length) {
+    revokingApi.value = apiKeys.value
+  } else {
+    setPreferences({ apiAccess: false })
+  }
+}
+
+async function onApiRevoked() {
+  setPreferences({ apiAccess: false })
+  await loadApiKeys()
+}
 const verified = useRoute().query.verified
 if (typeof verified === 'string') {
   // checking a grant needs the unlocked keys
@@ -167,6 +208,39 @@ async function createLink() {
         </UButton>
       </UTooltip>
     </section>
+
+    <section class="mt-12 w-full">
+      <h2 class="text-center text-2xl">
+        {{ $t('pages.share.apiAccess.title') }}
+      </h2>
+      <h3 class="text-muted mt-2 mb-6 text-center text-lg">
+        {{ $t('pages.share.apiAccess.description') }}
+      </h3>
+      <div class="flex items-center gap-4">
+        <UTooltip arrow :text="$t('pages.share.apiAccess.enable')">
+          <USwitch
+            size="xl"
+            :aria-label="$t('pages.share.apiAccess.enable')"
+            :model-value="preferences.apiAccess"
+            :loading="apiKeys === null && !apiKeysFailed"
+            :disabled="apiKeysFailed || loggedOut"
+            @update:model-value="onApiSwitch"
+          />
+        </UTooltip>
+        <CountChip :count="apiKeys?.length ?? null" edge class="grow">
+          <UButton
+            :to="localePath('/share/api')"
+            leading-icon="material-symbols:webhook-rounded"
+            color="neutral"
+            variant="soft"
+            block
+            :disabled="!preferences.apiAccess"
+          >
+            {{ $t('pages.share.apiAccess.manage') }}
+          </UButton>
+        </CountChip>
+      </div>
+    </section>
   </div>
   <ShareGreetingModal :link="link" v-model="openGreetingModal" />
   <ShareScanModal v-model="openScanModal" />
@@ -175,6 +249,18 @@ async function createLink() {
     :items="items"
     :peers="peers"
     :loading="walletsLoading"
+  />
+  <ShareApiAccessModal
+    v-model:open="explainingApi"
+    @confirm="setPreferences({ apiAccess: true })"
+  />
+  <ApiKeyRevokeModal
+    v-model="revokingApi"
+    :items="items"
+    :loading="walletsLoading"
+    :peers="peers"
+    all
+    @revoked="onApiRevoked"
   />
   <ShareForgetModal
     v-model="forgetting"

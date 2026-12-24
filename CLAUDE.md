@@ -19,17 +19,17 @@ The README is the developer guide and is imported below; this file only adds wha
 
 ## Releasing
 
-The root `package.json`'s `version` is the single canonical version for the app — it ships as one Docker image, so neither the backend nor the frontend carries its own. To cut a release: rename `CHANGELOG.md`'s `[Unreleased]` heading to `[X.Y.Z] - YYYY-MM-DD`, bump the root `package.json` to match, start a fresh empty `[Unreleased]` above it, and push to `prod`.
+The root `package.json`'s `version` is the single canonical version for the app — it ships as one Docker image, so neither the backend nor the frontend carries its own. To cut a release: rename `CHANGELOG.md`'s `[Unreleased]` heading to `[X.Y.Z] - YYYY-MM-DD`, bump the root `package.json` to match, start a fresh empty `[Unreleased]` above it, run `pnpm db:release-fixture` in `frontend/` so the next release's migrations are tested against this one's data, and push to `prod`.
 
-`.github/workflows/build-push-deploy.yml`'s `release` job then reads that version's section verbatim (via `scripts/get-release-notes.mjs`) and publishes it as a GitHub Release, tagged `vX.Y.Z`. It fails loudly if the version was bumped but the changelog wasn't. The same push uploads the Play bundle to the production track as a draft and the iOS build to TestFlight. When a release for that version already exists, the Android and iOS builds and the release are all skipped, so redeploying `prod` without a version bump — a hotfix — is safe and creates nothing.
+`.github/workflows/build-push-deploy.yml`'s `release` job then reads that version's section verbatim (via `scripts/get-release-notes.mjs`) and publishes it as a GitHub Release, tagged `vX.Y.Z`. It fails loudly if the version was bumped but the changelog wasn't. The same push uploads the Play bundle to the production track as a draft, the iOS build to TestFlight, and the SDK to npm as a staged version, which you approve in the package's Staged Packages tab on npmjs.com. When a release for that version already exists, the Android and iOS builds and the release are all skipped, so redeploying `prod` without a version bump — a hotfix — is safe and creates nothing.
 
 ## Package managers differ per workspace
 
 - The repo root uses **pnpm** (`pnpm-lock.yaml`), for root-level tooling only: Prettier, husky and the pre-commit hook. It has no `pnpm-workspace.yaml` and doesn't install `backend/` or `frontend/`'s dependencies.
 - `backend/` uses **npm** (`package-lock.json`), because of an Encore bug that otherwise would make pnpm the choice there too.
-- `frontend/` uses **pnpm** (`pnpm-lock.yaml`, `pnpm-workspace.yaml`)
+- `frontend/` and `sdk/` use **pnpm** (`pnpm-lock.yaml`, `pnpm-workspace.yaml`)
 
-Never run `npm` in `frontend/` or the root, or `pnpm` in `backend/`.
+Never run `npm` in `frontend/`, `sdk/` or the root, or `pnpm` in `backend/`.
 
 ## Database migrations
 
@@ -91,6 +91,18 @@ The app never sets `op_time` and never talks to the sync engine directly: it wri
 ### Native binding pin
 
 `@rolldown/binding-linux-x64-gnu` is pinned as a plain **devDependency**, not an `optionalDependencies` entry. This is deliberate and load-bearing: pnpm's `minimumReleaseAge` policy combined with a known pnpm bug silently drops optional dependencies that fail the age check, which breaks `nuxt prepare` in CI with a "Cannot find native binding" error. Declaring it non-optional is the only fix that worked. It is also listed in `pnpm-workspace.yaml`'s `minimumReleaseAgeExclude`.
+
+## SDK
+
+Run from `sdk/`.
+
+| Command          | What it does                                                                                                    |
+| ---------------- | --------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`      | Vitest, against an in-memory PGlite and the frontend's `FakeServer`. About 15 s                                 |
+| `pnpm typecheck` | `tsc` over the SDK and every frontend file it compiles in                                                       |
+| `pnpm build`     | tsdown, into `dist/`. Check that `dist/index.mjs` imports nothing outside `dependencies` after adding an export |
+
+A change to a frontend file the SDK compiles in, such as the schema or a write function, needs `pnpm typecheck` and `pnpm test` here too.
 
 ## Formatting
 

@@ -17,6 +17,8 @@ vi.mock('@electric-sql/pglite/worker', () => ({
     create: async () => ({ onLeaderChange() {}, close: async () => {} }),
   },
 }))
+// the fake connection holds no database to check
+vi.mock('./migrated', () => ({ isMigrated: async () => true }))
 
 /**
  * Every database worker the page created

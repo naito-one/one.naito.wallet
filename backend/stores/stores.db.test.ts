@@ -288,12 +288,12 @@ describe('claimSubscription', () => {
   it('pays for uploads with store time alone, and for the later of web and store time', async () => {
     const userId = await fixtures.user({ paidUntil: inDays(-30) })
     const session = await fixtures.session(userId)
-    await expect(checkWriter(session)).rejects.toThrow()
+    await expect(checkWriter({ sessionId: session })).rejects.toThrow()
     const subscription = googleSubscription({ expiresAt: inDays(10) })
 
     await claimSubscription(userId, 'google', subscription.id)
 
-    await expect(checkWriter(session)).resolves.toBeUndefined()
+    await expect(checkWriter({ sessionId: session })).resolves.toBeUndefined()
     const webPaidUntil = inDays(100)
     await db
       .update(users)
@@ -310,7 +310,7 @@ describe('claimSubscription', () => {
 
     subscription.expiresAt = DateTime.utc().minus({ hours: 12 }).toJSDate()
     await claimSubscription(userId, 'google', subscription.id)
-    await expect(checkWriter(session)).resolves.toBeUndefined()
+    await expect(checkWriter({ sessionId: session })).resolves.toBeUndefined()
     // sharing and changing the password need paid time, without a grace period
     expect(
       (await findPayment(userId, db))!.paidUntil!.getTime(),
@@ -318,13 +318,13 @@ describe('claimSubscription', () => {
 
     subscription.expiresAt = inDays(-2)
     await claimSubscription(userId, 'google', subscription.id)
-    await expect(checkWriter(session)).rejects.toThrow()
+    await expect(checkWriter({ sessionId: session })).rejects.toThrow()
 
     await db
       .update(users)
       .set({ paidUntil: inDays(-2) })
       .where(eq(users.id, userId))
-    await expect(checkWriter(session)).resolves.toBeUndefined()
+    await expect(checkWriter({ sessionId: session })).resolves.toBeUndefined()
   })
 })
 

@@ -221,7 +221,7 @@ export const getPublishedKeys = api(
 /**
  * Change the password by replacing every key of the account (docs/security-whitepaper.md, Section 5.4)
  *
- * The grants, known users and import templates signed or sealed with the old keys are replaced too. Every other session is logged out
+ * The grants, known users and import templates signed or sealed with the old keys are replaced too. Every other session is logged out, and every API key deleted
  */
 export const replaceKeys = api(
   { expose: true, auth: true, method: 'PUT', path: '/api/users/current/keys' },

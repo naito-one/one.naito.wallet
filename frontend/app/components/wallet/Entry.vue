@@ -133,9 +133,9 @@ interface Action {
    */
   overflow?: boolean
   /**
-   * If given, displays a chip with the given text on the action
+   * Number shown in a chip on the action, hidden when zero or undefined
    */
-  chip?: string
+  chip?: number
   select: () => void
 }
 
@@ -170,9 +170,7 @@ const actions = computed<Action[]>(() => {
       // sharing needs an account
       visible: item.owner && Boolean(session.value),
       disabled: !canModify(item),
-      chip: item.issued.length
-        ? String(Math.min(99, item.issued.length))
-        : undefined,
+      chip: item.issued.length,
       select: () => emit('share'),
     },
     {
@@ -291,17 +289,10 @@ const menu = computed<DropdownMenuItem[]>(() =>
         </div>
       </template>
       <template v-else>
-        <UChip
+        <CountChip
           v-for="action of actions"
           :key="action.icon"
-          :text="action.chip"
-          :show="Boolean(action.chip)"
-          size="3xl"
-          inset
-          color="neutral"
-          :ui="{
-            base: 'size-5 -translate-x-1 translate-y-1 rtl:translate-x-1 rtl:left-0 rtl:right-[unset]! pointer-events-none',
-          }"
+          :count="action.chip"
         >
           <IconButton
             :label="action.text"
@@ -313,7 +304,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
             :icon="action.icon"
             @click="action.select()"
           />
-        </UChip>
+        </CountChip>
         <UDropdownMenu v-if="menu.length" arrow :items="menu">
           <IconButton
             :label="$t('general.more')"
@@ -328,7 +319,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
     </div>
     <!-- notes -->
     <div v-if="note" class="relative z-10 p-4 pt-0">
-      <UIcon :name="note.icon" class="me-2" />
+      <UIcon :name="note.icon" class="me-2 align-[-0.125em]" />
       <span> {{ note.text }}</span>
     </div>
   </li>

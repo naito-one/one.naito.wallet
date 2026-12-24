@@ -1,6 +1,6 @@
 name: Build frontend on pull request
 
-# Configures this workflow to run every time a pull request modifying files in frontend or shared is opened
+# Configures this workflow to run every time a pull request modifying files in frontend, shared or sdk is opened
 on:
   pull_request:
     types:
@@ -10,6 +10,7 @@ on:
     paths:
       - 'frontend/**/*'
       - 'shared/**/*'
+      - 'sdk/**/*'
 
 jobs:
   build-frontend:
@@ -27,6 +28,15 @@ jobs:
 
       - name: Run frontend tests
         run: cd frontend && pnpm test --run
+
+      # the SDK compiles the frontend's code, so a frontend change can break it
+      - name: Install SDK dependencies
+        uses: pnpm/setup@v2
+        with:
+          working-directory: sdk
+
+      - name: Test the SDK
+        run: cd sdk && pnpm test && pnpm typecheck
 
       - name: Generate frontend
         run: cd frontend && pnpm generate

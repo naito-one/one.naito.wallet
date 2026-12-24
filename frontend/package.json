@@ -12,6 +12,7 @@
     "db:client:migration:export": "tsx app/db/scripts/exportLocalDbMigrations.ts",
     "translations:extract": "tsx i18n/scripts/translations.ts extract",
     "translations:apply": "tsx i18n/scripts/translations.ts apply",
+    "db:release-fixture": "WRITE_RELEASE_FIXTURE=1 vitest run app/db/releaseFixture.test.ts -t 'writes the release fixture'",
     "db:migration:generate": "drizzle-kit generate && pnpm run db:client:migration:export"
   },
   "dependencies": {

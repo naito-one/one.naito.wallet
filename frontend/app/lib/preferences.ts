@@ -24,6 +24,10 @@ export interface Preferences {
    * Codes of the unreviewed locales whose translation notice was already shown
    */
   translationNoticeShown: string[]
+  /**
+   * True if the share page offers API keys, once the user read what they risk
+   */
+  apiAccess: boolean
 }
 
 const STORAGE_KEY = 'nt1:wallet:preferences'
@@ -33,6 +37,7 @@ const schema = z.object({
   hideAmounts: z.boolean().default(false),
   numberLocale: z.enum(['default', ...NUMBER_LOCALES]).default('default'),
   translationNoticeShown: z.array(z.string()).default([]),
+  apiAccess: z.boolean().default(false),
 })
 
 function defaults(): Preferences {
@@ -40,6 +45,7 @@ function defaults(): Preferences {
     hideAmounts: false,
     numberLocale: 'default',
     translationNoticeShown: [],
+    apiAccess: false,
   }
 }
 

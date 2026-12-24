@@ -105,6 +105,12 @@ export interface SyncEngineDeps {
    */
   keepEveryWallet: () => boolean
   /**
+   * True to open the user's stream. That stream carries the grants, and the grants decide which wallets we can open
+   *
+   * An API key has no user stream. It reaches a fixed set of wallets, and its hooks hold their keys before `start` returns
+   */
+  userStream: boolean
+  /**
    * First delay in ms before reconnecting a stream or running a failed pass again, doubled on every failure
    */
   retryDelay?: number
@@ -166,12 +172,12 @@ function sameItems(a: string[], b: string[]): boolean {
 }
 
 const QUEUED_QUERY =
-  'SELECT table_name, count(*)::int AS count FROM sync_outbox GROUP BY table_name'
+  'SELECT table_name, count(*)::int AS count FROM wallet.sync_outbox GROUP BY table_name'
 // every wallet the user holds or issued a grant on
 const EVERY_WALLET_QUERY =
-  'SELECT DISTINCT wallet_id FROM wallet_grants WHERE NOT deleted'
+  'SELECT DISTINCT wallet_id FROM wallet.wallet_grants WHERE NOT deleted'
 const ROTATIONS_QUERY =
-  'SELECT wallet_id, lease_id FROM wallet_rotations WHERE lease_id IS NOT NULL'
+  'SELECT wallet_id, lease_id FROM wallet.wallet_rotations WHERE lease_id IS NOT NULL'
 
 /**
  * Syncs the local database with the server. The app only writes to PGlite and says which wallets it shows
@@ -1067,7 +1073,9 @@ export class SyncEngine {
    */
   private async wanted(userId: string): Promise<Map<string, DomainType>> {
     // its grants decide which wallets we can open
-    const wanted = new Map<string, DomainType>([[userId, 'user']])
+    const wanted = new Map<string, DomainType>(
+      this.deps.userStream ? [[userId, 'user']] : [],
+    )
     for (const walletIds of this.demands.values()) {
       for (const walletId of walletIds) {
         wanted.set(walletId, 'wallet')
@@ -1583,10 +1591,14 @@ export class SyncEngine {
   }
 
   /**
-   * Returns true if the user's stream completed its initial sync, so we know every grant and the peers who issued them
+   * Returns true if the user's stream completed its initial sync, so we know every grant and the peers who issued them. Without a user stream, the hooks held every key once `start` returned
    */
   private grantIssuersComplete(): boolean {
-    return !!this.userId && this.connections.get(this.userId)?.status === 'live'
+    return (
+      !!this.userId &&
+      (!this.deps.userStream ||
+        this.connections.get(this.userId)?.status === 'live')
+    )
   }
 
   private onLive(connection: Connection, table: ClientSyncTable) {
@@ -1672,8 +1684,8 @@ export class SyncEngine {
     const pending = rows.reduce((sum, r) => sum + r.count, 0)
     // PGlite runs no autovacuum, and every boot loads the space uploaded changes left behind
     if (this.status.pending > 0 && pending === 0) {
-      this.track(this.deps.pg().query('VACUUM sync_outbox')).catch((err) =>
-        console.error('Failed to vacuum the outbox', err),
+      this.track(this.deps.pg().query('VACUUM wallet.sync_outbox')).catch(
+        (err) => console.error('Failed to vacuum the outbox', err),
       )
     }
     this.status.pending = pending

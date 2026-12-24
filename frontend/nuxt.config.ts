@@ -219,6 +219,7 @@ export default defineNuxtConfig({
         // 'material-symbols:left-panel-close-outline-rounded',
         // 'material-symbols:left-panel-open-outline-rounded',
         'material-symbols:add-rounded',
+        'material-symbols:autorenew-rounded',
         // 'material-symbols:refresh-rounded',
         'material-symbols:search-rounded',
         // 'material-symbols:stop-outline-rounded',
@@ -305,6 +306,7 @@ export default defineNuxtConfig({
         'material-symbols:event-upcoming-outline-rounded',
         'material-symbols:done-all-rounded',
         'material-symbols:contactless-outline-rounded',
+        'material-symbols:webhook-rounded',
         // dev only
         'material-symbols:data-object-rounded',
       ],

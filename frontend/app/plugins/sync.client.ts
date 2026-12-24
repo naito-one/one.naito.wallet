@@ -73,6 +73,7 @@ export default defineNuxtPlugin(async () => {
     probeSession: checkSession,
     // an untrusted device clears its database when the tab closes, so it keeps nothing offline
     keepEveryWallet: () => session.value?.trusted === true,
+    userStream: true,
   })
 
   const rotation = new KeyRotation({

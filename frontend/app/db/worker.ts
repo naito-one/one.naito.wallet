@@ -1,6 +1,5 @@
 import { PGlite } from '@electric-sql/pglite'
 import { worker } from '@electric-sql/pglite/worker'
-import { PgDialect } from 'drizzle-orm/pg-core/dialect'
 import { drizzle } from 'drizzle-orm/pglite'
 import {
   BOOT_REPORT,
@@ -11,7 +10,8 @@ import {
   type FlushScheduler,
 } from './flush'
 import { dropTemplateDatabases } from './compact'
-import migrations from './migrations/export.json'
+import { LEGACY_SETS, moveIntoWalletSchema } from './legacy'
+import { migrateFromLegacy } from './migrate'
 import { hasDatabase, skipUnchangedFlushes } from './idbfs'
 import { DATA_DIR_TARBALL, DB_NAME, INITDB_PARAMS } from './name'
 import * as schema from './schema'
@@ -47,6 +47,21 @@ async function fetchTarball(): Promise<Blob> {
   return new Blob([bytes], {
     type: gzipped ? 'application/gzip' : 'application/x-tar',
   })
+}
+
+/**
+ * Open the database again without migrating it, so the user can download a backup before resetting it
+ *
+ * The migrations ran in one transaction, so the data is as the last release left it. We never write it to disk again
+ */
+async function openForBackup(): Promise<PGlite> {
+  const pg = new PGlite(`idb://${DB_NAME}`, {
+    initDbStartParams: INITDB_PARAMS,
+  })
+  await pg.waitReady
+  pg.syncToFs = async () => {}
+  await moveIntoWalletSchema(pg)
+  return pg
 }
 
 // the database runs in the leader tab's worker, and other tabs send it their queries
@@ -86,13 +101,18 @@ worker({
     const db = drizzle(pg, { schema })
     const start = performance.now()
     try {
-      // @ts-ignore `session` exists on `db._`, but its typings miss it
-      await new PgDialect().migrate(migrations, db._.session, DB_NAME)
+      await migrateFromLegacy(db, LEGACY_SETS)
       console.info(
         `✅ Local database ready in ${Math.round(performance.now() - start)}ms`,
       )
     } catch (e) {
       console.error('❌ Local database schema migration failed', e)
+      // a flush still running would fail once the instance closes
+      await flushing?.drain()
+      flushing = undefined
+      // closing may hang on an instance that ran out of memory, so we don't wait for it
+      void pg.close().catch(() => {})
+      return await openForBackup()
     }
     // the next boot tries again
     await dropTemplateDatabases(pg).catch((e) =>

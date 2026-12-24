@@ -86,6 +86,11 @@ export default {
     rotationHeldElsewhere:
       'Une autre session modifie les clés de ce portefeuille',
     /**
+     * Shown when creating an API key from a device that hasn't yet received a wallet's new key, after the wallet's key changed on another device. Trying again a moment later works
+     */
+    apiKeyStaleGrant:
+      "La clé d'un portefeuille a changé et cet appareil n'est pas encore à jour. Réessayez dans un instant.",
+    /**
      * Shown when the password typed to unlock the session or to change the password is not the user's current password
      */
     wrongPassword: 'Mot de passe incorrect',
@@ -134,6 +139,10 @@ export default {
     unknown: 'Une erreur est survenue',
   },
   general: {
+    /**
+     * Title of the error toast when the API keys couldn't be loaded
+     */
+    apiKeysLoadFailed: "Impossible de charger les clés d'API",
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -1651,6 +1660,64 @@ export default {
         scanTooltip:
           "Ouvrir l'appareil photo pour scanner le QR code de salutation d'une personne qui est avec vous",
       },
+      apiAccess: {
+        /**
+         * Heading of the share page's section about API keys, which let the user's own programs read or write some of their wallets
+         */
+        title: 'Accès API',
+        /**
+         * Shown under the heading of the API access section
+         */
+        description:
+          'Laissez des programmes externes interagir avec naito Wallet',
+        /**
+         * Label of the button that opens the page managing API keys
+         */
+        manage: "Gérer les clés d'API",
+        /**
+         * Tooltip and accessible name of the switch left of the button managing API keys. The switch turns API access on for this device. Turning it on opens a modal explaining API access first. Turning it off revokes every key
+         */
+        enable: "Activer l'accès API",
+      },
+    },
+    'share-api': {
+      /**
+       * Title of the page that manages API keys, which let a program of the user read or write some of their wallets
+       */
+      'share-api': "Clés d'API",
+      /**
+       * Shown under the title of the API keys page
+       */
+      description:
+        'Réservé aux utilisateurs avancés. Créez une clé par programme externe qui doit accéder à certains de vos portefeuilles. Retirez toute clé inutilisée pour protéger vos données',
+      /**
+       * Shown instead of the list of API keys when the user has none
+       */
+      empty: "Aucune clé d'API pour l'instant",
+      /**
+       * Label of the button that opens the modal creating an API key
+       */
+      create: "Créer une clé d'API",
+      /**
+       * Shown under an API key's name, with when a program last used it. {date} is a date and time
+       */
+      lastUsed: 'Dernière utilisation : {date}',
+      /**
+       * Shown under an API key's name when no program used it yet
+       */
+      neverUsed: 'Jamais utilisée',
+      /**
+       * Warning on an API key that can no longer reach some of its wallets, because their key was replaced. Shown in place of when the key was last used
+       */
+      lost: 'Certains portefeuilles ne sont plus accessibles. Créez une nouvelle clé',
+      /**
+       * Name shown for an API key whose details can't be decrypted, which only happens if the server tampered with them
+       */
+      unreadable: 'Clé illisible',
+      /**
+       * Label of the icon button that revokes an API key
+       */
+      revoke: 'Révoquer',
     },
     greeting: {
       /**
@@ -1956,6 +2023,11 @@ export default {
            * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
           title: 'Confirmer le changement de mot de passe',
+          /**
+           * Paragraph of the password change confirmation, shown when API access is on. The password change deletes every API key, because someone who knew the old password could have created one
+           */
+          apiKeys:
+            "Vos clés d'API sont supprimées, car toute personne connaissant votre ancien mot de passe aurait pu en créer une. Créez-en de nouvelles ensuite depuis la page Partage.",
           /**
            * Title of the same modal while the password changes and the wallets get new keys, which needs nothing from the user
            */
@@ -3388,7 +3460,7 @@ export default {
       /**
        * Tooltip of the option opening a debt the wallet does not have yet, in the list of debts to pick from
        */
-      newDebtTooltip: 'Ouvrir une nouvelle dette et y lier cette entrée',
+      newDebtTooltip: 'Ouvrir une nouvelle dette et y lier cette opération',
       /**
        * Label of the button that links the record to a debt when it is already linked to a debt. The name of the debt's payee is interpolated as {name}
        */
@@ -3615,6 +3687,71 @@ export default {
        * Button of the modal that closes it, after which the browser may ask its question
        */
       continue: 'Continuer',
+    },
+    databaseRescueModal: {
+      /**
+       * Title of the modal shown when this device couldn't update its local database to the app's new version. The app can't be used until the user resets it
+       */
+      title: 'Mise à jour des données locales impossible',
+      /**
+       * Text of the modal shown when this device couldn't update its local database to the app's new version
+       */
+      description:
+        "Cet appareil n'a pas pu mettre à jour ses données locales pour cette version de l'application. Vos données sont toujours là, mais l'application ne peut pas les utiliser tant que vous ne les avez pas réinitialisées.",
+      /**
+       * Text of the modal shown when this device couldn't update its local database, saying what to do. The reset button stays disabled until the user downloaded the backup
+       */
+      steps:
+        "Téléchargez d'abord une sauvegarde, puis réinitialisez. Les portefeuilles stockés sur le serveur se téléchargeront à nouveau, et l'application vous propose de restaurer les autres depuis la sauvegarde. Les modifications pas encore envoyées ne figurent que dans la sauvegarde.",
+      /**
+       * Button downloading one export file per wallet, before the user resets the local data
+       */
+      backUp: 'Télécharger la sauvegarde',
+      /**
+       * Button deleting the local data that couldn't be updated, then reloading the app
+       */
+      reset: 'Réinitialiser les données locales',
+      /**
+       * Title of the error shown when the backup couldn't be made. The user can still reset
+       */
+      backupFailed: "La sauvegarde n'a pas pu être créée",
+      /**
+       * Title of the error shown when the local data couldn't be deleted, usually because the app is open in another tab
+       */
+      resetFailed:
+        "Réinitialisation impossible. Fermez les autres onglets de l'application et réessayez",
+    },
+    databaseRestoreModal: {
+      /**
+       * Title of the modal, or of the notification, shown after the local data was reset
+       */
+      title: 'Données locales réinitialisées',
+      /**
+       * Text of the modal shown after the local data was reset, asking for the backup files to restore the wallets no account holds
+       */
+      description:
+        "La réinitialisation a réussi. Choisissez les fichiers de sauvegarde que vous avez téléchargés pour restaurer les portefeuilles qui n'existaient que sur cet appareil. Les portefeuilles stockés sur le serveur se téléchargent à nouveau d'eux-mêmes.",
+      /**
+       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       */
+      downloading:
+        'Vos portefeuilles se téléchargent à nouveau depuis le serveur.',
+      /**
+       * Button opening the file picker to choose the backup files
+       */
+      restore: 'Restaurer depuis la sauvegarde',
+      /**
+       * Button closing the modal without restoring anything. It doesn't show again
+       */
+      skip: 'Passer',
+      /**
+       * Notification shown once the wallets were restored from the backup
+       */
+      restored: '{n} portefeuille restauré | {n} portefeuilles restaurés',
+      /**
+       * Title of the error shown when restoring from the backup failed
+       */
+      failed: "Les portefeuilles n'ont pas pu être restaurés",
     },
     unsupportedDeviceModal: {
       /**
@@ -3870,12 +4007,12 @@ export default {
         unverified:
           "Partagé par quelqu'un que vous n'avez pas vérifié. Ouvrez un lien de salutation de cette personne pour l'utiliser",
         /**
-         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
+         * Shown under the name of a wallet whose sharer replaced their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
          */
         unverifiedKnown:
-          'Les clés de la personne qui partage ont changé. Vérifiez à nouveau son identité avec un nouveau lien de salutation pour utiliser ce portefeuille',
+          'La personne qui partage a remplacé ses clés. Vérifiez à nouveau son identité avec un nouveau lien de salutation pour utiliser ce portefeuille',
         /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because they replaced their own keys since it was shared with them
          */
         unreadable:
           "Envoyez un autre lien de salutation à la personne qui partage pour qu'elle vérifie votre nouvelle identité",
@@ -4598,6 +4735,15 @@ export default {
        */
       addPeer: 'Vérifier un nouvel utilisateur',
       /**
+       * Button of the share modal that gives the wallet a new key, opening a modal where the owner confirms who keeps access. Used when an API key reaching the wallet leaked
+       */
+      rotate: 'Remplacer la clé',
+      /**
+       * Tooltip of the button that gives the wallet a new key
+       */
+      rotateTooltip:
+        "Donner une nouvelle clé au portefeuille, par exemple si une clé d'API qui y accédait a fuité",
+      /**
        * Button under the list of people the wallet is shared with, opening a form to share it with one more known user
        */
       add: 'Partager avec un utilisateur connu',
@@ -4659,9 +4805,27 @@ export default {
        */
       titleRevoke: "Révoquer l'accès",
       /**
-       * Title of the modal asking the owner of a wallet to confirm who keeps access when sharing it again with a known user whose keys changed, where the nickname of that known user is interpolated as {nickname}
+       * Title of the modal asking the owner of a wallet to confirm who keeps access when sharing it again with a known user who replaced their keys, where the nickname of that known user is interpolated as {nickname}
        */
       titleShare: 'Partager à nouveau avec {nickname}',
+      /**
+       * Paragraph of the access modal opened by replacing a wallet's key, where the name of the wallet is interpolated as {name}
+       */
+      rotating:
+        "\"{name}\" reçoit une nouvelle clé, afin qu'une clé d'API ayant fuité ne puisse pas lire ce que vous ajoutez désormais. Vos clés d'API qui y accédaient perdent cet accès. Toutes les personnes que vous décochez perdent l'accès.",
+      /**
+       * Title of the modal asking the owner of a wallet to confirm who keeps access when they give the wallet a new key, and label of its button that confirms it
+       */
+      rotate: 'Remplacer la clé',
+      /**
+       * Tooltip of the button that confirms giving the wallet a new key
+       */
+      rotateTooltip:
+        'Donner une nouvelle clé au portefeuille, pour toutes les personnes cochées',
+      /**
+       * Title of the error notification shown when the wallet's key could not be replaced
+       */
+      failedRotate: 'Échec du remplacement de la clé',
       /**
        * Paragraph of the access modal opened by revoking, explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
@@ -4673,10 +4837,10 @@ export default {
       revokingOne:
         '"{nickname}" perd l\'accès à "{name}", qui reçoit une nouvelle clé. La personne garde la copie déjà présente sur son appareil et ne reçoit plus de modifications.',
       /**
-       * Paragraph of the access modal opened by sharing again with a known user whose keys changed since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
+       * Paragraph of the access modal opened by sharing again with a known user who replaced their keys since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
        */
       sharing:
-        '{nickname} a changé ses clés depuis son dernier accès, "{name}" reçoit donc une nouvelle clé. Toutes les personnes que vous décochez perdent l\'accès.',
+        '{nickname} a remplacé ses clés depuis son dernier accès, "{name}" reçoit donc une nouvelle clé. Toutes les personnes que vous décochez perdent l\'accès.',
       /**
        * Paragraph of the access modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        *
@@ -4747,7 +4911,7 @@ export default {
     },
     shareKnownUser: {
       /**
-       * Shown under the name of a known user whose keys changed since the current user verified them
+       * Shown under the name of a known user who replaced their keys since the current user verified them
        */
       stale:
         "L'identité de cet utilisateur a changé depuis votre dernière vérification",
@@ -4781,7 +4945,7 @@ export default {
          */
         title: 'Version de vérification',
         /**
-         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone whose keys changed. A link to the documentation follows
+         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone who replaced their keys. A link to the documentation follows
          */
         body: "Ce numéro augmente chaque fois que vous vérifiez à nouveau cet utilisateur. Ne partagez pas avec lui s'il diminue un jour : cela signifie que quelque chose cloche.",
       },
@@ -6048,6 +6212,172 @@ export default {
        * Title of the error notification when the code could not be sent
        */
       failed: "Impossible d'envoyer le code",
+    },
+    shareApiAccessModal: {
+      /**
+       * Title of the modal that explains API keys before the user turns API access on
+       */
+      title: 'Accès API',
+      /**
+       * Paragraph of the API access modal saying what an API key does
+       */
+      what: "Avec l'accès API, vous pouvez créer des clés d'API qui permettent à des programmes externes d'interagir avec naito Wallet.",
+      /**
+       * Paragraph of the API access modal saying that the key is shown once and is as sensitive as the wallets it reaches
+       */
+      secret:
+        "Toute personne détenant une de vos clés d'API peut lire ou modifier les portefeuilles que vous avez sélectionnés. Elle est donc aussi sensible que votre mot de passe !",
+      /**
+       * Paragraph of the API access modal saying what revoking a key does, and that a wallet's key changing cuts the API key off it
+       */
+      revoke:
+        "Révoquer une clé d'API remplace les clés des portefeuilles que vous possédez et auxquels elle accédait, pour protéger vos données. Quand la clé d'un portefeuille change pour une autre raison, vos clés d'API perdent l'accès à ce portefeuille et vous devez en créer de nouvelles.",
+      /**
+       * Warning of the API access modal about wallets other users shared with the current user, whose keys only their owner can change
+       */
+      trust:
+        'Si une clé d\'API qui accède à un portefeuille partagé avec vous a fuité, révoquez-la et demandez au propriétaire d\'utiliser "Remplacer la clé" dans la fenêtre de partage du portefeuille. Sinon, les données passées et futures sont en danger.',
+      /**
+       * Label of the button that closes the API access modal without turning API access on
+       */
+      leaveOff: 'Laisser désactivé',
+      /**
+       * Label of the button that turns API access on, in the API access modal
+       */
+      confirm: 'Activer',
+    },
+    apiKeyCreateModal: {
+      /**
+       * Warning in the modal creating an API key, against scammers asking for a key
+       */
+      warning:
+        "Le support de naito Wallet ne vous demandera jamais de créer une clé d'API. N'en créez une que si vous savez ce que vous faites. Ne la donnez jamais à une personne ou un programme en qui vous n'avez pas confiance : elle peut consulter, et éventuellement modifier, tous les portefeuilles que vous avez sélectionnés.",
+      /**
+       * Title of the modal creating an API key
+       */
+      title: "Créer une clé d'API",
+      /**
+       * Label of the field naming an API key
+       */
+      name: 'Nom',
+      /**
+       * Hint under the field naming an API key
+       */
+      nameHint: 'Vous seul·e le voyez, pour distinguer vos clés',
+      /**
+       * Heading of the list of wallets an API key can reach, in the modal creating one
+       */
+      wallets: 'Portefeuilles',
+      /**
+       * Hint under the heading of the wallets an API key can reach. The access level of a wallet can't be higher than the user's own
+       */
+      walletsHint:
+        'Choisissez les portefeuilles que la clé peut consulter ou modifier',
+      /**
+       * Label of the button that creates the API key
+       */
+      create: 'Créer',
+      /**
+       * Title of the error toast when creating an API key failed
+       */
+      failed: "Impossible de créer la clé d'API",
+    },
+    apiKeyShownModal: {
+      /**
+       * Title of the modal showing a newly created API key
+       */
+      title: "Votre nouvelle clé d'API",
+      /**
+       * Paragraph of the modal showing a new API key, saying it is never shown again
+       */
+      once: "Copiez-la maintenant. Vous ne pourrez plus l'afficher une fois la fenêtre fermée.",
+    },
+    apiKeyWalletBadge: {
+      /**
+       * Tooltip of the badge of a wallet an API key can read but not change, on the API keys page
+       */
+      read: 'Cette clé peut consulter le portefeuille, mais pas le modifier',
+      /**
+       * Tooltip of the badge of a wallet an API key can read and change, on the API keys page
+       */
+      write: 'Cette clé peut consulter et modifier le portefeuille',
+      /**
+       * Tooltip of the badge of a wallet an API key can no longer reach, because the wallet's key was replaced, on the API keys page
+       */
+      lostTooltip:
+        'Cette clé a perdu le portefeuille quand sa clé a été remplacée. Créez une nouvelle clé pour y accéder à nouveau',
+    },
+    apiKeyRevokeModal: {
+      /**
+       * Title of the modal revoking an API key
+       */
+      title: "Révoquer la clé d'API",
+      /**
+       * Paragraph of the revoke modal saying what revoking does
+       */
+      warning: 'La clé cesse de fonctionner immédiatement.',
+      /**
+       * Title of the revoke modal when the user turns API access off, which revokes every API key
+       */
+      allTitle: "Désactiver l'accès API",
+      /**
+       * Paragraph of the revoke modal when the user turns API access off, saying that every API key is revoked
+       */
+      allWarning:
+        "Toutes vos clés d'API sont révoquées et cessent de fonctionner immédiatement.",
+      /**
+       * Paragraph of the revoke modal introducing the list of wallets the user owns whose keys are replaced, so a copy of the API key can't open their new rows
+       */
+      rotates:
+        "Nous remplaçons aussi les clés de ces portefeuilles, afin que quiconque connaissait la clé d'API ne puisse pas lire ce que vous ajoutez désormais :",
+      /**
+       * Paragraph of the revoke modal for an account without paid time, which can't replace wallet keys. The key is only deleted
+       */
+      unpaid:
+        "Sans temps payé, nous ne pouvons pas remplacer les clés des portefeuilles auxquels elle accédait : quiconque l'a copiée peut encore lire leurs nouvelles lignes s'il les obtient par un autre moyen. Nous ne faisons que supprimer la clé.",
+      /**
+       * Paragraph of the revoke modal introducing the list of wallets others shared with the user, which the API key reached
+       */
+      shared:
+        'Seuls leurs propriétaires peuvent remplacer les clés de ces portefeuilles. Si la clé d\'API a fuité, demandez-leur d\'utiliser "Remplacer la clé" dans la fenêtre de partage de :',
+      /**
+       * Shown in the revoke modal while the wallets are still loading
+       */
+      blockedSyncing: 'Chargement de vos portefeuilles…',
+      /**
+       * Shown in the revoke modal on a device that isn't trusted, which can't change wallet keys
+       */
+      blockedUntrusted:
+        "Changer les clés des portefeuilles exige un appareil de confiance. Révoquez la clé depuis l'un d'eux.",
+      /**
+       * Shown in the revoke modal while offline
+       */
+      blockedOffline: 'Vous devez être en ligne pour révoquer une clé.',
+      /**
+       * Shown in the revoke modal when one of the wallets is being rotated or can't be changed right now
+       */
+      blockedUnavailable:
+        "L'un de ces portefeuilles ne peut pas être modifié pour l'instant. Réessayez quand il sera disponible.",
+      /**
+       * Progress of the revoke modal while it changes a wallet's key. {name} is the wallet's name, {current} and {total} count the wallets
+       */
+      rotating: 'Changement de la clé de {name} ({current}/{total})…',
+      /**
+       * Progress of the revoke modal while it deletes the API keys
+       */
+      deleting: 'Suppression des clés…',
+      /**
+       * Label of the button that revokes the API key
+       */
+      revoke: 'Révoquer',
+      /**
+       * Label of the button that revokes every API key and turns API access off
+       */
+      allRevoke: 'Désactiver',
+      /**
+       * Title of the error toast when revoking failed. Confirming again continues where it stopped
+       */
+      failed: "Impossible de révoquer la clé d'API",
     },
     settingsBackupModal: {
       android: {

@@ -33,6 +33,15 @@ const dockItems: DockItem[] = [
     to: '/subscription',
   },
 ]
+
+const route = useRoute()
+
+// a sub page, such as /share/api, keeps its main page's entry highlighted
+function active(to: string) {
+  return to === '/'
+    ? route.path === '/'
+    : route.path === to || route.path.startsWith(`${to}/`)
+}
 </script>
 <template>
   <nav class="sticky bottom-0 flex w-full justify-center">
@@ -45,6 +54,7 @@ const dockItems: DockItem[] = [
           :label="$t(item.label)"
           class="group/nav flex h-full items-center justify-center"
           active-class="is-active"
+          :active="active(item.to)"
           :to="item.to"
         >
           <UIcon

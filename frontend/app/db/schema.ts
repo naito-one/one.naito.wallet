@@ -6,6 +6,11 @@ import type { TemplateMapping } from '../lib/import/templates'
 // `users` is never stored on the client, so user ids here are plain uuids
 // no constraint beyond primary keys, because a row can arrive before its parent or without it
 
+/**
+ * Postgres schema holding every table of the app, so a program sharing its database, such as through the SDK, keeps its own tables apart
+ */
+export const walletSchema = p.pgSchema('wallet')
+
 const defaultUuid = sql`uuidv4()`
 
 // 18 decimals cover the smallest unit of Ether, without float rounding. a currency's `decimals` only change how amounts are shown
@@ -45,7 +50,7 @@ const grantColumns = {
 /**
  * Stored like on the server, so we can verify the grant and unwrap its domain key. The unwrapped domain key is never stored
  */
-export const walletGrants = p.pgTable('wallet_grants', {
+export const walletGrants = walletSchema.table('wallet_grants', {
   id: p.uuid().primaryKey().default(defaultUuid),
   ...grantColumns,
   ...syncColumns,
@@ -56,7 +61,7 @@ export const walletGrants = p.pgTable('wallet_grants', {
  *
  * A copy, because a replayed row with a newer `opTime` can overwrite the grant in `wallet_grants`
  */
-export const keySources = p.pgTable('key_sources', {
+export const keySources = walletSchema.table('key_sources', {
   ...grantColumns,
   walletId: p.uuid('wallet_id').primaryKey(),
   // the id of the grant in `wallet_grants`
@@ -70,7 +75,7 @@ export const keySources = p.pgTable('key_sources', {
 /**
  * Verified peer of the owner (docs/security-whitepaper.md, Section 7.3). Sealed under a key derived from the owner's master key
  */
-export const knownUsers = p.pgTable('known_users', {
+export const knownUsers = walletSchema.table('known_users', {
   id: p.uuid().primaryKey().default(defaultUuid),
   ownerId: p.uuid('owner_id').notNull(),
   // the verified peer
@@ -93,7 +98,7 @@ export const knownUsers = p.pgTable('known_users', {
 /**
  * How the user read one bank's export, applied again to the next file with the same header (docs/architecture-verbose.md). Belongs to the user across their wallets, and is never shared
  */
-export const importTemplates = p.pgTable('import_templates', {
+export const importTemplates = walletSchema.table('import_templates', {
   id: p.uuid().primaryKey().default(defaultUuid),
   // null on a device without an account, until `claimLocalData` gives it to the account that logs in
   ownerId: p.uuid('owner_id'),
@@ -108,7 +113,7 @@ export const importTemplates = p.pgTable('import_templates', {
 /**
  * Tips the user closed, so no device shows them again. Belongs to the user across their wallets, and is never shared
  */
-export const seenTips = p.pgTable('seen_tips', {
+export const seenTips = walletSchema.table('seen_tips', {
   id: p.uuid().primaryKey().default(defaultUuid),
   // null on a device without an account, until `claimLocalData` gives it to the account that logs in
   ownerId: p.uuid('owner_id'),
@@ -117,7 +122,7 @@ export const seenTips = p.pgTable('seen_tips', {
   ...syncColumns,
 })
 
-export const wallets = p.pgTable('wallets', {
+export const wallets = walletSchema.table('wallets', {
   id: p.uuid().primaryKey().default(defaultUuid),
   name: p.text().notNull(),
   /**
@@ -149,7 +154,7 @@ export const wallets = p.pgTable('wallets', {
  *
  * Opening balances and corrections are records in the `adjustments` category
  */
-export const accounts = p.pgTable('accounts', {
+export const accounts = walletSchema.table('accounts', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p.uuid('wallet_id').notNull(),
   name: p.text().notNull(),
@@ -177,7 +182,7 @@ export const accounts = p.pgTable('accounts', {
 })
 
 // hierarchical through `categoryId`. a category with an unknown parent is a root
-export const categories = p.pgTable('categories', {
+export const categories = walletSchema.table('categories', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p.uuid('wallet_id').notNull(),
   categoryId: p.uuid('category_id'),
@@ -192,7 +197,7 @@ export const categories = p.pgTable('categories', {
   ...syncColumns,
 })
 
-export const labels = p.pgTable('labels', {
+export const labels = walletSchema.table('labels', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p.uuid('wallet_id').notNull(),
   name: p.text().notNull(),
@@ -206,7 +211,7 @@ export const labels = p.pgTable('labels', {
  *
  * `closed` is stored, because a debt can be closed with a remainder
  */
-export const debts = p.pgTable('debts', {
+export const debts = walletSchema.table('debts', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p.uuid('wallet_id').notNull(),
   payee: p.text().notNull(),
@@ -218,7 +223,7 @@ export const debts = p.pgTable('debts', {
 
 // occurrences are computed from `startDate` and `recurrenceRule`, never stored
 // a validated occurrence is a record with the id from `occurrenceId`
-export const planned = p.pgTable('planned', {
+export const planned = walletSchema.table('planned', {
   id: p.uuid().primaryKey().default(defaultUuid),
   accountId: p.uuid('account_id').notNull(),
   /**
@@ -263,7 +268,7 @@ export const planned = p.pgTable('planned', {
 
 // labels attached to a planned payment, many-to-many
 // sealed with an empty payload, which binds its references (docs/security-whitepaper.md, Section 6.3)
-export const plannedLabels = p.pgTable('planned_labels', {
+export const plannedLabels = walletSchema.table('planned_labels', {
   id: p.uuid().primaryKey().default(defaultUuid),
   plannedId: p.uuid('planned_id').notNull(),
   labelId: p.uuid('label_id').notNull(),
@@ -275,7 +280,7 @@ export const plannedLabels = p.pgTable('planned_labels', {
  *
  * One share per debt and planned payment
  */
-export const plannedShares = p.pgTable('planned_shares', {
+export const plannedShares = walletSchema.table('planned_shares', {
   id: p.uuid().primaryKey().default(defaultUuid),
   plannedId: p.uuid('planned_id').notNull(),
   debtId: p.uuid('debt_id').notNull(),
@@ -291,7 +296,7 @@ export const plannedShares = p.pgTable('planned_shares', {
  *
  * Restoring the occurrence soft deletes the row
  */
-export const plannedEntries = p.pgTable('planned_entries', {
+export const plannedEntries = walletSchema.table('planned_entries', {
   id: p.uuid().primaryKey().default(defaultUuid),
   plannedId: p.uuid('planned_id').notNull(),
   plannedDate: p.timestamp('planned_date', { withTimezone: true }).notNull(),
@@ -300,7 +305,7 @@ export const plannedEntries = p.pgTable('planned_entries', {
 
 // a transfer is a record in the `transfers` category, see `isTransfer`
 // a transfer between two accounts is two records referencing each other in `transferId`
-export const records = p.pgTable(
+export const records = walletSchema.table(
   'records',
   {
     id: p.uuid().primaryKey().default(defaultUuid),
@@ -343,7 +348,7 @@ export const records = p.pgTable(
 
 // labels attached to a record, many-to-many
 // sealed with an empty payload, which binds its references (docs/security-whitepaper.md, Section 6.3)
-export const recordLabels = p.pgTable('record_labels', {
+export const recordLabels = walletSchema.table('record_labels', {
   id: p.uuid().primaryKey().default(defaultUuid),
   recordId: p.uuid('record_id').notNull(),
   labelId: p.uuid('label_id').notNull(),
@@ -355,7 +360,7 @@ export const recordLabels = p.pgTable('record_labels', {
  *
  * Each occurrence of `recurrenceRule` from `startDate` starts a period, and the next occurrence ends it
  */
-export const budgets = p.pgTable('budgets', {
+export const budgets = walletSchema.table('budgets', {
   id: p.uuid().primaryKey().default(defaultUuid),
   walletId: p.uuid('wallet_id').notNull(),
   /**
@@ -397,7 +402,7 @@ export const budgets = p.pgTable('budgets', {
 
 // labels a budget matches, any one of them. many-to-many
 // sealed with an empty payload, which binds its references (docs/security-whitepaper.md, Section 6.3)
-export const budgetLabels = p.pgTable('budget_labels', {
+export const budgetLabels = walletSchema.table('budget_labels', {
   id: p.uuid().primaryKey().default(defaultUuid),
   budgetId: p.uuid('budget_id').notNull(),
   labelId: p.uuid('label_id').notNull(),
@@ -409,7 +414,7 @@ export const budgetLabels = p.pgTable('budget_labels', {
  *
  * The id derives from the budget's `idKey` and `from`, so two devices setting the amount of the same period write the same row
  */
-export const budgetAmounts = p.pgTable('budget_amounts', {
+export const budgetAmounts = walletSchema.table('budget_amounts', {
   id: p.uuid().primaryKey().default(defaultUuid),
   budgetId: p.uuid('budget_id').notNull(),
   from: p.timestamp({ withTimezone: true }).notNull(),
@@ -423,7 +428,7 @@ export const budgetAmounts = p.pgTable('budget_amounts', {
 /**
  * Local rows waiting to be uploaded. Filled by the `queue_upload` trigger. Never synced
  */
-export const syncOutbox = p.pgTable(
+export const syncOutbox = walletSchema.table(
   'sync_outbox',
   {
     tableName: p.text('table_name').notNull(),
@@ -437,7 +442,7 @@ export const syncOutbox = p.pgTable(
 /**
  * Wallets of made-up data the user opened to explore the app, at most one of each kind. They stay on this device: the `queue_upload` trigger queues none of their rows, nothing claims them and the sync engine opens no stream for them. Never synced
  */
-export const demoWallets = p.pgTable('demo_wallets', {
+export const demoWallets = walletSchema.table('demo_wallets', {
   walletId: p.uuid('wallet_id').primaryKey(),
   kind: p.text().$type<'personal' | 'business'>().notNull().unique(),
 })
@@ -445,7 +450,7 @@ export const demoWallets = p.pgTable('demo_wallets', {
 /**
  * Download progress of each table of each stream, sent in the handshake's `cursors` when the stream reconnects. Never synced
  */
-export const syncCursors = p.pgTable('sync_cursors', {
+export const syncCursors = walletSchema.table('sync_cursors', {
   // `${registration}:${domainId}`
   stream: p.text().primaryKey(),
   // the latest server `syncedAt` received, in the server's clock
@@ -457,7 +462,7 @@ export const syncCursors = p.pgTable('sync_cursors', {
 /**
  * Received rows that couldn't be opened yet, in the server's form. Retried when the keys change. Never synced
  */
-export const syncUndecoded = p.pgTable(
+export const syncUndecoded = walletSchema.table(
   'sync_undecoded',
   {
     // the registration name, as in `syncTables`
@@ -475,7 +480,7 @@ export const syncUndecoded = p.pgTable(
 /**
  * Domain key rotation this device started and hasn't completed (docs/security-whitepaper.md, Section 8.3). Never synced
  */
-export const keyRotations = p.pgTable('key_rotations', {
+export const keyRotations = walletSchema.table('key_rotations', {
   walletId: p.uuid('wallet_id').primaryKey(),
   // DOM_KEY_W', in plaintext like the wallet's rows it seals
   domainKey: bytea('domain_key').notNull(),
@@ -506,7 +511,7 @@ export const keyRotations = p.pgTable('key_rotations', {
  *
  * Not in `wallets`, because its triggers would interfere. The server can forge it, so it only decides what the interface offers and when we try the wallet's stream again (docs/security-whitepaper.md, Section 8.3)
  */
-export const walletRotations = p.pgTable('wallet_rotations', {
+export const walletRotations = walletSchema.table('wallet_rotations', {
   walletId: p.uuid('wallet_id').primaryKey(),
   /**
    * Lease of the rotation lock. A new one means another session took the lock. Null once the server reports no rotation

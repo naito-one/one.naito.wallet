@@ -21,7 +21,8 @@ import {
   walletGrants,
   wallets,
 } from '../db/schema'
-import { sHASH } from '../lib/crypto'
+import { findApiKey } from '../apiKeys/apiKeys.service'
+import { PRG, sHASH } from '../lib/crypto'
 import { GRACE_PERIOD, SALT_LENGTH } from '../lib/shared'
 import { checkCaller, checkWriter } from '../sessions/sessions.service'
 import { acceptWrites } from '../sync/engine'
@@ -99,7 +100,7 @@ function newKeys(authKey: string): AccountKeys {
 }
 
 /**
- * Create a user with a wallet shared with a peer, two known-users entries, two import templates of which one is deleted, and two seen tips of which one is deleted
+ * Create a user with a wallet shared with a peer, two known-users entries, two import templates of which one is deleted, two seen tips of which one is deleted, and an API key reaching the wallet
  */
 async function account() {
   const userId = await fixtures.user()
@@ -128,8 +129,11 @@ async function account() {
   const gone = await fixtures.importTemplate(userId, true)
   const tip = await fixtures.seenTip(userId)
   const shownAgain = await fixtures.seenTip(userId, true)
+  const apiKeyToken = PRG(32).toString('base64')
+  await fixtures.apiKey(userId, [{ walletId }], apiKeyToken)
   return {
     userId,
+    apiKeyToken,
     rows: {
       grants: [own, shared],
       knownUsers: [known, replaced],
@@ -213,6 +217,20 @@ describe('replaceKeys', () => {
         rekeyed({ ...rows, seenTips: rows.seenTips.slice(0, 1) }),
       ),
     ).rejects.toThrow(InvalidRowError)
+  })
+
+  it('deletes every API key of the user', async () => {
+    const { userId, apiKeyToken, rows } = await account()
+    const sessionId = await fixtures.session(userId)
+
+    await replaceKeys(
+      caller(userId, sessionId),
+      AUTH_KEY,
+      newKeys('next-auth-key'),
+      rekeyed(rows),
+    )
+
+    expect(await findApiKey(apiKeyToken)).toBeUndefined()
   })
 
   it("ends every session of the user except the caller's", async () => {
@@ -371,7 +389,8 @@ describe('replaceKeys', () => {
           ],
           createDrizzleSyncStore(tx),
           {
-            checkWriter: (executor) => checkWriter(otherId, executor),
+            checkWriter: (executor) =>
+              checkWriter({ sessionId: otherId }, executor),
             storageUsage,
           },
         ),
@@ -487,8 +506,10 @@ describe('openReadWindow', () => {
     expect(until!.getTime()).toBeGreaterThan(
       DateTime.utc().plus({ days: 13 }).toMillis(),
     )
-    await expect(checkCaller(sessionId)).resolves.toBeUndefined()
-    await expect(checkWriter(sessionId)).rejects.toThrow(AccountInactiveError)
+    await expect(checkCaller({ sessionId })).resolves.toBeUndefined()
+    await expect(checkWriter({ sessionId })).rejects.toThrow(
+      AccountInactiveError,
+    )
   })
 })
 
@@ -505,7 +526,7 @@ describe('endPaidTime', () => {
 
     expect(await endPaidTime(paid)).toBe(true)
 
-    await expect(checkCaller(paidSession)).rejects.toThrow(
+    await expect(checkCaller({ sessionId: paidSession })).rejects.toThrow(
       AccountSuspendedError,
     )
   })

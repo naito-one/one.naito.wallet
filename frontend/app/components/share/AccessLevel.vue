@@ -19,7 +19,6 @@ const { levels, levelOf } = useAccessLevels()
 
 const current = computed(() => levelOf({ accessLevel: level.value }))
 
-// one width for both levels, so changing the level doesn't move the row
 const look = computed(() =>
   props.iconOnly
     ? {
@@ -34,7 +33,7 @@ const look = computed(() =>
         },
         class: 'w-13',
       }
-    : { class: 'w-full sm:w-40' },
+    : { class: 'w-full sm:w-max' },
 )
 </script>
 
@@ -52,6 +51,20 @@ const look = computed(() =>
         v-bind="look"
       >
         <template v-if="iconOnly" #default>&#8203;</template>
+        <!-- every label takes the same cell, so the select is as wide as the longest one in every language and changing the level doesn't move the row -->
+        <template v-else #default>
+          <span class="grid">
+            <span
+              v-for="one of levels"
+              :key="one.value"
+              class="[grid-area:1/1]"
+              :class="{ invisible: one.value !== level }"
+              :aria-hidden="one.value !== level"
+            >
+              {{ one.label }}
+            </span>
+          </span>
+        </template>
       </TouchSelect>
     </div>
   </UTooltip>

@@ -11,6 +11,7 @@ import {
   sql,
 } from 'drizzle-orm'
 import type { PgliteDatabase } from 'drizzle-orm/pglite'
+import type { PgColumn } from 'drizzle-orm/pg-core'
 import * as schema from '../db/schema'
 import { buildConflictUpdateColumns } from '../lib/shared'
 import { tombstone } from './codec'
@@ -617,14 +618,25 @@ export function createLocalStore(db: LocalDb) {
 
     /**
      * Get the rows of `walletId` by table, in registry order, without deleted ones
+     *
+     * @param stored Returns true if the database holds the column. The backup reads a database from the last release, so some columns of this release may be missing. A table with none of its columns stored is left empty
      */
     async walletContents(
       walletId: string,
       executor: LocalDb | LocalTx = db,
+      stored: (column: PgColumn) => boolean = () => true,
     ): Promise<Map<ClientSyncTable, Row[]>> {
       const contents = new Map<ClientSyncTable, Row[]>()
       for (const table of tablesOf('wallet')) {
-        const columns = getTableColumns(table.table)
+        const columns = Object.fromEntries(
+          Object.entries(getTableColumns(table.table)).filter(([, column]) =>
+            stored(column),
+          ),
+        )
+        if (!columns.deleted) {
+          contents.set(table, [])
+          continue
+        }
         const rows = await table
           .joinDomain(executor.select(columns).from(table.table).$dynamic())
           .where(and(eq(table.wallet!, walletId), not(columns.deleted!)))

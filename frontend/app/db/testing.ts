@@ -3,9 +3,8 @@
 
 import { PGlite } from '@electric-sql/pglite'
 import { live, type PGliteWithLive } from '@electric-sql/pglite/live'
-import { PgDialect } from 'drizzle-orm/pg-core/dialect'
 import { drizzle } from 'drizzle-orm/pglite'
-import migrations from './migrations/export.json'
+import { migrate } from './migrate'
 import * as schema from './schema'
 import type { LocalDb } from './database'
 
@@ -37,13 +36,12 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     extensions: { live },
   })) as unknown as PGliteWithLive
   const db = drizzle(pg as unknown as PGlite, { schema })
-  // @ts-ignore same as app/db/database.ts
-  await new PgDialect().migrate(migrations, db._.session, 'test')
+  await migrate(db)
 
   const { rows } = await pg.query<{ tablename: string }>(
-    `SELECT tablename FROM pg_tables WHERE schemaname = 'public'`,
+    `SELECT tablename FROM pg_tables WHERE schemaname = 'wallet'`,
   )
-  const tables = rows.map((row) => `"${row.tablename}"`)
+  const tables = rows.map((row) => `wallet."${row.tablename}"`)
 
   return {
     pg,

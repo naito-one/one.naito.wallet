@@ -132,6 +132,10 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Only flagging a grant issued for a peer's old keys in the share modal**, after the owner verified the new keys. Until the owner noticed and shared again, everything they wrote stayed under the key the peer's old password opens. The greeting page sends the owner to the rekey modal instead.
 
+**Issuing an API key again**, replacing it with a new key reaching the same wallets, such as after one of them was rotated. Replacing the key deleted the old one without rotating its wallets, so a copy of the old key kept every domain key it had unwrapped and could read every row added afterwards. Only revoking deletes a key, and revoking rotates, so the user revokes the old key and creates a new one.
+
+**Keeping API keys across a password change**, with their records sealed again under the new `K_U`. Whoever had the old password could have created a key, which would keep reaching the wallets others shared with the user, since only their owners can rotate them. The user creates their keys again instead.
+
 **Putting the re-encrypted rows in the password-change request.** A wallet with years of history may exceed one transaction, and it would repeat the batching the streams already do.
 
 **A new endpoint the wallet list queries** for rotation state. It answers once, so the wallet stays stale until something asks again. **Making `wallet_rotations` a synced table** was rejected too: its rows carry the session id holding the lock, which never leaves the server today, and clearing the flag is a hard delete, which no notification or incremental sync carries.
@@ -413,6 +417,22 @@ Each entry names a design someone could reasonably reach for again, and says wha
 **Bundling a new database on the web.** The 4.5 MB tarball the apps load saves about 1.3 s and 370 MB of memory on a first boot, but on a slow connection downloading it costs more than running `initdb`. The apps bundle it, so it costs them nothing.
 
 **PGlite's OPFS storage in the apps.** It writes only what changed and keeps nothing in memory, where IndexedDB keeps the whole database there. On a Pixel 6a with 100,000 records, it opened no faster than IndexedDB, about 2 s either way, spent a tenth of the time flushing, and the WebView used about 550 MB instead of 700 MB. PGlite marks it experimental, and it broke once: a start inside a WebView short of memory created only part of its pool of file handles, and every later start failed with "No more file handles available in the pool" until its folder was deleted. Making IndexedDB's flushes cheaper closed most of the gap. A native plugin storing the files in the app's folder adds nothing over OPFS, which already does, and PGlite's synchronous file calls can't go through Capacitor's asynchronous bridge.
+
+**Removing a legacy set of migrations once old installs have updated**, with a screen offering to export and reset on a device that still holds it. We can't know when the last one updated, and importing the export back duplicates every wallet the account still holds, since the importer gives each row a new id. A set costs about 20 kB, downloaded only by a device that still records it.
+
+**A raw dump of every table as the backup before a reset.** It reads any schema, but the app can't import it, and a user would have to hand all their data to support for it to be of any use. The backup is the app's own export, read from the columns the database holds.
+
+**Try again after a failed migration.** It runs in one transaction, so the second attempt fails the same way on the same device.
+
+### API keys and the SDK
+
+**An SDK with a schema and functions of its own**, wrapping the app's, so the app could change without breaking programs. It would double every table and every write path, for few programs. The SDK exports the app's schema and write functions as they are, and every change to them is listed as a breaking change of the SDK.
+
+**A write-only mode** whose cursors start at the current time, so a connector downloads nothing old. The local triggers find a row's wallet through its parent, such as a record's account, so a record can't even be queued without its account stored. A connector keeps its replica in a PGlite database of its own instead, and each run downloads only what changed.
+
+**Several wallets open in one process.** The domain keys live in a module-wide keyring that the codec reads, which the app needs only once. Making it per instance would thread it through every seal and open for a case a second process covers.
+
+**Compacting the local migrations by copying the data into a new database**, the way a PGlite upgrade does. Every device would export and import all its rows on the boot after the update, and a `pgDump` leaves its session read-only, so the database couldn't be migrated after it. Recording the new migrations an old database already matches as applied costs one transaction.
 
 ### Hosting
 

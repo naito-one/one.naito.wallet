@@ -32,6 +32,7 @@ const BROWSER = typeof globalThis === "object" && ("window" in globalThis);
  * Client is an API client for the h8vcc Encore application.
  */
 export default class Client {
+    public readonly apiKeys: apiKeys.ServiceClient
     public readonly deposits: deposits.ServiceClient
     public readonly health: health.ServiceClient
     public readonly invites: invites.ServiceClient
@@ -56,6 +57,7 @@ export default class Client {
         this.target = target
         this.options = options ?? {}
         const base = new BaseClient(this.target, this.options)
+        this.apiKeys = new apiKeys.ServiceClient(base)
         this.deposits = new deposits.ServiceClient(base)
         this.health = new health.ServiceClient(base)
         this.invites = new invites.ServiceClient(base)
@@ -101,6 +103,149 @@ export interface ClientOptions {
      * a function which returns a new object for each request.
      */
     auth?: auth.AuthParams | AuthDataGenerator
+}
+
+/**
+ * API keys, which give a program access to some of a user's wallets under a secret of its own (docs/security-whitepaper.md, Section 8.4): creating, listing and deleting them, and the wallets a key reaches
+ */
+export namespace apiKeys {
+    export type AccessLevel = "read" | "write"
+
+    /**
+     * An API key as its user's app lists it
+     */
+    export interface ApiKeyInfo {
+        id: string
+        /**
+         * SymEnc(K_U, JSON{name, hint, createdAt}), base64
+         */
+        payload: string
+
+        cipherSuite: string
+        lastUsedAt: string | null
+        wallets: {
+            walletId: string
+            accessLevel: AccessLevel
+            /**
+             * True once the key lost its copy of the wallet's domain key, after a rotation or when the user lost the wallet
+             */
+            lost: boolean
+        }[]
+    }
+
+    export interface CurrentResponse {
+        /**
+         * The user who created the key
+         */
+        userId: string
+
+        /**
+         * The key's id, which its copies of the domain keys are bound to
+         */
+        keyId: string
+
+        wallets: KeyWallet[]
+    }
+
+    /**
+     * A wallet an API key reaches, with the key's copy of its domain key
+     */
+    export interface KeyWallet {
+        walletId: string
+        /**
+         * SymEnc(K_wrap, DOM_KEY_W, JSON{walletId, keyId}), base64
+         */
+        encDomainKey: string
+
+        accessLevel: AccessLevel
+        /**
+         * The wallet's row, as the `wallets` stream sends it
+         */
+        wallet: sync.Row
+    }
+
+    export interface ListResponse {
+        keys: ApiKeyInfo[]
+    }
+
+    /**
+     * An API key as its user's client creates it (docs/security-whitepaper.md, Section 8.4)
+     */
+    export interface NewApiKey {
+        /**
+         * Drawn by the client, which binds it into each wrapped domain key
+         */
+        id: string
+
+        /**
+         * HASH(K_API), base64
+         */
+        keyHash: string
+
+        /**
+         * SymEnc(K_U, JSON{name, hint, createdAt}), base64
+         */
+        payload: string
+
+        cipherSuite: string
+        wallets: {
+            walletId: string
+            /**
+             * SymEnc(K_wrap, DOM_KEY_W, JSON{walletId, keyId}), base64
+             */
+            encDomainKey: string
+
+            accessLevel: AccessLevel
+            /**
+             * `granted_at` of the user's grant the client unwrapped the domain key from, in ISO 8601
+             */
+            grantedAt: string
+        }[]
+    }
+
+    export class ServiceClient {
+        private baseClient: BaseClient
+
+        constructor(baseClient: BaseClient) {
+            this.baseClient = baseClient
+            this.create = this.create.bind(this)
+            this.current = this.current.bind(this)
+            this.list = this.list.bind(this)
+            this.remove = this.remove.bind(this)
+        }
+
+        /**
+         * Store a new API key of the caller
+         */
+        public async create(params: NewApiKey): Promise<void> {
+            await this.baseClient.callTypedAPI("POST", `/api/api-keys`, JSON.stringify(params))
+        }
+
+        /**
+         * Get the wallets the calling API key reaches, each with the key's copy of its domain key
+         */
+        public async current(): Promise<CurrentResponse> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/api-keys/current`)
+            return await resp.json() as CurrentResponse
+        }
+
+        /**
+         * List the caller's API keys
+         */
+        public async list(): Promise<ListResponse> {
+            // Now make the actual call to the API
+            const resp = await this.baseClient.callTypedAPI("GET", `/api/api-keys`)
+            return await resp.json() as ListResponse
+        }
+
+        /**
+         * Delete one of the caller's API keys. The client rotates the wallets the key reached first
+         */
+        public async remove(id: string): Promise<void> {
+            await this.baseClient.callTypedAPI("DELETE", `/api/api-keys/${encodeURIComponent(id)}`)
+        }
+    }
 }
 
 /**
@@ -1111,7 +1256,7 @@ export namespace users {
         /**
          * Change the password by replacing every key of the account (docs/security-whitepaper.md, Section 5.4)
          * 
-         * The grants, known users and import templates signed or sealed with the old keys are replaced too. Every other session is logged out
+         * The grants, known users and import templates signed or sealed with the old keys are replaced too. Every other session is logged out, and every API key deleted
          */
         public async replaceKeys(params: ReplaceKeysParams): Promise<void> {
             await this.baseClient.callTypedAPI("PUT", `/api/users/current/keys`, JSON.stringify(params))

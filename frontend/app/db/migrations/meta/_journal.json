@@ -5,36 +5,15 @@
     {
       "idx": 0,
       "version": "7",
-      "when": 1797110292082,
-      "tag": "0000_unusual_lockjaw",
+      "when": 1798060542108,
+      "tag": "0000_stale_mulholland_black",
       "breakpoints": true
     },
     {
       "idx": 1,
       "version": "7",
-      "when": 1797110292457,
+      "when": 1798060542614,
       "tag": "0001_triggers",
-      "breakpoints": true
-    },
-    {
-      "idx": 2,
-      "version": "7",
-      "when": 1797792036938,
-      "tag": "0002_medical_malice",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1797879942143,
-      "tag": "0003_flimsy_proudstar",
-      "breakpoints": true
-    },
-    {
-      "idx": 4,
-      "version": "7",
-      "when": 1797879945458,
-      "tag": "0004_demo_wallets_stay_local",
       "breakpoints": true
     }
   ]

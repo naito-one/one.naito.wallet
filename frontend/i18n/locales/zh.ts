@@ -84,6 +84,10 @@ export default {
      */
     rotationHeldElsewhere: '另一个会话正在更换此钱包的密钥',
     /**
+     * Shown when creating an API key from a device that hasn't yet received a wallet's new key, after the wallet's key changed on another device. Trying again a moment later works
+     */
+    apiKeyStaleGrant: '某个钱包的密钥已更改，此设备仍在同步。请稍后再试。',
+    /**
      * Shown when the password typed to unlock the session or to change the password is not the user's current password
      */
     wrongPassword: '密码错误',
@@ -127,6 +131,10 @@ export default {
     unknown: '出了点问题',
   },
   general: {
+    /**
+     * Title of the error toast when the API keys couldn't be loaded
+     */
+    apiKeysLoadFailed: '无法加载 API 密钥',
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -1617,6 +1625,63 @@ export default {
          */
         scanTooltip: '打开相机，扫描身边之人的问候二维码',
       },
+      apiAccess: {
+        /**
+         * Heading of the share page's section about API keys, which let the user's own programs read or write some of their wallets
+         */
+        title: 'API 访问',
+        /**
+         * Shown under the heading of the API access section
+         */
+        description: '让外部程序与 naito Wallet 交互',
+        /**
+         * Label of the button that opens the page managing API keys
+         */
+        manage: '管理 API 密钥',
+        /**
+         * Tooltip and accessible name of the switch left of the button managing API keys. The switch turns API access on for this device. Turning it on opens a modal explaining API access first. Turning it off revokes every key
+         */
+        enable: '启用 API 访问',
+      },
+    },
+    'share-api': {
+      /**
+       * Title of the page that manages API keys, which let a program of the user read or write some of their wallets
+       */
+      'share-api': 'API 密钥',
+      /**
+       * Shown under the title of the API keys page
+       */
+      description:
+        '仅限高级用户。为每个需要访问您部分钱包的外部程序创建一个密钥。请移除不再使用的密钥，以保护您的数据安全',
+      /**
+       * Shown instead of the list of API keys when the user has none
+       */
+      empty: '还没有 API 密钥',
+      /**
+       * Label of the button that opens the modal creating an API key
+       */
+      create: '创建 API 密钥',
+      /**
+       * Shown under an API key's name, with when a program last used it. {date} is a date and time
+       */
+      lastUsed: '上次使用：{date}',
+      /**
+       * Shown under an API key's name when no program used it yet
+       */
+      neverUsed: '从未使用',
+      /**
+       * Warning on an API key that can no longer reach some of its wallets, because their key was replaced. Shown in place of when the key was last used
+       */
+      lost: '部分钱包已无法访问。请创建新密钥',
+      /**
+       * Name shown for an API key whose details can't be decrypted, which only happens if the server tampered with them
+       */
+      unreadable: '无法读取的密钥',
+      /**
+       * Label of the icon button that revokes an API key
+       */
+      revoke: '撤销',
     },
     greeting: {
       /**
@@ -1912,6 +1977,11 @@ export default {
            * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
           title: '确认更改密码',
+          /**
+           * Paragraph of the password change confirmation, shown when API access is on. The password change deletes every API key, because someone who knew the old password could have created one
+           */
+          apiKeys:
+            '您的 API 密钥将被删除，因为任何知道旧密码的人都可能创建过密钥。之后请在“共享”页面创建新密钥。',
           /**
            * Title of the same modal while the password changes and the wallets get new keys, which needs nothing from the user
            */
@@ -3546,6 +3616,69 @@ export default {
        */
       continue: '继续',
     },
+    databaseRescueModal: {
+      /**
+       * Title of the modal shown when this device couldn't update its local database to the app's new version. The app can't be used until the user resets it
+       */
+      title: '无法更新本地数据',
+      /**
+       * Text of the modal shown when this device couldn't update its local database to the app's new version
+       */
+      description:
+        '此设备无法将本地数据更新到当前版本的应用。您的数据仍在，但重置之前应用无法使用它。',
+      /**
+       * Text of the modal shown when this device couldn't update its local database, saying what to do. The reset button stays disabled until the user downloaded the backup
+       */
+      steps:
+        '请先下载备份，再重置。服务器上存储的钱包会重新下载，不在服务器上的钱包可由应用从备份中恢复。尚未上传的更改只存在于备份中。',
+      /**
+       * Button downloading one export file per wallet, before the user resets the local data
+       */
+      backUp: '下载备份',
+      /**
+       * Button deleting the local data that couldn't be updated, then reloading the app
+       */
+      reset: '重置本地数据',
+      /**
+       * Title of the error shown when the backup couldn't be made. The user can still reset
+       */
+      backupFailed: '无法创建备份',
+      /**
+       * Title of the error shown when the local data couldn't be deleted, usually because the app is open in another tab
+       */
+      resetFailed: '无法重置。请关闭应用的其他标签页后重试',
+    },
+    databaseRestoreModal: {
+      /**
+       * Title of the modal, or of the notification, shown after the local data was reset
+       */
+      title: '本地数据已重置',
+      /**
+       * Text of the modal shown after the local data was reset, asking for the backup files to restore the wallets no account holds
+       */
+      description:
+        '重置成功。请选择您下载的备份文件，以恢复仅存在于此设备上的钱包。服务器上存储的钱包会自动重新下载。',
+      /**
+       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       */
+      downloading: '您的钱包正在从服务器重新下载。',
+      /**
+       * Button opening the file picker to choose the backup files
+       */
+      restore: '从备份恢复',
+      /**
+       * Button closing the modal without restoring anything. It doesn't show again
+       */
+      skip: '跳过',
+      /**
+       * Notification shown once the wallets were restored from the backup
+       */
+      restored: '已恢复 {n} 个钱包',
+      /**
+       * Title of the error shown when restoring from the backup failed
+       */
+      failed: '无法恢复钱包',
+    },
     unsupportedDeviceModal: {
       /**
        * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
@@ -3790,12 +3923,12 @@ export default {
          */
         unverified: '由您尚未验证的人共享。请打开对方的问候链接后再使用',
         /**
-         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
+         * Shown under the name of a wallet whose sharer replaced their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
          */
         unverifiedKnown:
-          '共享者的密钥已更改。请通过新的问候链接重新验证其身份后再使用此钱包',
+          '共享者的密钥已更换。请通过新的问候链接重新验证其身份后再使用此钱包',
         /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because they replaced their own keys since it was shared with them
          */
         unreadable: '请再向共享者发送一个问候链接，以便对方验证您的新身份',
       },
@@ -4501,6 +4634,14 @@ export default {
        */
       addPeer: '验证新用户',
       /**
+       * Button of the share modal that gives the wallet a new key, opening a modal where the owner confirms who keeps access. Used when an API key reaching the wallet leaked
+       */
+      rotate: '更换密钥',
+      /**
+       * Tooltip of the button that gives the wallet a new key
+       */
+      rotateTooltip: '为钱包换上新密钥，例如在可访问它的 API 密钥泄露之后',
+      /**
        * Button under the list of people the wallet is shared with, opening a form to share it with one more known user
        */
       add: '与已知用户共享',
@@ -4561,9 +4702,26 @@ export default {
        */
       titleRevoke: '撤销访问权',
       /**
-       * Title of the modal asking the owner of a wallet to confirm who keeps access when sharing it again with a known user whose keys changed, where the nickname of that known user is interpolated as {nickname}
+       * Title of the modal asking the owner of a wallet to confirm who keeps access when sharing it again with a known user who replaced their keys, where the nickname of that known user is interpolated as {nickname}
        */
       titleShare: '再次与 {nickname} 共享',
+      /**
+       * Paragraph of the access modal opened by replacing a wallet's key, where the name of the wallet is interpolated as {name}
+       */
+      rotating:
+        '“{name}”将换上新密钥，这样泄露的 API 密钥就无法读取您之后添加的内容。可访问它的 API 密钥将失去访问权。您取消勾选的每个人也会失去访问权。',
+      /**
+       * Title of the modal asking the owner of a wallet to confirm who keeps access when they give the wallet a new key, and label of its button that confirms it
+       */
+      rotate: '更换密钥',
+      /**
+       * Tooltip of the button that confirms giving the wallet a new key
+       */
+      rotateTooltip: '为所有已勾选的人换上新的钱包密钥',
+      /**
+       * Title of the error notification shown when the wallet's key could not be replaced
+       */
+      failedRotate: '更换密钥失败',
       /**
        * Paragraph of the access modal opened by revoking, explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
@@ -4575,10 +4733,10 @@ export default {
       revokingOne:
         '“{nickname}”将失去对“{name}”的访问权，后者会换上新密钥。对方保留设备上已有的副本，但不再收到任何更改。',
       /**
-       * Paragraph of the access modal opened by sharing again with a known user whose keys changed since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
+       * Paragraph of the access modal opened by sharing again with a known user who replaced their keys since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
        */
       sharing:
-        '自上次获得访问权以来，{nickname} 的密钥已更改，因此“{name}”会换上新密钥。您取消勾选的每个人都会失去访问权。',
+        '自上次获得访问权以来，{nickname} 已更换密钥，因此“{name}”会换上新密钥。您取消勾选的每个人都会失去访问权。',
       /**
        * Paragraph of the access modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        *
@@ -4646,7 +4804,7 @@ export default {
     },
     shareKnownUser: {
       /**
-       * Shown under the name of a known user whose keys changed since the current user verified them
+       * Shown under the name of a known user who replaced their keys since the current user verified them
        */
       stale: '自您上次验证以来，此用户的身份已更改',
       /**
@@ -4676,7 +4834,7 @@ export default {
          */
         title: '验证版本',
         /**
-         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone whose keys changed. A link to the documentation follows
+         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone who replaced their keys. A link to the documentation follows
          */
         body: '每次重新验证此用户，该数字都会递增。如果它减小，说明有问题，请不要再与其共享。',
       },
@@ -5920,6 +6078,169 @@ export default {
        * Title of the error notification when the code could not be sent
        */
       failed: '无法发送代码',
+    },
+    shareApiAccessModal: {
+      /**
+       * Title of the modal that explains API keys before the user turns API access on
+       */
+      title: 'API 访问',
+      /**
+       * Paragraph of the API access modal saying what an API key does
+       */
+      what: '启用 API 访问后，您可以创建 API 密钥，让外部程序与 naito Wallet 交互。',
+      /**
+       * Paragraph of the API access modal saying that the key is shown once and is as sensitive as the wallets it reaches
+       */
+      secret:
+        '任何持有您 API 密钥的人都可以读取或写入您所选的钱包，因此它和您的密码一样敏感！',
+      /**
+       * Paragraph of the API access modal saying what revoking a key does, and that a wallet's key changing cuts the API key off it
+       */
+      revoke:
+        '撤销 API 密钥时，会更换它可访问的、由您拥有的钱包的密钥，以保护您的数据。钱包的密钥因其他原因更改时，您的 API 密钥会失去对它的访问权，需要重新创建。',
+      /**
+       * Warning of the API access modal about wallets other users shared with the current user, whose keys only their owner can change
+       */
+      trust:
+        '如果可访问他人与您共享的钱包的 API 密钥泄露，请撤销它，并请所有者在该钱包的共享窗口中使用“更换密钥”。否则，过去和未来的数据都有风险。',
+      /**
+       * Label of the button that closes the API access modal without turning API access on
+       */
+      leaveOff: '保持关闭',
+      /**
+       * Label of the button that turns API access on, in the API access modal
+       */
+      confirm: '启用',
+    },
+    apiKeyCreateModal: {
+      /**
+       * Warning in the modal creating an API key, against scammers asking for a key
+       */
+      warning:
+        'naito Wallet 客服绝不会要求您创建 API 密钥。只有在清楚自己在做什么时才创建。切勿把它交给您不信任的人或程序，因为它可以查看（也可能编辑）您选择的每个钱包。',
+      /**
+       * Title of the modal creating an API key
+       */
+      title: '创建 API 密钥',
+      /**
+       * Label of the field naming an API key
+       */
+      name: '名称',
+      /**
+       * Hint under the field naming an API key
+       */
+      nameHint: '仅您可见，用来区分您的密钥',
+      /**
+       * Heading of the list of wallets an API key can reach, in the modal creating one
+       */
+      wallets: '钱包',
+      /**
+       * Hint under the heading of the wallets an API key can reach. The access level of a wallet can't be higher than the user's own
+       */
+      walletsHint: '选择此密钥可以查看或编辑的钱包',
+      /**
+       * Label of the button that creates the API key
+       */
+      create: '创建',
+      /**
+       * Title of the error toast when creating an API key failed
+       */
+      failed: '无法创建 API 密钥',
+    },
+    apiKeyShownModal: {
+      /**
+       * Title of the modal showing a newly created API key
+       */
+      title: '您的新 API 密钥',
+      /**
+       * Paragraph of the modal showing a new API key, saying it is never shown again
+       */
+      once: '请现在复制。关闭后将无法再次显示。',
+    },
+    apiKeyWalletBadge: {
+      /**
+       * Tooltip of the badge of a wallet an API key can read but not change, on the API keys page
+       */
+      read: '此密钥可以查看该钱包，但不能更改',
+      /**
+       * Tooltip of the badge of a wallet an API key can read and change, on the API keys page
+       */
+      write: '此密钥可以查看并更改该钱包',
+      /**
+       * Tooltip of the badge of a wallet an API key can no longer reach, because the wallet's key was replaced, on the API keys page
+       */
+      lostTooltip:
+        '钱包密钥更换后，此密钥已失去对该钱包的访问权。请创建新密钥以再次访问',
+    },
+    apiKeyRevokeModal: {
+      /**
+       * Title of the modal revoking an API key
+       */
+      title: '撤销 API 密钥',
+      /**
+       * Paragraph of the revoke modal saying what revoking does
+       */
+      warning: '此密钥将立即失效。',
+      /**
+       * Title of the revoke modal when the user turns API access off, which revokes every API key
+       */
+      allTitle: '关闭 API 访问',
+      /**
+       * Paragraph of the revoke modal when the user turns API access off, saying that every API key is revoked
+       */
+      allWarning: '您的所有 API 密钥都将被撤销并立即失效。',
+      /**
+       * Paragraph of the revoke modal introducing the list of wallets the user owns whose keys are replaced, so a copy of the API key can't open their new rows
+       */
+      rotates:
+        '我们还会更换这些钱包的密钥，这样知道该 API 密钥的人就无法读取您之后添加的内容：',
+      /**
+       * Paragraph of the revoke modal for an account without paid time, which can't replace wallet keys. The key is only deleted
+       */
+      unpaid:
+        '没有剩余时长时，我们无法更换它可访问的钱包的密钥，因此复制过该密钥的人若通过其他途径获得新记录，仍可读取。我们只会删除此密钥。',
+      /**
+       * Paragraph of the revoke modal introducing the list of wallets others shared with the user, which the API key reached
+       */
+      shared:
+        '只有所有者能更换这些钱包的密钥。如果该 API 密钥已泄露，请他们在以下钱包的共享窗口中使用“更换密钥”：',
+      /**
+       * Shown in the revoke modal while the wallets are still loading
+       */
+      blockedSyncing: '正在等待钱包加载…',
+      /**
+       * Shown in the revoke modal on a device that isn't trusted, which can't change wallet keys
+       */
+      blockedUntrusted:
+        '更换钱包密钥需要受信任的设备。请在受信任的设备上撤销此密钥。',
+      /**
+       * Shown in the revoke modal while offline
+       */
+      blockedOffline: '撤销密钥需要联网。',
+      /**
+       * Shown in the revoke modal when one of the wallets is being rotated or can't be changed right now
+       */
+      blockedUnavailable: '其中一个钱包暂时无法更改。请待其可用后再试。',
+      /**
+       * Progress of the revoke modal while it changes a wallet's key. {name} is the wallet's name, {current} and {total} count the wallets
+       */
+      rotating: '正在更换 {name} 的密钥（{current}/{total}）…',
+      /**
+       * Progress of the revoke modal while it deletes the API keys
+       */
+      deleting: '正在删除密钥…',
+      /**
+       * Label of the button that revokes the API key
+       */
+      revoke: '撤销',
+      /**
+       * Label of the button that revokes every API key and turns API access off
+       */
+      allRevoke: '关闭',
+      /**
+       * Title of the error toast when revoking failed. Confirming again continues where it stopped
+       */
+      failed: '无法撤销 API 密钥',
     },
     settingsBackupModal: {
       android: {

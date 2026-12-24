@@ -1,4 +1,6 @@
-CREATE TABLE "accounts" (
+CREATE SCHEMA "wallet";
+--> statement-breakpoint
+CREATE TABLE "wallet"."accounts" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
 	"name" text NOT NULL,
@@ -11,7 +13,7 @@ CREATE TABLE "accounts" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "budget_amounts" (
+CREATE TABLE "wallet"."budget_amounts" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"budget_id" uuid NOT NULL,
 	"from" timestamp with time zone NOT NULL,
@@ -20,7 +22,7 @@ CREATE TABLE "budget_amounts" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "budget_labels" (
+CREATE TABLE "wallet"."budget_labels" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"budget_id" uuid NOT NULL,
 	"label_id" uuid NOT NULL,
@@ -28,7 +30,7 @@ CREATE TABLE "budget_labels" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "budgets" (
+CREATE TABLE "wallet"."budgets" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
 	"category_id" uuid,
@@ -45,7 +47,7 @@ CREATE TABLE "budgets" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "categories" (
+CREATE TABLE "wallet"."categories" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
 	"category_id" uuid,
@@ -57,7 +59,7 @@ CREATE TABLE "categories" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "debts" (
+CREATE TABLE "wallet"."debts" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
 	"payee" text NOT NULL,
@@ -68,7 +70,13 @@ CREATE TABLE "debts" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "import_templates" (
+CREATE TABLE "wallet"."demo_wallets" (
+	"wallet_id" uuid PRIMARY KEY NOT NULL,
+	"kind" text NOT NULL,
+	CONSTRAINT "demo_wallets_kind_unique" UNIQUE("kind")
+);
+--> statement-breakpoint
+CREATE TABLE "wallet"."import_templates" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"owner_id" uuid,
 	"signature" text NOT NULL,
@@ -78,7 +86,7 @@ CREATE TABLE "import_templates" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "key_rotations" (
+CREATE TABLE "wallet"."key_rotations" (
 	"wallet_id" uuid PRIMARY KEY NOT NULL,
 	"domain_key" "bytea" NOT NULL,
 	"stage" text NOT NULL,
@@ -89,7 +97,7 @@ CREATE TABLE "key_rotations" (
 	"started_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "key_sources" (
+CREATE TABLE "wallet"."key_sources" (
 	"user_id" uuid NOT NULL,
 	"wallet_id" uuid PRIMARY KEY NOT NULL,
 	"granted_by" uuid NOT NULL,
@@ -103,7 +111,7 @@ CREATE TABLE "key_sources" (
 	"dropped" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "known_users" (
+CREATE TABLE "wallet"."known_users" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"owner_id" uuid NOT NULL,
 	"user_id" uuid NOT NULL,
@@ -116,7 +124,7 @@ CREATE TABLE "known_users" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "labels" (
+CREATE TABLE "wallet"."labels" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"wallet_id" uuid NOT NULL,
 	"name" text NOT NULL,
@@ -126,7 +134,7 @@ CREATE TABLE "labels" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "planned" (
+CREATE TABLE "wallet"."planned" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"account_id" uuid NOT NULL,
 	"to_account_id" uuid,
@@ -145,7 +153,7 @@ CREATE TABLE "planned" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "planned_entries" (
+CREATE TABLE "wallet"."planned_entries" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"planned_id" uuid NOT NULL,
 	"planned_date" timestamp with time zone NOT NULL,
@@ -153,7 +161,7 @@ CREATE TABLE "planned_entries" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "planned_labels" (
+CREATE TABLE "wallet"."planned_labels" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"planned_id" uuid NOT NULL,
 	"label_id" uuid NOT NULL,
@@ -161,7 +169,7 @@ CREATE TABLE "planned_labels" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "planned_shares" (
+CREATE TABLE "wallet"."planned_shares" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"planned_id" uuid NOT NULL,
 	"debt_id" uuid NOT NULL,
@@ -170,7 +178,7 @@ CREATE TABLE "planned_shares" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "record_labels" (
+CREATE TABLE "wallet"."record_labels" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"record_id" uuid NOT NULL,
 	"label_id" uuid NOT NULL,
@@ -178,7 +186,7 @@ CREATE TABLE "record_labels" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "records" (
+CREATE TABLE "wallet"."records" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"account_id" uuid NOT NULL,
 	"category_id" uuid NOT NULL,
@@ -186,6 +194,8 @@ CREATE TABLE "records" (
 	"transfer_id" uuid,
 	"share_of" uuid,
 	"planned_id" uuid,
+	"peer_id" uuid,
+	"peer_wallet_id" uuid,
 	"value" numeric(38, 18) NOT NULL,
 	"payee" text,
 	"description" text,
@@ -195,7 +205,7 @@ CREATE TABLE "records" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "seen_tips" (
+CREATE TABLE "wallet"."seen_tips" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"owner_id" uuid,
 	"tip" text NOT NULL,
@@ -203,20 +213,20 @@ CREATE TABLE "seen_tips" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "sync_cursors" (
+CREATE TABLE "wallet"."sync_cursors" (
 	"stream" text PRIMARY KEY NOT NULL,
 	"synced_at" timestamp with time zone NOT NULL,
 	"caught_up" boolean NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "sync_outbox" (
+CREATE TABLE "wallet"."sync_outbox" (
 	"table_name" text NOT NULL,
 	"row_id" uuid NOT NULL,
 	"op_time" timestamp with time zone NOT NULL,
 	CONSTRAINT "sync_outbox_table_name_row_id_pk" PRIMARY KEY("table_name","row_id")
 );
 --> statement-breakpoint
-CREATE TABLE "sync_undecoded" (
+CREATE TABLE "wallet"."sync_undecoded" (
 	"table" text NOT NULL,
 	"row_id" uuid NOT NULL,
 	"domain" uuid NOT NULL,
@@ -225,7 +235,7 @@ CREATE TABLE "sync_undecoded" (
 	CONSTRAINT "sync_undecoded_table_row_id_pk" PRIMARY KEY("table","row_id")
 );
 --> statement-breakpoint
-CREATE TABLE "wallet_grants" (
+CREATE TABLE "wallet"."wallet_grants" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"user_id" uuid NOT NULL,
 	"wallet_id" uuid NOT NULL,
@@ -240,13 +250,13 @@ CREATE TABLE "wallet_grants" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "wallet_rotations" (
+CREATE TABLE "wallet"."wallet_rotations" (
 	"wallet_id" uuid PRIMARY KEY NOT NULL,
 	"lease_id" uuid,
 	"synced_at" timestamp with time zone NOT NULL
 );
 --> statement-breakpoint
-CREATE TABLE "wallets" (
+CREATE TABLE "wallet"."wallets" (
 	"id" uuid PRIMARY KEY DEFAULT uuidv4() NOT NULL,
 	"name" text NOT NULL,
 	"currency" text NOT NULL,
@@ -258,4 +268,4 @@ CREATE TABLE "wallets" (
 	"deleted" boolean DEFAULT false NOT NULL
 );
 --> statement-breakpoint
-CREATE INDEX "records_account_datetime_idx" ON "records" USING btree ("account_id","datetime") WHERE NOT "records"."deleted";
+CREATE INDEX "records_account_datetime_idx" ON "wallet"."records" USING btree ("account_id","datetime") WHERE NOT "wallet"."records"."deleted";

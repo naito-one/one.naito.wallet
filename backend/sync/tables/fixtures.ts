@@ -1,6 +1,8 @@
 import { eq, inArray, sql, TransactionRollbackError } from 'drizzle-orm'
 import { db, type Executor } from '../../db/database'
 import {
+  apiKeys,
+  apiKeyWallets,
   budgetAmounts,
   budgetLabels,
   budgets,
@@ -29,6 +31,7 @@ import { createDrizzleSyncStore } from '../store'
 import { Caller, Refusal, Row, SyncTableConfig } from '../types'
 import { DateTime, Duration } from 'luxon'
 import { delay } from '../../lib/shared'
+import { HASH, PRG } from '../../lib/crypto'
 
 // fixtures for the `*.db.test.ts` suites
 // nothing reads key material, so binary columns hold one byte and cipher suites are placeholders
@@ -51,6 +54,15 @@ export const OTHER_SESSION = '66666666-6666-4666-8666-666666666666'
 export const caller = (userId: string, sessionId = SESSION): Caller => ({
   userId,
   sessionId,
+})
+
+/**
+ * The caller of a request made with the API key `apiKeyId`
+ */
+export const keyCaller = (userId: string, apiKeyId: string): Caller => ({
+  userId,
+  sessionId: apiKeyId,
+  apiKeyId,
 })
 
 const sealed = { payload: MATERIAL, cipherSuite: 'suite' }
@@ -319,6 +331,36 @@ export function createFixtures(executor: Executor = db) {
     /**
      * Create a session of `userId`. Pass an `expiresAt` in the past for an expired session
      */
+    /**
+     * Create an API key of `userId` reaching `wallets`, each with a copy of its domain key
+     *
+     * @returns The key's id. Its token is `token`, the base64 of K_API as the SDK sends it
+     */
+    async apiKey(
+      userId: string,
+      wallets: { walletId: string; accessLevel?: 'read' | 'write' }[],
+      token: string = PRG(32).toString('base64'),
+    ): Promise<string> {
+      const id = crypto.randomUUID()
+      await executor.insert(apiKeys).values({
+        id,
+        userId,
+        keyHash: HASH(Buffer.from(token, 'base64')),
+        ...sealed,
+      })
+      if (wallets.length > 0) {
+        await executor.insert(apiKeyWallets).values(
+          wallets.map(({ walletId, accessLevel }) => ({
+            apiKeyId: id,
+            walletId,
+            encDomainKey: MATERIAL,
+            accessLevel: accessLevel ?? 'write',
+          })),
+        )
+      }
+      return id
+    },
+
     async session(
       userId: string,
       expiresAt = DateTime.utc().plus({ minutes: 1 }).toJSDate(),

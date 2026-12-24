@@ -184,6 +184,74 @@ jobs:
     uses: ./.github/workflows/build-ios.yml
     secrets: inherit
 
+  # Tests the SDK, which compiles the frontend's code, on every push. When `prod` releases, publishes it to npm under the release's version, once the server it talks to is deployed. npm trusts this workflow through OIDC, so no token is stored
+  sdk:
+    needs: [version, build-push-deploy]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ^26.12.1
+
+      # the SDK's typecheck reads the types of the frontend's files from the frontend's packages
+      - name: Install frontend dependencies
+        uses: pnpm/setup@v2
+        with:
+          working-directory: frontend
+
+      - name: Install SDK dependencies
+        uses: pnpm/setup@v2
+        with:
+          working-directory: sdk
+
+      - name: Test and build the SDK
+        run: cd sdk && pnpm test && pnpm typecheck && pnpm build
+
+      - name: Pack the SDK
+        if: needs.version.outputs.release == 'true'
+        run: |
+          cd sdk
+          jq --arg version "$VERSION" '.version = $version' package.json > package.json.new && mv package.json.new package.json
+          pnpm pack --out "$RUNNER_TEMP/sdk.tgz"
+
+      - name: Upload the SDK package
+        if: needs.version.outputs.release == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: sdk
+          path: ${{ runner.temp }}/sdk.tgz
+
+  # Stages the package the sdk job packed, which goes live once a maintainer approves it on npmjs.com. Only this job can get an npm token, and it runs none of the SDK's dependencies.
+  sdk-publish:
+    needs: [version, sdk]
+    if: needs.version.outputs.release == 'true'
+    runs-on: ubuntu-latest
+    environment: npm
+    permissions:
+      id-token: write
+    steps:
+      - name: Setup Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: ^26.12.1
+          registry-url: https://registry.npmjs.org
+
+      - name: Download the SDK package
+        uses: actions/download-artifact@v7
+        with:
+          name: sdk
+
+      - name: Stage the SDK on npm
+        run: npm stage publish sdk.tgz --access public --provenance
+
   # Creates a GitHub Release from CHANGELOG.md, with the OSS APK attached — see CHANGELOG.md for the release process.
   release:
     needs: [version, build-push-deploy, android]

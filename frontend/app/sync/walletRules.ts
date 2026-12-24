@@ -30,10 +30,10 @@ export const REKEYED_TABLES = [
  *
  * The owner's own dropped grant means a deleted wallet instead, handled by `deleteWalletsLeftElsewhere`
  */
-const REVOKED_QUERY = `SELECT g.wallet_id FROM wallet_grants g
-  JOIN wallets w ON w.id = g.wallet_id AND NOT w.deleted
+const REVOKED_QUERY = `SELECT g.wallet_id FROM wallet.wallet_grants g
+  JOIN wallet.wallets w ON w.id = g.wallet_id AND NOT w.deleted
   WHERE g.user_id = $1 AND g.granted_by <> $1 AND g.deleted`
-const PEERS_QUERY = 'SELECT user_id FROM known_users WHERE NOT deleted'
+const PEERS_QUERY = 'SELECT user_id FROM wallet.known_users WHERE NOT deleted'
 
 export interface WalletRulesDeps {
   /**

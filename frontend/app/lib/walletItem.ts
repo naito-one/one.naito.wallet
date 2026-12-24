@@ -1,4 +1,4 @@
-import type { DemoWallet, Wallet, WalletGrant } from '~/db/schema'
+import type { DemoWallet, KeptGrant, Wallet, WalletGrant } from '~/db/schema'
 
 /**
  * Wallet as shown in the interface, with what the current user may do with it
@@ -93,3 +93,12 @@ export function canModify(item: WalletItem): boolean {
     (!item.held || item.hasKey)
   )
 }
+
+/**
+ * What the access modal rotates a wallet's key for: revoking a grant, sharing again with a peer whose keys changed, or only changing the key
+ */
+export type AccessTarget = { item: WalletItem } & (
+  | { revoking: WalletGrant; sharing?: never }
+  | { sharing: KeptGrant; revoking?: never }
+  | { revoking?: never; sharing?: never }
+)

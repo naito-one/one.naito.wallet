@@ -11,6 +11,8 @@ The documentation, including the security whitepaper and the architecture overvi
 - [`docs/database-transitions.md`](docs/database-transitions.md) — columns and tables a release stopped using, which a later release has to remove
 - [`docs/mobile-apps.md`](docs/mobile-apps.md) — the plan for the Android and iOS apps
 - [`docs/secrets.md`](docs/secrets.md) — every secret, where it is set and where it comes from
+- [`sdk/README.md`](sdk/README.md) — the SDK, as its users read it on npm
+- [`docs/ui.md`](docs/ui.md) — the rules every screen of the app follows
 - [`docs/glossaries/`](docs/glossaries/) — how each locale renders the app's recurring terms
 - [`CHANGELOG.md`](CHANGELOG.md) — what shipped in each release
 
@@ -19,6 +21,7 @@ The documentation, including the security whitepaper and the architecture overvi
 - **Backend**: [Encore](https://encore.dev) (TypeScript) + Postgres + Drizzle, deployed as a Docker image
 - **Frontend**: Nuxt, with [PGlite](https://pglite.dev) as the local-first client store
 - **Sync**: a generic realtime engine (`backend/sync/`, `frontend/app/sync/`) — Postgres `LISTEN`/`NOTIFY` over an Encore streaming API, last-write-wins conflict resolution
+- **SDK**: `sdk/`, the frontend's sync engine and write functions compiled into a Node package for API keys
 
 ## Developing
 
@@ -53,6 +56,18 @@ pnpm dev
 ```
 
 The frontend uses pnpm, not npm. The local database is PGlite, kept in the browser's IndexedDB and migrated at startup. A frontend served from `localhost` talks to the backend at `encore run`'s local address, so start the backend first. `pnpm test` runs the client sync engine's test suite against an in-memory PGlite and a fake server, with no backend needed.
+
+SDK:
+
+```bash
+cd sdk
+pnpm install
+pnpm test
+```
+
+The SDK, published to npm as `@naito.one/wallet-sdk`, has almost no code of its own: tsdown compiles the frontend's schema, migrations, sync engine and write functions into it, imported through the `~` alias. `sdk/src/database.ts` replaces the app's database module, which needs a browser, so the SDK must pass its own database to every function it calls. Its dependencies are the frontend's, pinned to the exact versions the frontend's lockfile installs, which a test checks. `npm run encore:client:gen` in `backend/` also writes `sdk/src/client.ts`, with only the endpoints tagged `sdk`, the ones an API key may call. CI stages the SDK on npm with every release, under the release's version, and it goes live once a maintainer approves it in the package's Staged Packages tab on npmjs.com.
+
+The SDK exports the client schema and the functions listed in `sdk/src/index.ts` unwrapped, so a change to either can break the programs using it. Such a change gets a changelog entry under `### Breaking changes in the SDK`, which its users are told to read before upgrading.
 
 ### Local secrets and settings
 
@@ -169,6 +184,8 @@ Development-only interface, such as the PGlite REPL and the test data seeder, is
 
 ### Code best practices
 
+The interface has rules of its own, in [`docs/ui.md`](docs/ui.md).
+
 - **Drizzle over raw SQL.** Queries use Drizzle's builders, `INSERT ... SELECT` and `ON CONFLICT` included. A raw `sql` template is only for what Drizzle can't express, such as `set_config`, and for the live query system, which needs plain SQL.
 - **Name every computed column of a live query with `.as()`.** A live query becomes a view, and Postgres names an unnamed expression after a function in it, such as `coalesce`. Two columns named alike in one select make the view fail with "column specified more than once".
 - **The whitepaper's names, verbatim.** Where the [security whitepaper](https://naito.one/wallet/docs/security-and-privacy/security-whitepaper) names something, the code uses that exact name, even against TypeScript conventions: `KDF`, `SymEnc`, `KGenE`, `Encap`, `sHASH`, `PRG`, `K_wrap`. The exceptions are `MK` and `AK`, spelled out as `masterKey` and `authKey`. A primitive the whitepaper names is exported under that name, even if it only aliases a library function. Where the whitepaper sets no name, pick one name per concept, prefer the shorter one (`crypt` over `encryption`), and use it everywhere.
@@ -179,10 +196,6 @@ Development-only interface, such as the PGlite REPL and the test data seeder, is
 - **Namespace as `nt1`.** This covers Postgres custom settings (`nt1.remote`), browser storage keys (`nt1:wallet:session`) and similar identifiers. The product name stays in names, such as the database `one.naito.wallet`.
 - **A string showing a count is a plural message.** Call it with the count as `t(key, count)` and write its en.ts value with one branch per English form, separated by `|`, even when the forms read the same, such as `'{n} selected | {n} selected'`. Other languages need branches English doesn't, and a translation can only have them when the en.ts value does.
 - **A translation key is named after where it's shown.** Strings shown on a page live under `pages.<page>`, one shown in a component goes in `components.<folder><Component>`, such as `components.walletEntry` for `frontend/app/components/wallet/Entry.vue`. A string several places share goes in `general`. Moving markup into a component moves its keys with it, in every locale file.
-- **Icon Bundle.** Every icon the interface uses is manually listed in `nuxt.config.ts`'s `icon.clientBundle.icons`. The icons a category can take come from `frontend/modules/categoryIcons.ts`.
-- **An icon-only control goes through `IconButton` or `IconLink`.** They wrap a `UButton` or a `ULink` in a `UTooltip` and give both the tooltip and the accessible name from one `label` prop, so the two can never drift apart.
-- **A choice from a list goes through `ItemPicker`, `TouchSelect` or `MenuSelect`.** `ItemPicker` is for a list worth searching, picking several or creating in, and opens as a modal on a small screen. `TouchSelect` is a `USelect` for a plain list of options, and `MenuSelect` a button opening one, such as a setting; both open like a native select on a touch screen. Neither focuses a field on its own, so the keyboard only opens when the user taps one.
-- **Every overlay the user can dismiss calls `useModalHistory` with its `open` ref**, so the back button closes it instead of leaving the page. That covers each `UModal` and the mobile sidebar, but not popovers.
 - **Don't add a server-side guard against something the key design already neutralises.**
 - **The home, login and signup pages also run in Node, at build time.** `routeRules` in `nuxt.config.ts` prerenders them, so their code, their layout's and `app.vue`'s must not touch the browser, PGlite or the sync engine while rendering: put such code behind `import.meta.client`, or the component behind `<ClientOnly>`. A form on these pages keeps its submit button disabled until mounted, because the browser would otherwise submit it to the server, password included.
 - **No inline scripts, `eval` or other origins.** The Content-Security-Policy in `backend/lib/headers.ts` blocks them, and it only applies when Encore serves the generated frontend, so `pnpm dev` never shows the violation. `frontend/modules/externalScripts.ts` moves the inline scripts Nuxt writes into generated pages into files, but a script added at runtime, such as through `useHead`, stays blocked.
@@ -226,6 +239,28 @@ Deleting or rewriting a migration that has already run breaks every database tha
   ```
 
   For the `dev` deployment, `pnpm reset:dev` from the repo root does it over SSH and redeploys the app, once CI has pushed the new image. It reads the SSH destination and key from `VPS` and `SSH_KEY`.
+
+### Compacting the local migrations
+
+Every device runs every frontend migration once, and a new one runs them all, so we compact them once they pile up. The current set is in `frontend/app/db/migrations/` and is recorded in `drizzle.__wallet_migrations`. Every set a compaction replaced is frozen in a JSON file and listed in `LEGACY_SETS` in `frontend/app/db/legacy.ts`, oldest first, with the table it recorded to. On boot, `migrateFromLegacy` in `frontend/app/db/migrate.ts` finds the oldest legacy table a database has, brings the database to the end of that set, records the migrations of the next set whose end state equals it as applied, drops the legacy table, and repeats until the current set. The SDK only knows the current set.
+
+We can't know when the last installed app older than a compaction has updated, so legacy sets are never removed. The worker downloads one only when the database still records it, so a normal boot never does.
+
+To compact:
+
+1. Move `frontend/app/db/migrations/export.json` to a new file next to `legacyMigrations.json`, and add it at the end of `LEGACY_SETS` with the table it recorded to, the current `MIGRATIONS_TABLE.migrationsTable`. In `migrated.ts`, give `MIGRATIONS_TABLE` a new name, such as `__wallet_migrations_2`. Drizzle only compares the last applied migration's date with each migration's, so a new set can't share the old one's table.
+2. Delete the rest of `frontend/app/db/migrations/` and generate it again: one schema migration with `pnpm db:migration:generate`, then one custom migration holding every function and trigger of the old custom migrations, then `pnpm db:client:migration:export`.
+3. Set the new entry's `through` to the `when` of the last migration in the new `meta/_journal.json`. Migrations added later run on every database.
+4. Run `pnpm db:release-fixture` from `frontend/`, since the fixture names a migration of the old set.
+5. `migrate.test.ts` checks that a database migrated by the legacy sets ends with the schema of a new one and keeps its rows.
+
+A compaction breaks the SDK's databases kept across runs, which only know the old set, so it gets an entry under `### Breaking changes in the SDK`.
+
+### A migration that fails on a device
+
+`releaseFixture.test.ts` migrates `frontend/app/db/releaseFixture.sql`, the rows of both demo wallets as the last release stored them, and fails if a migration throws or loses a row, so CI refuses to deploy it. `pnpm db:release-fixture` writes the fixture again, at every release.
+
+A migration can still fail on one device, such as when an `ALTER TABLE` rewriting a large table runs out of memory. Every migration runs in one transaction, so the database stays as the last release left it. The worker then opens it again without migrating and never writes it to disk, and the page, finding it behind (`isMigrated`), keeps it from the app. `DatabaseRescueModal` makes the user download a backup, one export file per wallet read from the columns the database holds, then delete the local database. After the reload, `DatabaseRestoreModal` imports the backup files of the wallets no account held, and skips the others, which download again.
 
 ### Upgrading PGlite
 

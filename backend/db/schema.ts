@@ -225,17 +225,6 @@ export const payrexxTransactions = p.pgTable('payrexx_transactions', {
 })
 
 /**
- * No longer used. A rolling update migrates while the release before this one still runs, so the table stays for one release
- */
-export const postFinanceTransactions = p.pgTable('postfinance_transactions', {
-  id: p.bigint({ mode: 'number' }).primaryKey(),
-  handledAt: p
-    .timestamp('handled_at', { withTimezone: true })
-    .notNull()
-    .defaultNow(),
-})
-
-/**
  * BTCPay invoices we already handled, so a later event or the renewal timer credits nothing twice. Never linked to a user
  */
 export const btcpayInvoices = p.pgTable('btcpay_invoices', {
@@ -258,16 +247,6 @@ export const btcpayInvoices = p.pgTable('btcpay_invoices', {
 export const payrexxTokenDeletions = p.pgTable('payrexx_token_deletions', {
   tokenId: p.bigint('token_id', { mode: 'number' }).primaryKey(),
 })
-
-/**
- * No longer used. A rolling update migrates while the release before this one still runs, so the table stays for one release
- */
-export const postFinanceTokenDeletions = p.pgTable(
-  'postfinance_token_deletions',
-  {
-    tokenId: p.bigint('token_id', { mode: 'number' }).primaryKey(),
-  },
-)
 
 /**
  * Subscriptions bought through Google Play or the App Store, while they still count towards their account's paid time (docs/security-whitepaper.md, Section 9). Never synced
@@ -336,6 +315,68 @@ export const sessions = p.pgTable(
     expiresAt: p.timestamp('expires_at', { withTimezone: true }).notNull(),
   },
   (table) => [p.index().on(table.userId)],
+)
+
+/**
+ * API keys, which give a program access to some of a user's wallets (docs/security-whitepaper.md, Section 8.4). Never synced
+ *
+ * A key authenticates like a session that never expires
+ */
+export const apiKeys = p.pgTable(
+  'api_keys',
+  {
+    /**
+     * Drawn by the client, since the wrapped domain keys bind it as associated data
+     */
+    id: p.uuid().primaryKey(),
+    userId: p
+      .uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /**
+     * HASH(K_API)
+     */
+    keyHash: rawBytea('key_hash').notNull().unique(),
+    /**
+     * SymEnc(K_U, JSON{name, hint, createdAt}), so the server learns neither the key's name nor when it was made
+     */
+    ...sealedColumns,
+    /**
+     * When the key last authenticated, to the minute
+     */
+    lastUsedAt: p.timestamp('last_used_at', { withTimezone: true }),
+  },
+  (table) => [p.index().on(table.userId)],
+)
+
+/**
+ * The wallets an API key reaches, each with its copy of the wallet's domain key (docs/security-whitepaper.md, Section 8.4). Never synced
+ */
+export const apiKeyWallets = p.pgTable(
+  'api_key_wallets',
+  {
+    apiKeyId: p
+      .uuid('api_key_id')
+      .notNull()
+      .references(() => apiKeys.id, { onDelete: 'cascade' }),
+    walletId: p
+      .uuid('wallet_id')
+      .notNull()
+      .references(() => wallets.id, { onDelete: 'cascade' }),
+    /**
+     * SymEnc(K_wrap, DOM_KEY_W, JSON{walletId, keyId}). Null once the wallet's domain key changed or the user lost the wallet, so the app can tell which wallets the key lost
+     */
+    encDomainKey: bytea('enc_domain_key'),
+    /**
+     * "read" or "write". A key writes only while the user's own grant allows writing too
+     */
+    // no constraint, the application checks the value
+    accessLevel: p.text('access_level').notNull(),
+  },
+  (table) => [
+    p.primaryKey({ columns: [table.apiKeyId, table.walletId] }),
+    p.index().on(table.walletId),
+  ],
 )
 
 /**

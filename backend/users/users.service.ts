@@ -17,6 +17,7 @@ import {
   type Executor,
 } from '../db/database'
 import {
+  apiKeys,
   deposits,
   importTemplates,
   seenTips,
@@ -234,7 +235,9 @@ export interface UserRows {
 }
 
 /**
- * Replace the keys of the account, store the rows depending on them rewritten with the new keys, and log out every other session (docs/security-whitepaper.md, Section 5.4)
+ * Replace the keys of the account, store the rows depending on them rewritten with the new keys, log out every other session and delete every API key (docs/security-whitepaper.md, Section 5.4)
+ *
+ * We delete the API keys because whoever had the old password could have created one. Such a key would keep reaching the wallets shared with the user
  *
  * We do it in one transaction, so a failure can't leave wallets wrapped for keys the user no longer has. The rows go through their sync registrations, so they get the same checks as on a stream
  *
@@ -272,6 +275,7 @@ export async function replaceKeys(
     const authKeyHash = await sHASH(keys.authKey)
     // before writing anything, so we wait for the batches of other sessions instead of holding a row they wait for
     await deleteOtherSessions(userId, caller.sessionId, tx)
+    await tx.delete(apiKeys).where(eq(apiKeys.userId, userId))
 
     await assertComplete(
       rows.grants,
@@ -481,7 +485,7 @@ async function cancelSubscriptionsNow(
  * @throws InvalidRowError if a row is missing
  */
 async function assertComplete(
-  sent: Row[],
+  sent: { id?: unknown }[],
   stored: Promise<{ id: string }[]>,
   what: string,
 ) {

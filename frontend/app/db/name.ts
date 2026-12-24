@@ -14,6 +14,13 @@ export const PGLITE_BREAKING_VERSION = '0.5'
 export const DB_NAME = `one.naito.wallet@${PGLITE_BREAKING_VERSION}`
 
 /**
+ * Name of the IndexedDB database where PGlite stores `idb://<name>`
+ */
+export function idbName(name: string): string {
+  return `/pglite/${name}`
+}
+
+/**
  * Arguments of `initdb` for a new database. 1 MB WAL files rather than 16 MB, since every flush that wrote anything rewrites the current one whole
  */
 export const INITDB_PARAMS = ['--wal-segsize=1']

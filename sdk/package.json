@@ -1,0 +1,63 @@
+{
+  "name": "@naito.one/wallet-sdk",
+  "version": "0.0.0",
+  "description": "Read and write naito Wallet wallets from your own programs, end-to-end encrypted",
+  "keywords": [
+    "naito",
+    "wallet",
+    "finance",
+    "budget",
+    "local-first",
+    "end-to-end encryption",
+    "sdk"
+  ],
+  "homepage": "https://naito.one/wallet/docs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/naito-one/one.naito.wallet.git",
+    "directory": "sdk"
+  },
+  "license": "FSL-1.1-ALv2",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.mts",
+      "import": "./dist/index.mjs"
+    }
+  },
+  "files": [
+    "dist",
+    "LICENSE.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "tsdown",
+    "prepack": "cp ../LICENSE.md .",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.5.17",
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.0",
+    "@noble/hashes": "2.5.0",
+    "@noble/post-quantum": "0.8.0",
+    "buffer": "6.0.3",
+    "colorjs.io": "0.7.1",
+    "drizzle-orm": "0.45.4",
+    "luxon": "3.7.2",
+    "rrule-temporal": "2.3.1",
+    "vue": "3.5.47",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/luxon": "^3.7.6",
+    "@types/node": "^26.6.12",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.12",
+    "tsdown": "^0.23.11"
+  },
+  "packageManager": "pnpm@12.3.1+sha512.3c14c15408d1489d350f8ed7f93361d26cc707054f6849a4eea3bb7407ff4fe4564b413a1c421a773a176ab1168a8df1c7d548f2cd0dc7d344f58c4e680a5b18"
+}

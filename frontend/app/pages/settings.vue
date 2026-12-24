@@ -13,6 +13,7 @@ import {
   untrustedSession,
 } from '~/lib/session'
 import { latestPeers } from '~/lib/keyring'
+import { preferences } from '~/lib/preferences'
 import { buildStore } from '~/lib/store'
 import { unpaid } from '~/lib/subscription'
 import { REKEYED_TABLES } from '~/sync/walletRules'
@@ -563,6 +564,9 @@ async function onConfirm() {
   >
     <template #body>
       <div v-if="confirming" class="flex flex-col gap-3">
+        <p v-if="preferences.apiAccess">
+          {{ $t('pages.settings.changePassword.confirm.apiKeys') }}
+        </p>
         <!-- we list everyone who keeps access, because the server could swap a peer for an old known-users entry whose keys it knows -->
         <i18n-t
           scope="global"

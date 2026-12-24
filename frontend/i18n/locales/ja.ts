@@ -86,6 +86,11 @@ export default {
      */
     rotationHeldElsewhere: '別のセッションがこのウォレットの鍵を変更中です',
     /**
+     * Shown when creating an API key from a device that hasn't yet received a wallet's new key, after the wallet's key changed on another device. Trying again a moment later works
+     */
+    apiKeyStaleGrant:
+      'ウォレットの鍵が変更され、このデバイスはまだ追いついていません。少し待ってから、もう一度お試しください。',
+    /**
      * Shown when the password typed to unlock the session or to change the password is not the user's current password
      */
     wrongPassword: 'パスワードが正しくありません',
@@ -134,6 +139,10 @@ export default {
     unknown: '問題が発生しました',
   },
   general: {
+    /**
+     * Title of the error toast when the API keys couldn't be loaded
+     */
+    apiKeysLoadFailed: 'APIキーを読み込めませんでした',
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -1643,6 +1652,63 @@ export default {
         scanTooltip:
           'カメラを開いて、一緒にいる相手のあいさつQRコードをスキャンします',
       },
+      apiAccess: {
+        /**
+         * Heading of the share page's section about API keys, which let the user's own programs read or write some of their wallets
+         */
+        title: 'APIアクセス',
+        /**
+         * Shown under the heading of the API access section
+         */
+        description: '外部のプログラムからnaito Walletを操作できるようにします',
+        /**
+         * Label of the button that opens the page managing API keys
+         */
+        manage: 'APIキーを管理',
+        /**
+         * Tooltip and accessible name of the switch left of the button managing API keys. The switch turns API access on for this device. Turning it on opens a modal explaining API access first. Turning it off revokes every key
+         */
+        enable: 'APIアクセスを有効にする',
+      },
+    },
+    'share-api': {
+      /**
+       * Title of the page that manages API keys, which let a program of the user read or write some of their wallets
+       */
+      'share-api': 'APIキー',
+      /**
+       * Shown under the title of the API keys page
+       */
+      description:
+        '上級者向けです。ウォレットにアクセスする外部プログラムごとに、キーを1つずつ作成してください。データを守るため、使っていないキーは削除してください',
+      /**
+       * Shown instead of the list of API keys when the user has none
+       */
+      empty: 'APIキーはまだありません',
+      /**
+       * Label of the button that opens the modal creating an API key
+       */
+      create: 'APIキーを作成',
+      /**
+       * Shown under an API key's name, with when a program last used it. {date} is a date and time
+       */
+      lastUsed: '最終使用:{date}',
+      /**
+       * Shown under an API key's name when no program used it yet
+       */
+      neverUsed: '未使用',
+      /**
+       * Warning on an API key that can no longer reach some of its wallets, because their key was replaced. Shown in place of when the key was last used
+       */
+      lost: '一部のウォレットにアクセスできなくなりました。新しいキーを作成してください',
+      /**
+       * Name shown for an API key whose details can't be decrypted, which only happens if the server tampered with them
+       */
+      unreadable: '読み取れないキー',
+      /**
+       * Label of the icon button that revokes an API key
+       */
+      revoke: '取り消す',
     },
     greeting: {
       /**
@@ -1947,6 +2013,11 @@ export default {
            * Title of the modal shown before the password changes, asking the user to confirm everything the key rotations need, such as who keeps access to the wallets they own
            */
           title: 'パスワード変更の確認',
+          /**
+           * Paragraph of the password change confirmation, shown when API access is on. The password change deletes every API key, because someone who knew the old password could have created one
+           */
+          apiKeys:
+            '以前のパスワードを知る人がキーを作成した可能性があるため、APIキーは削除されます。変更後に、共有ページで新しいキーを作成してください。',
           /**
            * Title of the same modal while the password changes and the wallets get new keys, which needs nothing from the user
            */
@@ -3592,6 +3663,70 @@ export default {
        */
       continue: '続行',
     },
+    databaseRescueModal: {
+      /**
+       * Title of the modal shown when this device couldn't update its local database to the app's new version. The app can't be used until the user resets it
+       */
+      title: 'ローカルデータを更新できません',
+      /**
+       * Text of the modal shown when this device couldn't update its local database to the app's new version
+       */
+      description:
+        'このデバイスは、ローカルデータをこのバージョンのアプリに更新できませんでした。データは残っていますが、リセットするまでアプリで使えません。',
+      /**
+       * Text of the modal shown when this device couldn't update its local database, saying what to do. The reset button stays disabled until the user downloaded the backup
+       */
+      steps:
+        '先にバックアップをダウンロードしてから、リセットしてください。サーバーに保存されているウォレットは再ダウンロードされ、そうでないウォレットはバックアップから復元できます。まだアップロードされていない変更は、バックアップにのみ残っています。',
+      /**
+       * Button downloading one export file per wallet, before the user resets the local data
+       */
+      backUp: 'バックアップをダウンロード',
+      /**
+       * Button deleting the local data that couldn't be updated, then reloading the app
+       */
+      reset: 'ローカルデータをリセット',
+      /**
+       * Title of the error shown when the backup couldn't be made. The user can still reset
+       */
+      backupFailed: 'バックアップを作成できませんでした',
+      /**
+       * Title of the error shown when the local data couldn't be deleted, usually because the app is open in another tab
+       */
+      resetFailed:
+        'リセットできませんでした。アプリのほかのタブを閉じて、もう一度お試しください',
+    },
+    databaseRestoreModal: {
+      /**
+       * Title of the modal, or of the notification, shown after the local data was reset
+       */
+      title: 'ローカルデータをリセットしました',
+      /**
+       * Text of the modal shown after the local data was reset, asking for the backup files to restore the wallets no account holds
+       */
+      description:
+        'リセットが完了しました。このデバイスにしかなかったウォレットを復元するには、ダウンロードしたバックアップファイルを選択してください。サーバーに保存されているウォレットは自動で再ダウンロードされます。',
+      /**
+       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       */
+      downloading: 'ウォレットをサーバーから再ダウンロードしています。',
+      /**
+       * Button opening the file picker to choose the backup files
+       */
+      restore: 'バックアップから復元',
+      /**
+       * Button closing the modal without restoring anything. It doesn't show again
+       */
+      skip: 'スキップ',
+      /**
+       * Notification shown once the wallets were restored from the backup
+       */
+      restored: '{n}件のウォレットを復元しました',
+      /**
+       * Title of the error shown when restoring from the backup failed
+       */
+      failed: 'ウォレットを復元できませんでした',
+    },
     unsupportedDeviceModal: {
       /**
        * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
@@ -3842,12 +3977,12 @@ export default {
         unverified:
           '未確認のユーザーが共有したウォレットです。使うには、そのユーザーのあいさつリンクを開いてください',
         /**
-         * Shown under the name of a wallet whose sharer changed their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
+         * Shown under the name of a wallet whose sharer replaced their keys, such as by changing their password. The current user may still be able to read it, under the key of the grant it replaces, but changes to it wait until they verify the sharer again
          */
         unverifiedKnown:
-          '共有した相手の鍵が変更されました。このウォレットを使うには、新しいあいさつリンクで本人を再確認してください',
+          '共有した相手が鍵を置き換えました。このウォレットを使うには、新しいあいさつリンクで本人を再確認してください',
         /**
-         * Shown under the name of a wallet whose key the current user cannot unwrap, because their own keys changed since it was shared with them
+         * Shown under the name of a wallet whose key the current user cannot unwrap, because they replaced their own keys since it was shared with them
          */
         unreadable:
           '共有した相手に別のあいさつリンクを送り、あなたの新しい本人確認をしてもらってください',
@@ -4563,6 +4698,15 @@ export default {
        */
       addPeer: '新しいユーザーを確認',
       /**
+       * Button of the share modal that gives the wallet a new key, opening a modal where the owner confirms who keeps access. Used when an API key reaching the wallet leaked
+       */
+      rotate: '鍵を置き換える',
+      /**
+       * Tooltip of the button that gives the wallet a new key
+       */
+      rotateTooltip:
+        'ウォレットに新しい鍵を設定します。たとえば、ウォレットにアクセスできたAPIキーが漏えいした場合に使います',
+      /**
        * Button under the list of people the wallet is shared with, opening a form to share it with one more known user
        */
       add: '既知のユーザーと共有',
@@ -4624,9 +4768,27 @@ export default {
        */
       titleRevoke: 'アクセスを取り消す',
       /**
-       * Title of the modal asking the owner of a wallet to confirm who keeps access when sharing it again with a known user whose keys changed, where the nickname of that known user is interpolated as {nickname}
+       * Title of the modal asking the owner of a wallet to confirm who keeps access when sharing it again with a known user who replaced their keys, where the nickname of that known user is interpolated as {nickname}
        */
       titleShare: '{nickname}さんと再び共有',
+      /**
+       * Paragraph of the access modal opened by replacing a wallet's key, where the name of the wallet is interpolated as {name}
+       */
+      rotating:
+        '「{name}」に新しい鍵を設定するため、漏えいしたAPIキーでは、今後追加する内容を読み取れません。ウォレットにアクセスできたあなたのAPIキーは、アクセスできなくなります。チェックを外した全員もアクセスできなくなります。',
+      /**
+       * Title of the modal asking the owner of a wallet to confirm who keeps access when they give the wallet a new key, and label of its button that confirms it
+       */
+      rotate: '鍵を置き換える',
+      /**
+       * Tooltip of the button that confirms giving the wallet a new key
+       */
+      rotateTooltip:
+        'チェックした全員のために、ウォレットに新しい鍵を設定します',
+      /**
+       * Title of the error notification shown when the wallet's key could not be replaced
+       */
+      failedRotate: '鍵を置き換えられませんでした',
       /**
        * Paragraph of the access modal opened by revoking, explaining what unchecking someone does, where the name of the wallet is interpolated as {name}
        */
@@ -4638,10 +4800,10 @@ export default {
       revokingOne:
         '「{nickname}」さんは「{name}」へのアクセスを失い、ウォレットには新しい鍵が設定されます。デバイスにあるコピーは残りますが、以降の変更は受け取りません。',
       /**
-       * Paragraph of the access modal opened by sharing again with a known user whose keys changed since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
+       * Paragraph of the access modal opened by sharing again with a known user who replaced their keys since they last had access, where the name of the wallet is interpolated as {name} and the nickname of that known user as {nickname}
        */
       sharing:
-        '{nickname}さんは前回のアクセス以降に鍵を変更したため、「{name}」に新しい鍵を設定します。チェックを外した全員はアクセスできなくなります。',
+        '{nickname}さんは前回のアクセス以降に鍵を置き換えたため、「{name}」に新しい鍵を設定します。チェックを外した全員はアクセスできなくなります。',
       /**
        * Paragraph of the access modal asking the owner to check the version of everyone who keeps access, since this is where the server could replay an old known user as the latest version of a peer
        *
@@ -4711,7 +4873,7 @@ export default {
     },
     shareKnownUser: {
       /**
-       * Shown under the name of a known user whose keys changed since the current user verified them
+       * Shown under the name of a known user who replaced their keys since the current user verified them
        */
       stale: 'このユーザーの本人情報は、前回の確認後に変更されました',
       /**
@@ -4743,7 +4905,7 @@ export default {
          */
         title: '確認バージョン',
         /**
-         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone whose keys changed. A link to the documentation follows
+         * Text of the tip on the version badge of a known user. Reverifying is checking again the identity of someone who replaced their keys. A link to the documentation follows
          */
         body: 'この数字は、このユーザーを再確認するたびに増えます。減った場合は何かおかしなことが起きているため、共有しないでください。',
       },
@@ -6005,6 +6167,170 @@ export default {
        * Title of the error notification when the code could not be sent
        */
       failed: 'コードを送信できませんでした',
+    },
+    shareApiAccessModal: {
+      /**
+       * Title of the modal that explains API keys before the user turns API access on
+       */
+      title: 'APIアクセス',
+      /**
+       * Paragraph of the API access modal saying what an API key does
+       */
+      what: 'APIアクセスを有効にすると、外部のプログラムからnaito Walletを操作できるAPIキーを作成できます。',
+      /**
+       * Paragraph of the API access modal saying that the key is shown once and is as sensitive as the wallets it reaches
+       */
+      secret:
+        'APIキーを持つ人は誰でも、選択したウォレットを読み取り、書き込みできます。パスワードと同じくらい大切に扱ってください!',
+      /**
+       * Paragraph of the API access modal saying what revoking a key does, and that a wallet's key changing cuts the API key off it
+       */
+      revoke:
+        'APIキーを取り消すと、そのキーがアクセスできたあなたのウォレットの鍵が置き換えられ、データが守られます。ほかの理由でウォレットの鍵が変わった場合も、APIキーはアクセスできなくなるため、新しいキーを作成する必要があります。',
+      /**
+       * Warning of the API access modal about wallets other users shared with the current user, whose keys only their owner can change
+       */
+      trust:
+        '共有されたウォレットにアクセスできるAPIキーが漏えいした場合は、キーを取り消し、所有者にウォレットの共有画面で「鍵を置き換える」を使うようご依頼ください。そうしないと、過去と今後のデータが危険にさらされます。',
+      /**
+       * Label of the button that closes the API access modal without turning API access on
+       */
+      leaveOff: 'オフのままにする',
+      /**
+       * Label of the button that turns API access on, in the API access modal
+       */
+      confirm: 'オンにする',
+    },
+    apiKeyCreateModal: {
+      /**
+       * Warning in the modal creating an API key, against scammers asking for a key
+       */
+      warning:
+        'naito WalletのサポートからAPIキーの作成をお願いすることはありません。内容を理解している場合にのみ作成してください。選択したすべてのウォレットを閲覧でき、場合によっては編集もできるため、信頼できない人やプログラムには決して渡さないでください。',
+      /**
+       * Title of the modal creating an API key
+       */
+      title: 'APIキーを作成',
+      /**
+       * Label of the field naming an API key
+       */
+      name: '名前',
+      /**
+       * Hint under the field naming an API key
+       */
+      nameHint: 'あなたにだけ表示され、キーの見分けに使います',
+      /**
+       * Heading of the list of wallets an API key can reach, in the modal creating one
+       */
+      wallets: 'ウォレット',
+      /**
+       * Hint under the heading of the wallets an API key can reach. The access level of a wallet can't be higher than the user's own
+       */
+      walletsHint: 'キーが閲覧または編集できるウォレットを選択してください',
+      /**
+       * Label of the button that creates the API key
+       */
+      create: '作成',
+      /**
+       * Title of the error toast when creating an API key failed
+       */
+      failed: 'APIキーを作成できませんでした',
+    },
+    apiKeyShownModal: {
+      /**
+       * Title of the modal showing a newly created API key
+       */
+      title: '新しいAPIキー',
+      /**
+       * Paragraph of the modal showing a new API key, saying it is never shown again
+       */
+      once: '今すぐコピーしてください。閉じると、もう一度表示することはできません。',
+    },
+    apiKeyWalletBadge: {
+      /**
+       * Tooltip of the badge of a wallet an API key can read but not change, on the API keys page
+       */
+      read: 'このキーはウォレットを閲覧できますが、変更はできません',
+      /**
+       * Tooltip of the badge of a wallet an API key can read and change, on the API keys page
+       */
+      write: 'このキーはウォレットを閲覧・変更できます',
+      /**
+       * Tooltip of the badge of a wallet an API key can no longer reach, because the wallet's key was replaced, on the API keys page
+       */
+      lostTooltip:
+        'ウォレットの鍵が置き換えられたため、このキーはウォレットにアクセスできなくなりました。再びアクセスするには、新しいキーを作成してください',
+    },
+    apiKeyRevokeModal: {
+      /**
+       * Title of the modal revoking an API key
+       */
+      title: 'APIキーを取り消す',
+      /**
+       * Paragraph of the revoke modal saying what revoking does
+       */
+      warning: 'キーはすぐに使えなくなります。',
+      /**
+       * Title of the revoke modal when the user turns API access off, which revokes every API key
+       */
+      allTitle: 'APIアクセスをオフにする',
+      /**
+       * Paragraph of the revoke modal when the user turns API access off, saying that every API key is revoked
+       */
+      allWarning: 'すべてのAPIキーが取り消され、すぐに使えなくなります。',
+      /**
+       * Paragraph of the revoke modal introducing the list of wallets the user owns whose keys are replaced, so a copy of the API key can't open their new rows
+       */
+      rotates:
+        'あわせて次のウォレットの鍵も置き換えます。APIキーを知る人が、今後追加する内容を読み取れないようにするためです:',
+      /**
+       * Paragraph of the revoke modal for an account without paid time, which can't replace wallet keys. The key is only deleted
+       */
+      unpaid:
+        'アカウントの残り期間がないため、キーがアクセスできたウォレットの鍵は置き換えられません。キーをコピーした人が別の方法で新しい行を入手すると、読み取れる可能性があります。キーの削除のみ行います。',
+      /**
+       * Paragraph of the revoke modal introducing the list of wallets others shared with the user, which the API key reached
+       */
+      shared:
+        '次のウォレットの鍵を置き換えられるのは、その所有者だけです。APIキーが漏えいした場合は、所有者に共有画面で「鍵を置き換える」を使うようご依頼ください:',
+      /**
+       * Shown in the revoke modal while the wallets are still loading
+       */
+      blockedSyncing: 'ウォレットを読み込み中です…',
+      /**
+       * Shown in the revoke modal on a device that isn't trusted, which can't change wallet keys
+       */
+      blockedUntrusted:
+        'ウォレットの鍵の変更には、信頼済みのデバイスが必要です。信頼済みのデバイスからキーを取り消してください。',
+      /**
+       * Shown in the revoke modal while offline
+       */
+      blockedOffline: 'キーを取り消すには、オンラインである必要があります。',
+      /**
+       * Shown in the revoke modal when one of the wallets is being rotated or can't be changed right now
+       */
+      blockedUnavailable:
+        'いずれかのウォレットは現在変更できません。使用できるようになってから、もう一度お試しください。',
+      /**
+       * Progress of the revoke modal while it changes a wallet's key. {name} is the wallet's name, {current} and {total} count the wallets
+       */
+      rotating: '{name}の鍵を置き換え中({current}/{total})…',
+      /**
+       * Progress of the revoke modal while it deletes the API keys
+       */
+      deleting: 'キーを削除しています…',
+      /**
+       * Label of the button that revokes the API key
+       */
+      revoke: '取り消す',
+      /**
+       * Label of the button that revokes every API key and turns API access off
+       */
+      allRevoke: 'オフにする',
+      /**
+       * Title of the error toast when revoking failed. Confirming again continues where it stopped
+       */
+      failed: 'APIキーを取り消せませんでした',
     },
     settingsBackupModal: {
       android: {

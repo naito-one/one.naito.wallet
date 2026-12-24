@@ -1,8 +1,9 @@
-import { and, eq, inArray, not } from 'drizzle-orm'
+import { and, eq, inArray, isNotNull, not } from 'drizzle-orm'
 import { PgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { Executor } from '../../db/database'
 import {
   accounts,
+  apiKeyWallets,
   budgets,
   categories,
   debts,
@@ -179,7 +180,30 @@ function checkUnlocked(
 }
 
 /**
- * Returns true if `caller` holds a grant on `walletId` that wasn't dropped. Used by every table scoped to a wallet
+ * Get the access level of the API key `apiKeyId` on `walletId`, unless the key lost its copy of the wallet's domain key (docs/security-whitepaper.md, Section 8.4)
+ *
+ * Read after `heldGrant`, which holds the user's grant locked. `lockWallet` locks every grant before it drops the copies, so the copy can't be dropped before a write checked against it is stored
+ */
+async function keyAccess(
+  apiKeyId: string,
+  walletId: string,
+  executor: Executor,
+): Promise<string | undefined> {
+  const [held] = await executor
+    .select({ accessLevel: apiKeyWallets.accessLevel })
+    .from(apiKeyWallets)
+    .where(
+      and(
+        eq(apiKeyWallets.apiKeyId, apiKeyId),
+        eq(apiKeyWallets.walletId, walletId),
+        isNotNull(apiKeyWallets.encDomainKey),
+      ),
+    )
+  return held?.accessLevel
+}
+
+/**
+ * Returns true if `caller` holds a grant on `walletId` that wasn't dropped, and, for an API key, still holds a copy of its domain key. Used by every table scoped to a wallet
  *
  * This only decides where the sync engine sends ciphertext. The security boundary is holding a key that decrypts it
  *
@@ -199,11 +223,14 @@ export async function canAccessWallet(
     return false
   }
   checkUnlocked(caller, grant.lock)
+  if (caller.apiKeyId) {
+    return (await keyAccess(caller.apiKeyId, walletId, executor)) !== undefined
+  }
   return true
 }
 
 /**
- * Returns true if `caller` holds a write grant on `walletId` that wasn't dropped (docs/security-whitepaper.md, Section 8.2)
+ * Returns true if `caller` holds a write grant on `walletId` that wasn't dropped, and, for an API key, the key may write too (docs/security-whitepaper.md, Sections 8.2 and 8.4)
  *
  * Unlike `canAccessWallet`, this is a real access decision. A reader holds the domain key, so only the server can stop them from sealing a valid row
  *
@@ -219,6 +246,12 @@ export async function canWriteWallet(
     return false
   }
   checkUnlocked(caller, grant.lock)
+  if (
+    caller.apiKeyId &&
+    (await keyAccess(caller.apiKeyId, walletId, executor)) !== 'write'
+  ) {
+    return false
+  }
   return grant.accessLevel === 'write'
 }
 
@@ -268,12 +301,14 @@ export async function walletOwner(
 
 /**
  * Returns true if `domainId` is the caller's user id. Used by tables scoped to a user
+ *
+ * An API key never reaches it, since it holds what is sealed under the user key and the grants that share wallets (docs/security-whitepaper.md, Section 8.4)
  */
 export async function isOwnDomain(
   caller: Caller,
   domainId: string,
 ): Promise<boolean> {
-  return caller.userId === domainId
+  return !caller.apiKeyId && caller.userId === domainId
 }
 
 /**

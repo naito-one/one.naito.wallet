@@ -14,6 +14,7 @@ const item = defineModel<WalletItem | null>({ required: true })
 const emit = defineEmits<{
   revoke: [grant: schema.WalletGrant]
   shareAgain: [grant: schema.KeptGrant]
+  rotate: []
 }>()
 
 const { t } = useI18n()
@@ -221,6 +222,18 @@ async function share(userId: string, accessLevel: AccessLevel) {
         <UButton v-else block :disabled="unpaid" @click="adding = true">
           {{ $t('components.walletShareModal.add') }}
         </UButton>
+        <UTooltip arrow :text="$t('components.walletShareModal.rotateTooltip')">
+          <UButton
+            color="neutral"
+            variant="soft"
+            block
+            leading-icon="material-symbols:lock-reset-rounded"
+            :disabled="unpaid"
+            @click="emit('rotate')"
+          >
+            {{ $t('components.walletShareModal.rotate') }}
+          </UButton>
+        </UTooltip>
         <WalletShareFormModal
           v-model:open="adding"
           :peers="addable"

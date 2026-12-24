@@ -269,7 +269,7 @@ onMounted(() => {
       </UFormField>
 
       <UFormField v-if="!native" name="trusted">
-        <UCheckbox
+        <USwitch
           v-model="state.trusted"
           :disabled="trustForced"
           :description="
@@ -286,7 +286,7 @@ onMounted(() => {
               >{{ $t('general.learnMore') }}</NaitoOneLink
             >
           </template>
-        </UCheckbox>
+        </USwitch>
       </UFormField>
 
       <UButton

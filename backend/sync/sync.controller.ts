@@ -25,10 +25,15 @@ export const syncStream = api.streamInOut<
   SyncInMessage,
   SyncOutMessage
 >(
-  { expose: true, auth: true, path: '/api/sync' },
+  { expose: true, auth: true, path: '/api/sync', tags: ['sdk'] },
   async (handshake, stream) => {
     // auth: true guarantees auth data
-    const { userID, sessionId } = getAuthData()!
+    const { userID, sessionId, apiKeyId } = getAuthData()!
+    const caller = {
+      userId: userID,
+      sessionId,
+      ...(apiKeyId ? { apiKeyId } : {}),
+    }
     let domainType: SyncDomainType
     try {
       domainType = getSyncDomainType(handshake.domainType)
@@ -41,18 +46,12 @@ export const syncStream = api.streamInOut<
     const deps = {
       store: createDrizzleSyncStore(),
       events: pgSyncEvents,
-      checkCaller: (executor: Executor) => checkCaller(sessionId, executor),
-      checkWriter: (executor: Executor) => checkWriter(sessionId, executor),
+      checkCaller: (executor: Executor) => checkCaller(caller, executor),
+      checkWriter: (executor: Executor) => checkWriter(caller, executor),
       storageUsage,
     }
     try {
-      await runSyncStream(
-        domainType,
-        { userId: userID, sessionId },
-        handshake,
-        stream,
-        deps,
-      )
+      await runSyncStream(domainType, caller, handshake, stream, deps)
     } catch (err) {
       // runSyncStream already told the client and closed the stream. we rethrow so the middleware counts the request with its status
       // an internal error is rethrown as it is, so the middleware logs its cause

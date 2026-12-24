@@ -2,7 +2,7 @@
 
 All notable changes to naito Wallet are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versioning follows [Semantic Versioning](https://semver.org/).
 
-Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `### Changed`, `### Fixed`, `### Removed`, `### Deprecated` or `### Security` — only the categories that apply. When cutting a release: rename `[Unreleased]` to the new version and date (`## [0.1.0] - 2026-09-10`), bump `version` in the root `package.json` to match, and start a fresh empty `[Unreleased]` above it. The root `package.json` is the single canonical version for the app — it ships as one Docker image, so neither the backend nor the frontend carries its own.
+Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `### Changed`, `### Fixed`, `### Removed`, `### Deprecated`, `### Security` or `### Breaking changes in the SDK` — only the categories that apply. The last one lists every change to what `@naito.one/wallet-sdk` exports, such as the client schema. When cutting a release: rename `[Unreleased]` to the new version and date (`## [0.1.0] - 2026-09-10`), bump `version` in the root `package.json` to match, and start a fresh empty `[Unreleased]` above it. The root `package.json` is the single canonical version for the app — it ships as one Docker image, so neither the backend nor the frontend carries its own.
 
 On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads the section matching the current version verbatim and publishes it as the GitHub Release notes — see `scripts/get-release-notes.mjs`. A push that doesn't correspond to a version bump (a hotfix redeploy) is safe: the workflow only creates a release the first time it sees that version's tag, and skips it otherwise.
 
@@ -10,17 +10,22 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ### Added
 
+- API keys, which allow external programs to interact with naito Wallet. Turn them on under Share
+- The naito Wallet SDK, published on npm as `@naito.one/wallet-sdk`. It syncs the wallets of an API key into a local database, end-to-end encrypted. A Node program can then query and write to that database
+- Replace a wallet's key manually from its sharing options, when someone it is shared with tells you their password or an API key leaked
 - Import bank statements in CAMT.053, MT940, OFX and QIF, along with CAMT.052 and .054, MT942 and QFX, without choosing any column
 - A pending payment in a bank statement, or in a spreadsheet's Pending column, is imported as a planned payment, which the booked payment confirms when a later file brings it. When the bank books another amount, the row shows the old amount and waits for you to tick it
 
 ### Changed
 
 - The import history remembers the accounts of every file read the same way, not only those of the last one
+- Options such as Hide amounts and Trust this device are switches, and checkboxes only ask you to agree to something
 
 ### Fixed
 
 - Rows imported from now on show as already imported when the same file is imported again in another timezone, instead of as possible duplicates
 - An imported payment confirming a planned payment you already validated keeps the category and labels you gave it
+- A device that can't update its local data to a new version asks you to download a backup, resets the local data, then restores the wallets that were only on that device, instead of opening on data the app can't read
 - The printed cash slip fits on one page in Firefox, shows its address fully in Swiss window envelopes, folds in three equal parts, and hides its transaction ID from light through the envelope
 
 ## [1.1.6] - 2026-12-22

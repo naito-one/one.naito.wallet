@@ -74,17 +74,17 @@ const numberLocale = computed({
       <div class="border-accented grow border-t"></div>
     </div>
 
-    <UCheckbox
+    <USwitch
       size="xl"
       v-model="hideAmounts"
-      class="mb-2 ml-4 w-full"
+      class="mb-2 w-full"
       :label="$t('components.settingsPreferences.hideAmounts')"
     />
-    <UCheckbox
+    <USwitch
       v-if="platform"
       size="xl"
       :model-value="backup!"
-      class="mb-2 ml-4 w-full"
+      class="mb-2 w-full"
       :label="$t(`components.settingsPreferences.backup.${platform}`)"
       @update:model-value="onBackupChange"
     />

@@ -86,6 +86,7 @@ export const ERROR_KEYS = [
   'wrongCredentials',
   'userNotFound',
   'rotationHeldElsewhere',
+  'apiKeyStaleGrant',
   'wrongPassword',
   'greetingIntroducesYou',
   'greetingKeysMismatch',

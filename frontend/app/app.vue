@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { unmigrated } from '~/db/database'
+
 // these watch the sync engine and the browser. a page prerendered at build time has neither
 if (import.meta.client) {
   useRemoteLogout()
@@ -34,15 +36,22 @@ const { localeProperties } = useI18n()
   >
     <NuxtRouteAnnouncer />
     <NuxtLoadingIndicator />
-    <NuxtLayout>
-      <NuxtPage />
-    </NuxtLayout>
+    <!-- a database that failed to migrate leaves the app nothing to show, and no other modal may cover the rescue -->
+    <template v-if="!unmigrated">
+      <NuxtLayout>
+        <NuxtPage />
+      </NuxtLayout>
+    </template>
     <!-- the modal calls the browser's storage API, and the tips read the local database, neither of which the build-time prerender has -->
     <ClientOnly>
-      <PersistenceModal />
-      <UnsupportedDeviceModal />
-      <TipHost />
-      <PaymentUnfiledModal />
+      <DatabaseRescueModal />
+      <template v-if="!unmigrated">
+        <PersistenceModal />
+        <UnsupportedDeviceModal />
+        <DatabaseRestoreModal />
+        <TipHost />
+        <PaymentUnfiledModal />
+      </template>
     </ClientOnly>
   </UApp>
 </template>

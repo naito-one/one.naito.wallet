@@ -1,19 +1,13 @@
 <script setup lang="ts">
 import type * as schema from '~/db/schema'
-import type { WalletItem } from '~/lib/walletItem'
+import type { AccessTarget } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
 const props = defineProps<{ peers: schema.KnownUser[] }>()
 /**
- * The wallet whose key we rotate, and either the grant the owner revokes or the peer they share it with again
+ * The wallet whose key we rotate, and either the grant the owner revokes, the peer they share it with again, or neither when they only change the key, such as after an API key leaked
  */
-const target = defineModel<
-  | ({ item: WalletItem } & (
-      | { revoking: schema.WalletGrant; sharing?: never }
-      | { sharing: schema.KeptGrant; revoking?: never }
-    ))
-  | null
->({ required: true })
+const target = defineModel<AccessTarget | null>({ required: true })
 const emit = defineEmits<{ confirmed: [] }>()
 
 const { t } = useI18n()
@@ -87,6 +81,28 @@ function nickname(userId: string) {
   return peer(userId)?.nickname ?? userId
 }
 
+function title(opened: AccessTarget) {
+  if (opened.sharing) {
+    return t('components.walletAccessModal.titleShare', {
+      nickname: nickname(opened.sharing.userId),
+    })
+  }
+  if (opened.revoking) {
+    return t('components.walletAccessModal.titleRevoke')
+  }
+  return t('components.walletAccessModal.rotate')
+}
+
+function failedTitle(opened: AccessTarget) {
+  if (opened.sharing) {
+    return t('components.walletAccessModal.failedShare')
+  }
+  if (opened.revoking) {
+    return t('components.walletAccessModal.failedRevoke')
+  }
+  return t('components.walletAccessModal.failedRotate')
+}
+
 /**
  * Rotate the wallet's key for the checked grants and the peer we share with again, dropping the unchecked ones (docs/security-whitepaper.md, Section 8.3)
  *
@@ -94,7 +110,7 @@ function nickname(userId: string) {
  */
 async function onConfirm() {
   const opened = target.value
-  if (busy.value || !opened || (!opened.sharing && !revoked.value.length)) {
+  if (busy.value || !opened || (opened.revoking && !revoked.value.length)) {
     return
   }
   busy.value = true
@@ -112,12 +128,7 @@ async function onConfirm() {
     emit('confirmed')
     await $rotation.rotate(opened.item.wallet.id, kept)
   } catch (e) {
-    failed(
-      opened.sharing
-        ? t('components.walletAccessModal.failedShare')
-        : t('components.walletAccessModal.failedRevoke'),
-      e,
-    )
+    failed(failedTitle(opened), e)
   } finally {
     busy.value = false
   }
@@ -125,16 +136,7 @@ async function onConfirm() {
 </script>
 <template>
   <!-- list everyone keeping access, so the owner can spot a replayed known user -->
-  <UModal
-    v-model:open="open"
-    :title="
-      target?.sharing
-        ? $t('components.walletAccessModal.titleShare', {
-            nickname: nickname(target.sharing.userId),
-          })
-        : $t('components.walletAccessModal.titleRevoke')
-    "
-  >
+  <UModal v-model:open="open" :title="target ? title(target) : ''">
     <template #body>
       <div v-if="target" class="flex flex-col gap-3">
         <p v-if="target.sharing">
@@ -153,16 +155,23 @@ async function onConfirm() {
             })
           }}
         </p>
-        <p v-else>
+        <p v-else-if="target.revoking">
           {{
             $t('components.walletAccessModal.revoking', {
               name: target.item.wallet.name,
             })
           }}
         </p>
+        <p v-else>
+          {{
+            $t('components.walletAccessModal.rotating', {
+              name: target.item.wallet.name,
+            })
+          }}
+        </p>
         <i18n-t
           scope="global"
-          v-if="!alone"
+          v-if="!alone && rows.length"
           keypath="components.walletAccessModal.verify"
           tag="p"
         >
@@ -175,7 +184,7 @@ async function onConfirm() {
           </template>
         </i18n-t>
         <WalletKeepAccess
-          v-if="!alone"
+          v-if="!alone && rows.length"
           v-model:keep="keep"
           :issued="rows"
           :checks="checks"
@@ -197,7 +206,7 @@ async function onConfirm() {
             </UButton>
           </UTooltip>
           <UTooltip
-            v-else
+            v-else-if="target.revoking"
             arrow
             :text="$t('components.walletAccessModal.revokeTooltip')"
           >
@@ -209,6 +218,15 @@ async function onConfirm() {
               @click="onConfirm"
             >
               {{ $t('general.revoke') }}
+            </UButton>
+          </UTooltip>
+          <UTooltip
+            v-else
+            arrow
+            :text="$t('components.walletAccessModal.rotateTooltip')"
+          >
+            <UButton block :loading="busy" @click="onConfirm">
+              {{ $t('components.walletAccessModal.rotate') }}
             </UButton>
           </UTooltip>
         </div>

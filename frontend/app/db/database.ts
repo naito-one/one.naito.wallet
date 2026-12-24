@@ -22,6 +22,7 @@ import {
   type FlushState,
 } from './flush'
 import { inlineParams, subscribeLive } from './live'
+import { isMigrated } from './migrated'
 import { DB_NAME } from './name'
 import * as schema from './schema'
 import { allowOpening, markBooted, markBooting } from './support'
@@ -49,6 +50,11 @@ const dialect = new PgDialect()
  */
 // reactive, so live queries resubscribe when a restored tab reconnects
 const current = shallowRef<LocalPg>()
+
+/**
+ * Connection to a database that failed to migrate. The app never gets it, only the backup does. Undefined otherwise
+ */
+export const unmigrated = shallowRef<LocalPg>()
 
 /**
  * Callers waiting for a connection, resolved by the next `openDatabase`
@@ -154,6 +160,11 @@ async function connect() {
   if (mine !== generation) {
     forget(made)
     await connected.close()
+    return
+  }
+  // the app's queries would fail on the old schema, so they wait for a connection that never comes
+  if (!(await isMigrated(connected))) {
+    unmigrated.value = connected
     return
   }
   watchLeader(connected)
@@ -268,8 +279,9 @@ export function drainDatabase(): Promise<boolean> {
  * Disconnect from the worker. If this tab is the leader, another tab takes over the database
  */
 export async function closeDatabase() {
-  const connected = current.value
+  const connected = current.value ?? unmigrated.value
   current.value = undefined
+  unmigrated.value = undefined
   opening = undefined
   generation += 1
   if (holder) {

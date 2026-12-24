@@ -1,5 +1,6 @@
 import { APIError, Gateway, Header } from 'encore.dev/api'
 import { authHandler } from 'encore.dev/auth'
+import { findApiKey } from '../apiKeys/apiKeys.service'
 import { findSession } from '../sessions/sessions.service'
 import { countFailure, recordActive } from '../stats/stats.service'
 
@@ -9,7 +10,14 @@ interface AuthParams {
 
 interface AuthData {
   userID: string
+  /**
+   * For an API key, the key's id
+   */
   sessionId: string
+  /**
+   * Set when the token is an API key's K_API rather than a session token (docs/security-whitepaper.md, Section 8.4). `apiKeysMiddleware` refuses it on every endpoint not tagged `sdk`
+   */
+  apiKeyId: string | null
 }
 
 /**
@@ -30,12 +38,20 @@ const handleAuth = authHandler<AuthParams, AuthData>(
     }
 
     const session = await findSession(token)
-    if (!session) {
-      throw refuse('invalid or expired session')
+    if (session) {
+      recordActive(session.id, session.userId)
+      return {
+        userID: session.userId,
+        sessionId: session.id,
+        apiKeyId: null,
+      }
     }
-
-    recordActive(session.id, session.userId)
-    return { userID: session.userId, sessionId: session.id }
+    const key = await findApiKey(token)
+    if (key) {
+      recordActive(key.id, key.userId)
+      return { userID: key.userId, sessionId: key.id, apiKeyId: key.id }
+    }
+    throw refuse('invalid or expired session')
   },
 )
 

@@ -36,9 +36,9 @@ it('imports a dump of the app database into an empty one without loss', async ()
 
   // tables, triggers, rows and applied migrations alike
   expect(await (await pgDump({ pg: imported })).text()).toBe(dumped)
-  // the session's search_path is back to the default, so unqualified names resolve
-  await expect(imported.query('SELECT * FROM labels')).resolves.toMatchObject({
-    rows: [{ name: 'a' }],
-  })
+  // the dump empties the session's search_path, and the import sets it back
+  await expect(
+    imported.query(`SELECT current_setting('search_path') AS path`),
+  ).resolves.toMatchObject({ rows: [{ path: 'public' }] })
   await imported.close()
 })

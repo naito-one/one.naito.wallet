@@ -165,8 +165,14 @@ export interface Caller {
   userId: string
   /**
    * A rotation lock belongs to a session, not to a user (docs/security-whitepaper.md, Section 8.3)
+   *
+   * For an API key, the key's id. No rotation lock ever names it, since a key can't take one
    */
   sessionId: string
+  /**
+   * Set when the caller is an API key, which only reaches the wallets it holds a copy of the domain key of (docs/security-whitepaper.md, Section 8.4)
+   */
+  apiKeyId?: string
 }
 
 /**

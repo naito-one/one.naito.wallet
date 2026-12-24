@@ -1,7 +1,7 @@
 import { Duration } from 'luxon'
 import { and, eq, gt, ne } from 'drizzle-orm'
 import { db, type Executor } from '../db/database'
-import { sessions, users } from '../db/schema'
+import { apiKeys, sessions, users } from '../db/schema'
 import { HASH, PRG } from '../lib/crypto'
 import { openBetaEnd } from '../users/openBeta'
 import { accountActive, accountReadable, activeUntil } from '../users/payments'
@@ -9,6 +9,7 @@ import {
   AccountInactiveError,
   AccountSuspendedError,
   SessionEndedError,
+  type Caller,
 } from '../sync/types'
 
 /**
@@ -83,22 +84,38 @@ export async function findSession(token: string) {
 }
 
 /**
- * Find the payment state of the account of the session `id`, if the session exists and hasn't expired
- *
- * We lock the session row until the transaction of `executor` ends, so deleting the session waits for a batch checked against it to be stored
- *
- * @throws SessionEndedError when the session doesn't exist or expired
+ * The session or the API key a request came with
  */
-async function lockCaller(id: string, executor: Executor) {
-  const [found] = await executor
-    .select({
-      activeUntil,
-      readableUntil: users.readableUntil,
-    })
-    .from(sessions)
-    .innerJoin(users, eq(users.id, sessions.userId))
-    .where(and(eq(sessions.id, id), gt(sessions.expiresAt, new Date())))
-    .for('share', { of: sessions })
+export type CallerId = Pick<Caller, 'sessionId' | 'apiKeyId'>
+
+/**
+ * Find the payment state of the account of `caller`'s session, if it exists and hasn't expired, or of its API key, if it exists. A key never expires
+ *
+ * A key's id is drawn by the client, so we look it up only among the keys. So a key whose id matches someone's session id never gets the account of that session
+ *
+ * We lock the session or key row until the transaction of `executor` ends, so deleting it waits for a batch checked against it to be stored
+ *
+ * @throws SessionEndedError when the session or key doesn't exist, or the session expired
+ */
+async function lockCaller(caller: CallerId, executor: Executor) {
+  const [found] = caller.apiKeyId
+    ? await executor
+        .select({ activeUntil, readableUntil: users.readableUntil })
+        .from(apiKeys)
+        .innerJoin(users, eq(users.id, apiKeys.userId))
+        .where(eq(apiKeys.id, caller.apiKeyId))
+        .for('share', { of: apiKeys })
+    : await executor
+        .select({ activeUntil, readableUntil: users.readableUntil })
+        .from(sessions)
+        .innerJoin(users, eq(users.id, sessions.userId))
+        .where(
+          and(
+            eq(sessions.id, caller.sessionId),
+            gt(sessions.expiresAt, new Date()),
+          ),
+        )
+        .for('share', { of: sessions })
   if (!found) {
     throw new SessionEndedError('This session has ended')
   }
@@ -106,35 +123,35 @@ async function lockCaller(id: string, executor: Executor) {
 }
 
 /**
- * Check that the session `id` exists and hasn't expired, and that its account may download
+ * Check that the session or key of `caller` exists and hasn't expired, and that its account may download
  *
  * Unlike `findSession`, we don't push back the expiry, because a stream calls this on every batch and push
  *
- * @throws SessionEndedError when the session doesn't exist or expired
+ * @throws SessionEndedError when the session or key doesn't exist, or the session expired
  * @throws AccountSuspendedError when the account's grace period ended, and support doesn't let it read
  */
 export async function checkCaller(
-  id: string,
+  caller: CallerId,
   executor: Executor = db,
 ): Promise<void> {
-  const { activeUntil, readableUntil } = await lockCaller(id, executor)
+  const { activeUntil, readableUntil } = await lockCaller(caller, executor)
   if (!accountReadable(activeUntil, readableUntil, new Date())) {
     throw new AccountSuspendedError('This account is suspended')
   }
 }
 
 /**
- * Check that the session `id` exists and hasn't expired, and that its account may upload
+ * Check that the session or key of `caller` exists and hasn't expired, and that its account may upload
  *
- * @throws SessionEndedError when the session doesn't exist or expired
+ * @throws SessionEndedError when the session or key doesn't exist, or the session expired
  * @throws AccountSuspendedError when the account may not download either, so the client stops reconnecting
  * @throws AccountInactiveError when the account hasn't paid, and its grace period ended, but support lets it read
  */
 export async function checkWriter(
-  id: string,
+  caller: CallerId,
   executor: Executor = db,
 ): Promise<void> {
-  const { activeUntil, readableUntil } = await lockCaller(id, executor)
+  const { activeUntil, readableUntil } = await lockCaller(caller, executor)
   const now = new Date()
   if (!accountReadable(activeUntil, readableUntil, now)) {
     throw new AccountSuspendedError('This account is suspended')

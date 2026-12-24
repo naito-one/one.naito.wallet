@@ -5,7 +5,7 @@
   "license": "FSL-1.1-ALv2",
   "type": "module",
   "scripts": {
-    "encore:client:gen": "encore gen client --output=../frontend/app/lib/client.ts --env=local",
+    "encore:client:gen": "encore gen client --output=../frontend/app/lib/client.ts --env=local && encore gen client --output=../sdk/src/client.ts --env=local --tags=sdk",
     "db:migration:generate": "cd db && drizzle-kit generate",
     "test": "vitest run",
     "admin-token:generate": "node -e \"console.log(require('crypto').randomBytes(32).toString('base64url'))\""

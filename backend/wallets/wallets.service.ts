@@ -1,6 +1,11 @@
 import { and, eq, ne, sql } from 'drizzle-orm'
 import { db, type Executor } from '../db/database'
-import { walletGrants, walletRotations, wallets } from '../db/schema'
+import {
+  apiKeyWallets,
+  walletGrants,
+  walletRotations,
+  wallets,
+} from '../db/schema'
 import { getSyncTable } from '../sync/registry'
 import { createDrizzleSyncStore } from '../sync/store'
 import { ownsWallet } from '../sync/tables/access'
@@ -20,7 +25,7 @@ export async function findWallets(
   caller: Caller,
   ids: string[],
 ): Promise<Row[]> {
-  await checkCaller(caller.sessionId)
+  await checkCaller(caller)
   return createDrizzleSyncStore().selectByIdsInDomain(
     getSyncTable(walletsSync.name),
     caller.userId,
@@ -150,6 +155,11 @@ export function lockWallet(
     if (lock?.sessionId !== caller.sessionId) {
       return 'held_elsewhere'
     }
+    // the domain key is about to change, so every API key loses the wallet, and only a new key reaches it again (docs/security-whitepaper.md, Section 8.4)
+    await tx
+      .update(apiKeyWallets)
+      .set({ encDomainKey: null })
+      .where(eq(apiKeyWallets.walletId, walletId))
     return { leaseId: lock.leaseId }
   })
 }

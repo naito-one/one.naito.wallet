@@ -1,5 +1,6 @@
 // moves a database written by an older PGlite breaking version into the current one. See "Upgrading PGlite" in the README
 import type { PGlite } from '@electric-sql/pglite'
+import { idbName } from './name'
 
 /**
  * Functions dumping the databases of older PGlite breaking versions to SQL. Keyed by database name, newest first
@@ -56,11 +57,4 @@ async function storedOlder(): Promise<string | undefined> {
     (await indexedDB.databases()).map((database) => database.name),
   )
   return Object.keys(upgrades).find((name) => stored.has(idbName(name)))
-}
-
-/**
- * Name of the IndexedDB database where PGlite stores `idb://<name>`
- */
-function idbName(name: string): string {
-  return `/pglite/${name}`
 }
