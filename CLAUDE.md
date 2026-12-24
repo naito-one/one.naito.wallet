@@ -1,27 +1,16 @@
 # naito Wallet
 
-Local-first, end-to-end encrypted money tracking app. `backend/` is Encore (TypeScript) + Postgres + Drizzle; `frontend/` is Nuxt with PGlite as the local store. The public docs, including the architecture overview, are at https://naito.one/wallet/docs; the internal design docs live in `docs/`, starting with `docs/architecture-verbose.md`.
-
-Backend-specific Encore guidance is in `backend/.claude/CLAUDE.md` (CLI-generated, do not hand-edit).
-
-The README is the developer guide and is imported below; this file only adds what is specific to working as an agent. Put information useful to any developer in the README rather than here.
+The README, imported below, indexes the developer docs in `docs/`. This file only adds what is specific to working as an agent; anything a developer needs goes in those docs instead. Read a doc when the work reaches its area, rather than up front. Backend-specific Encore guidance is in `backend/.claude/CLAUDE.md` (CLI-generated, do not hand-edit).
 
 @README.md
 
 ## Docs and tracking
 
-- **Current progress** is on the [Trello board](https://trello.com/b/wGwOItBV/naito-wallet), which you can access through MCP.
-- **Pending decisions** are in `docs/decisions.md`, along with the reasoning behind settled ones and the alternatives that were rejected. Check it before proposing a design change — it may already have been weighed.
+- **Current progress** is on the [Trello board](https://trello.com/b/wGwOItBV/naito-wallet), which you can access through MCP. Read it for context freely; create, move or comment on cards only when explicitly asked.
+- **Pending decisions** are in `docs/living/decisions.md`, along with the reasoning behind settled ones and the alternatives that were rejected. Check it before proposing a design change — it may already have been weighed.
 - **Keep the markdown in `docs/` up to date** as part of doing the work, not afterwards. A change to the schema, the sync engine or the crypto design should land with the doc edit that reflects it. Specs describe the current design; rationale, rejected options and open questions go in `decisions.md`. When cleaning up a spec, move its history there rather than deleting it.
-- **Follow the README's code and test best practices.** A correction joins that list when it is a non-trivial rule about this workspace, which a developer here has to be told. A correction you need because of how you work as a tool, and that a developer would never have to read, goes in your own memory instead. When you can't tell the two apart, use your memory.
-- **Do not touch the Trello board unless asked.** Reading it for context is fine; creating cards, moving them or commenting happens only on explicit request.
-- **Add an entry to `CHANGELOG.md`'s `[Unreleased]` section** for any user-visible change, as part of the same commit — same rule as the other docs. Internal refactors, docs-only changes and test-only changes don't need one.
-
-## Releasing
-
-The root `package.json`'s `version` is the single canonical version for the app — it ships as one Docker image, so neither the backend nor the frontend carries its own. To cut a release: rename `CHANGELOG.md`'s `[Unreleased]` heading to `[X.Y.Z] - YYYY-MM-DD`, bump the root `package.json` to match, start a fresh empty `[Unreleased]` above it, run `pnpm db:release-fixture` in `frontend/` so the next release's migrations are tested against this one's data, and push to `prod`.
-
-`.github/workflows/build-push-deploy.yml`'s `release` job then reads that version's section verbatim (via `scripts/get-release-notes.mjs`) and publishes it as a GitHub Release, tagged `vX.Y.Z`. It fails loudly if the version was bumped but the changelog wasn't. The same push uploads the Play bundle to the production track as a draft, the iOS build to TestFlight, and the SDK to npm as a staged version, which you approve in the package's Staged Packages tab on npmjs.com. When a release for that version already exists, the Android and iOS builds and the release are all skipped, so redeploying `prod` without a version bump — a hotfix — is safe and creates nothing.
+- **The code practices, test practices and interface rules** are in `docs/development/code-practices.md`, `test-practices.md` and `ui.md`. The skills below load them at the moment they apply.
+- **Add an entry to `CHANGELOG.md`'s `[Unreleased]` section** for any user-visible change, as part of the same commit — same rule as the other docs. Internal refactors, docs-only, test-only and devops changes don't need one. Order sections like the explanation lists them.
 
 ## Package managers differ per workspace
 
@@ -30,13 +19,6 @@ The root `package.json`'s `version` is the single canonical version for the app 
 - `frontend/` and `sdk/` use **pnpm** (`pnpm-lock.yaml`, `pnpm-workspace.yaml`)
 
 Never run `npm` in `frontend/`, `sdk/` or the root, or `pnpm` in `backend/`.
-
-## Database migrations
-
-The policy, commands and reset procedures are in the README's "Database migrations" section. On top of it:
-
-- A column or table rename makes `drizzle-kit generate` ask interactively whether it is a rename or a drop and add, which you cannot answer. Finish the rest of the work, then tell the user they need to run the generate command themselves.
-- When you regenerate or rewrite migrations, tell the user which resets it implies. Never reset a deployed database; `encore db reset` on the local one is fine, then verify the result by querying the database directly rather than trusting the log.
 
 ## Backend
 
@@ -49,22 +31,6 @@ Run from `backend/`.
 | `npm test`                  | Vitest, without the `*.db.test.ts` suites. The sync engine tests are fully mocked — no database, no Encore runtime needed                                                                                                                                                                                   |
 | `encore test`               | Vitest with Encore provisioning test infra, which adds the `*.db.test.ts` suites and gives them a database of their own. Use it after touching anything the database answers for, such as a registration's `visible` condition                                                                              |
 | `npm run encore:client:gen` | Regenerate the typed API client into `../frontend/app/lib/client.ts`. Re-run after changing any endpoint signature                                                                                                                                                                                          |
-
-### Services
-
-One directory per resource, named in the plural like its path: `wallets/` serves `/api/wallets`. `wallets/` is the reference.
-
-- `encore.service.ts` declares the service and nothing else, under a block comment describing it. Encore publishes that comment as the service's documentation, so every service has one.
-- `<name>.controller.ts` holds the endpoints: request and response types, `getAuthData()`, and turning a missing result into an `APIError`. No queries.
-- `<name>.service.ts` holds plain exported functions that take the caller's user id as an argument and return data. No `encore.dev/api` imports.
-
-Endpoints return the resource directly, never a `{ success, result }` envelope, and fail by throwing an `APIError` with the right code rather than catching and rewrapping everything as `aborted`. A read of synchronised rows goes through that table's sync registration (`getSyncTable` and `createDrizzleSyncStore`) instead of a second hand-written query, so it can never return more than the stream would.
-
-### Migrations
-
-`0001_triggers.sql` is custom and generates the sync triggers with PL/pgSQL loops over a table-name array. A new synced table needs the same loops run over its name, in a new custom migration.
-
-A change to wallet data usually touches both schemas. A new value goes only in `frontend/app/db/schema.ts`, since on the server it lives inside `payload`; a new table goes in both, with a registration on each side (`backend/sync/tables/` and `frontend/app/sync/registry.ts`); a new foreign key goes only in the server's, since the client schema has no constraints beyond primary keys.
 
 ## Frontend
 
@@ -82,16 +48,6 @@ To run one test and see its `console.log` output, use `pnpm exec vitest run <fil
 
 `postinstall` runs `nuxt prepare` automatically.
 
-### Local database
-
-`app/db/schema.ts` is the client's schema: every synced table, with wallet data and known users in plaintext, plus the local-only `sync_outbox` and `sync_cursors`. `app/db/migrations/0001_triggers.sql` is custom and installs the sync triggers on every table through a table-name array, like the backend's; a new synced table needs them too, the same way as on the backend.
-
-The app never sets `op_time` and never talks to the sync engine directly: it writes to PGlite, and the engine opens the stream of the wallet named by the route's `walletId` parameter. See `docs/architecture-verbose.md`.
-
-### Native binding pin
-
-`@rolldown/binding-linux-x64-gnu` is pinned as a plain **devDependency**, not an `optionalDependencies` entry. This is deliberate and load-bearing: pnpm's `minimumReleaseAge` policy combined with a known pnpm bug silently drops optional dependencies that fail the age check, which breaks `nuxt prepare` in CI with a "Cannot find native binding" error. Declaring it non-optional is the only fix that worked. It is also listed in `pnpm-workspace.yaml`'s `minimumReleaseAgeExclude`.
-
 ## SDK
 
 Run from `sdk/`.
@@ -104,19 +60,19 @@ Run from `sdk/`.
 
 A change to a frontend file the SDK compiles in, such as the schema or a write function, needs `pnpm typecheck` and `pnpm test` here too.
 
+## Skills that run on their own
+
+- `code-practices`, right before writing or changing code, when the `tdd` skill isn't running it already.
+- `ui-practices`, right before creating or changing what the UI shows or how it behaves, in or out of `tdd`.
+- `migrations`, before changing either database schema or writing a migration.
+- `comments`, as the last step of any change that touched code, the changelog or docs, after the typecheck and the tests and before reporting.
+
 ## Formatting
 
-Prettier, its one plugin (`prettier-plugin-tailwindcss`, for class sorting) and husky are installed only at the repo root (`pnpm install` there). Neither `backend/` nor `frontend/` carries its own copy, its own `.prettierrc` or its own `.prettierignore` — the single root `.prettierrc` and `.prettierignore` cover the whole repo, since Prettier resolves config and ignore rules per file regardless of which directory it's invoked from. There is no per-workspace `format` script; running `prettier --write .` from the root is the only way to bulk-format, and you shouldn't need to run it.
-
-Write valid code and don't spend effort on its style. A pre-commit hook (`.husky/pre-commit`) formats every staged file before each commit, repo-wide, in one pass. Since commits are the user's to make, you never run a formatter yourself during a task — not once, not while working, not as a last step before reporting. `prettier --write` and `prettier --check` both add nothing: the hook already covers every file it owns, and a formatter turns valid input into valid output, so there is nothing to confirm either way. A task has no formatting step at all, which makes the order write, typecheck, test, report.
-
-## Comments
-
-Comments are the `comments` skill's job. Run it as the last step of any change that touched code, after the typecheck and the tests, before reporting.
+Write valid code and don't spend effort on its style: the pre-commit hook (`.husky/pre-commit`) runs the root's Prettier over every staged file, repo-wide. Never run a formatter yourself, neither `prettier --write` nor `prettier --check`, at any point of a task.
 
 ## Gotchas
 
 - **`backend/encore.gen/` and `backend/.encore/` are CLI-regenerated.** Never edit them.
 - **`shared/shared.ts` is the real file**; `backend/lib/shared.ts` and `frontend/app/lib/shared.ts` are symlinks to it. Edit the real path — writing through a symlink is refused.
-- **Encore's static analyser does not infer generics.** `authHandler` and similar must be called with explicit type arguments and assigned to a named const, or the build fails with "generic functions are not yet supported".
 - **Commits are the user's to make.** Do not run `git commit`, `git add` or `git push` unless explicitly asked.

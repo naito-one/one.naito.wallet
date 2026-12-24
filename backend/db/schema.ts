@@ -626,7 +626,7 @@ export const accounts = p.pgTable(
   (table) => [p.index().on(table.walletId)],
 )
 
-// `categoryId` is the parent. it has no foreign key, so a parent and its children can be written in one batch in any order (docs/decisions.md)
+// `categoryId` is the parent. it has no foreign key, so a parent and its children can be written in one batch in any order (docs/living/decisions.md)
 export const categories = p.pgTable(
   'categories',
   {
@@ -757,7 +757,7 @@ export const plannedEntries = p.pgTable(
 )
 
 // a transfer is two records pointing at each other through `transferId`
-// `transferId` has no foreign key, so both halves can be written in one batch (docs/decisions.md)
+// `transferId` has no foreign key, so both halves can be written in one batch (docs/living/decisions.md)
 export const records = p.pgTable(
   'records',
   {

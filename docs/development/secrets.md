@@ -6,7 +6,7 @@ Keep a copy of each one in the password manager, under the name used here. GitHu
 
 ## Server
 
-The backend reads these as Encore secrets. Locally they go in `backend/.secrets.local.cue` under the Encore name, as the README shows. On a deployed server they are environment variables of the app in Coolify, one app for `dev` and one for `prod`, which `backend/infra.<branch>.json` maps to the Encore names.
+The backend reads these as Encore secrets. Locally they go in `backend/.secrets.local.cue` under the Encore name, as [setup.md](setup.md#local-secrets-and-settings) shows. On a deployed server they are environment variables of the app in Coolify, one app for `dev` and one for `prod`, which `backend/infra.<branch>.json` maps to the Encore names.
 
 | Encore name           | Coolify variable        |
 | --------------------- | ----------------------- |

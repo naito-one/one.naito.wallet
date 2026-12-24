@@ -108,7 +108,7 @@ export const cancel = api(
 )
 
 /**
- * Payrexx's webhook for transactions. The README's "Local secrets and settings" sets it up
+ * Payrexx's webhook for transactions. "Local secrets and settings" in docs/development/setup.md sets it up
  *
  * Raw, so we can check the signature over the body exactly as sent
  */
@@ -119,7 +119,7 @@ export const payrexxWebhook = api.raw(
 )
 
 /**
- * BTCPay's webhook for every invoice event. The README's "Local secrets and settings" sets it up
+ * BTCPay's webhook for every invoice event. "Local secrets and settings" in docs/development/setup.md sets it up
  *
  * Raw, so we can check the signature over the body exactly as sent
  */

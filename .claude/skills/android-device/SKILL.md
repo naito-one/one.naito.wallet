@@ -5,7 +5,7 @@ description: Test, debug and measure the Android app on Gandalf's phone over adb
 
 # Testing and measuring on the phone
 
-The harness is `scripts/device-perf/perf.mjs`. Run it without arguments for its commands, and read the README's "Profiling on a phone" section once. It drives the app's WebView over the DevTools protocol. Plain adb does the rest: switching apps, the network, permissions, screenshots.
+The harness is `scripts/device-perf/perf.mjs`. Run it without arguments for its commands, and read "Profiling on a phone" in `docs/development/tools.md` once. It drives the app's WebView over the DevTools protocol. Plain adb does the rest: switching apps, the network, permissions, screenshots.
 
 Every path below is relative to the repo root, and every command runs from there.
 

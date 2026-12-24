@@ -15,7 +15,7 @@ export const categoriesSync = defineSyncTable({
   },
   domainType: walletDomain,
   protect: eachRow(async (domainId, row) => {
-    // we don't check categoryId, because a parent can arrive in the same batch as its children (docs/decisions.md)
+    // we don't check categoryId, because a parent can arrive in the same batch as its children (docs/living/decisions.md)
     if (row.walletId !== domainId) {
       throw new ProtectionError('Tried to move the row to another wallet')
     }

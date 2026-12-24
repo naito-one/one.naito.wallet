@@ -26,7 +26,7 @@ export const recordsSync = defineSyncTable({
     return query.innerJoin(accounts, eq(accounts.id, records.accountId))
   },
   async protect(domainId, writes, caller, executor) {
-    // we don't check transferId, because the other half of a transfer arrives in the same batch and isn't stored yet (docs/decisions.md)
+    // we don't check transferId, because the other half of a transfer arrives in the same batch and isn't stored yet (docs/living/decisions.md)
     const rows = writes.map(({ row }) => row)
     const [accountIds, categoryIds, debtIds, plannedIds] = await Promise.all([
       accessibleAccounts(

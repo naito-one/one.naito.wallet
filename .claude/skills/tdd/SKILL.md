@@ -5,7 +5,7 @@ description: Drive a change through design, critique, tests, implementation and 
 
 ## Phase 1: design
 
-1. Start by a quick investigation of the relevant parts of the codebase and documentation, based on the user's initial request. Read whatever the project's `CLAUDE.md` tells you to read before proposing a design.
+1. Start by a quick investigation of the relevant parts of the codebase and documentation, based on the user's initial request. Read whatever the project's `CLAUDE.md` tells you to read before proposing a design, and the test practices it points to, since the design says which tests the change gets and at what level.
 2. If anything is unclear, missing, or could be interpreted in multiple ways, ask the user questions until you reach a common understanding of the entire request.
 3. Propose a design to implement the request in a safe, efficient and maintainable manner, adhering to the existing codebase's philosophies.
 4. If the user makes additional comments on your proposed design, restart phase 1. Only move to phase 2 when the user gives you green light.
@@ -19,6 +19,8 @@ description: Drive a change through design, critique, tests, implementation and 
 
 ## Phase 3: test-driven implementation
 
+Open this phase with the `code-practices` skill, so the project's practices are fresh before the first test is written. If the change touches the UI, run the `ui-practices` skill right before writing the UI.
+
 9. Start by writing tests that describe the new behaviors, where needed. Use stubs if things are missing. Run them, confirm they fail.
 10. Implement the changes, including whatever the project's `CLAUDE.md` says ships with a change, such as documentation. The review in phase 4 looks for docs and names the code no longer matches, so landing them now saves a round.
 11. Once you believe you are done, run the typecheck, then run only the touched test files.
@@ -29,7 +31,7 @@ description: Drive a change through design, critique, tests, implementation and 
 
 14. Reuse the earlier `critic` subagent with `SendMessage` rather than spawning a new one with `Agent`. Give it the final design and the base ref to diff your code against; it runs the diff itself. You are looking for unbiased critique, so frame it as broken and missing important considerations. The subagent will give you leads of things that might be wrong with your implementation and ask annoying questions that you HAVE to look into.
 15. Work the findings the same way as in step 6. The whole point of a peer review is to catch things you didn't, so a lead you expect to refute is still worth the check that refutes it. If the required changes are substential, go back to step 9. Otherwise, move on.
-16. Implement the final fixes, run typecheck, then run the full test suite and confirm everything passes.
+16. Implement the final fixes, run typecheck, then run the full test suite and confirm everything passes. Then run the closing steps the project's `CLAUDE.md` lists, such as the comments pass.
 
 ## Phase 5: report
 

@@ -79,7 +79,7 @@ function signerSuite(cipherSuite: string, signer: Signer): SignerSuite {
 /**
  * ML-KEM-1024 combined with P-521 by the QSF combiner (draft-irtf-cfrg-concrete-hybrid-kems)
  */
-// the QSF preset of `@noble/post-quantum` uses P-384, see docs/decisions.md, "The classical partner in both hybrids is P-521, not P-384"
+// the QSF preset of `@noble/post-quantum` uses P-384, see docs/living/decisions.md, "The classical partner in both hybrids is P-521, not P-384"
 export const ML_KEM_1024_P521_QSF = kemSuite(
   'ml-kem1024-p521-qsf',
   QSF(

@@ -23,7 +23,7 @@ All commands run from `frontend/`. `<dir>` is a `translations` folder in your sc
 
 ## Subagent prompt
 
-Fill in `<locale>`, the language name, `<dir>` and `<glossary>`, the absolute path of `docs/glossaries/<locale>.md`:
+Fill in `<locale>`, the language name, `<dir>` and `<glossary>`, the absolute path of `docs/translations/<locale>.md`:
 
 > Translate UI strings of naito Wallet into <language> (`<locale>`). naito Wallet is a local-first, end-to-end encrypted money tracking app. Read `<glossary>` and `<dir>/<locale>.json`, and nothing else. Write `<dir>/<locale>.out.json` as one JSON object mapping each item's `key` to its translation. Don't edit any other file.
 >
@@ -62,4 +62,4 @@ Before running the script:
 
 - Add the language to `languageToCountry` in `frontend/app/components/settings/LanguageSelector.vue` if it's missing. We derive the flag from that country code.
 
-Then run the steps with the new locale named. Apply creates the file. Once it exists, write `docs/glossaries/<locale>.md` from it, in the shape of the other glossaries.
+Then run the steps with the new locale named. Apply creates the file. Once it exists, write `docs/translations/<locale>.md` from it, in the shape of the other glossaries.

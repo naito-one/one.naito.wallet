@@ -46,7 +46,7 @@ A cause is concrete when you can point at the step that would have gone differen
 Put each fix in the one place that will change the next session's behaviour:
 
 - **A skill that was used** → a wording change to that skill, placed in the phase where the waste happened. Prefer rewriting or removing a rule that caused the waste over adding one beside it. Keep the skill generic: no names, files or facts of this project in a skill meant for any project.
-- **Project knowledge any developer needs** → the README, following the project's own rule for where conventions go. Commands, layout and gotchas specific to working as an agent → CLAUDE.md.
+- **Project knowledge any developer needs** → the README or the docs it indexes, following the project's own rule for where conventions go. Commands, layout and gotchas specific to working as an agent → CLAUDE.md.
 - **A preference of this user that applies across sessions** → memory, following the rules for what memory may hold: applicable, durable, legible. A lesson the agent worked out itself, rather than one the user taught, doesn't go to memory; it goes in a skill or the docs.
 - **Work done without a skill, of a kind that will come back** → a proposal for a new skill: its name, when it triggers, and the phases it would impose, drawn from what worked and what didn't this time. Propose it when the work had repeatable steps, a cost that a fixed order of steps would have cut, or a quality bar the agent had to hold by hand. Don't propose one for a one-off.
 

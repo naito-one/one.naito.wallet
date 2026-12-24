@@ -96,7 +96,7 @@ export const knownUsers = walletSchema.table('known_users', {
 })
 
 /**
- * How the user read one bank's export, applied again to the next file with the same header (docs/architecture-verbose.md). Belongs to the user across their wallets, and is never shared
+ * How the user read one bank's export, applied again to the next file with the same header (docs/development/architecture.md). Belongs to the user across their wallets, and is never shared
  */
 export const importTemplates = walletSchema.table('import_templates', {
   id: p.uuid().primaryKey().default(defaultUuid),

@@ -3,7 +3,7 @@ import type { MigrationMeta } from 'drizzle-orm/migrator'
 import type { LegacySet } from './migrate'
 
 /**
- * Every set of migrations a compaction replaced, oldest first. See the README's "Compacting the local migrations"
+ * Every set of migrations a compaction replaced, oldest first. See "Compacting the local migrations" in docs/development/database.md
  */
 // each set is downloaded only by a device whose database still records it
 export const LEGACY_SETS: LegacySet[] = [

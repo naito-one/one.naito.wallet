@@ -13,8 +13,15 @@ import { migrate, migrateThrough } from './migrate'
 import migrations from './migrations/export.json'
 import * as schema from './schema'
 
-// the rows of both demo wallets, as the last release stored them. `pnpm db:release-fixture` writes it again at every release
+// the rows of both demo wallets, as the last release stored them. `pnpm release` at the repo root writes it again with every release
 const FIXTURE = new URL('./releaseFixture.sql', import.meta.url)
+
+// version of the last release, read from the root package.json
+const VERSION = (
+  JSON.parse(
+    readFileSync(new URL('../../../package.json', import.meta.url), 'utf8'),
+  ) as { version: string }
+).version
 
 const opened: PGlite[] = []
 afterEach(async () => {
@@ -44,9 +51,14 @@ async function rowCounts(pg: PGlite) {
   return counts
 }
 
+it('holds the data of the release the root package.json names', () => {
+  const text = readFileSync(FIXTURE, 'utf8')
+  expect(/^-- version: (\S+)$/m.exec(text)?.[1]).toBe(VERSION)
+})
+
 it('migrates the data of the last release without losing a row', async () => {
   const text = readFileSync(FIXTURE, 'utf8')
-  const through = Number(/^-- through: (\d+)/.exec(text)![1])
+  const through = Number(/^-- through: (\d+)$/m.exec(text)![1])
   const { pg, db } = await database()
   await migrateThrough(db, through)
   await pg.exec(text)
@@ -94,6 +106,9 @@ it.runIf(process.env.WRITE_RELEASE_FIXTURE)(
       ],
     })
     const through = (migrations as MigrationMeta[]).at(-1)!.folderMillis
-    writeFileSync(FIXTURE, `-- through: ${through}\n${await dump.text()}`)
+    writeFileSync(
+      FIXTURE,
+      `-- version: ${VERSION}\n-- through: ${through}\n${await dump.text()}`,
+    )
   },
 )

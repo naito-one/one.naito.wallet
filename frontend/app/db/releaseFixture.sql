@@ -1,3 +1,4 @@
+-- version: 1.2.0
 -- through: 1798060542614
 --
 -- PostgreSQL database dump

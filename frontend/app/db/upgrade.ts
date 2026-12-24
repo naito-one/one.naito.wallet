@@ -1,4 +1,4 @@
-// moves a database written by an older PGlite breaking version into the current one. See "Upgrading PGlite" in the README
+// moves a database written by an older PGlite breaking version into the current one. See "Upgrading PGlite" in docs/development/database.md
 import type { PGlite } from '@electric-sql/pglite'
 import { idbName } from './name'
 
