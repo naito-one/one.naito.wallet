@@ -1482,6 +1482,11 @@ export default {
        * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'Login',
+      /**
+       * Description search engines and link previews show for the login page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Log in to sync your wallets between your devices and with the people you share them with. End-to-end encrypted, so nobody else can read them, us included.',
       form: {
         /**
          * Label of the password field in the login and signup forms
@@ -1525,6 +1530,11 @@ export default {
        * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'Signup',
+      /**
+       * Description search engines and link previews show for the signup page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Create an account with no name, no email and no phone number. Sync and share your wallets, end-to-end encrypted and stored in Switzerland.',
       form: {
         /**
          * Label of the password confirmation field in the signup form
@@ -1574,6 +1584,15 @@ export default {
        * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'Home',
+      /**
+       * Title of the home page in search results, link previews and the browser tab. About 60 characters at most, since longer ones are cut
+       */
+      searchTitle: 'naito Wallet: private budget app, no bank login',
+      /**
+       * Description search engines and link previews show for the home page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Private budget app and expense tracker, with no bank login, no AI and no ads. Import your bank’s file, track debts with friends. Free in your browser.',
       /**
        * Tooltip of the button to create a new wallet on the home page
        */

@@ -1471,6 +1471,11 @@ export default {
        * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'ログイン',
+      /**
+       * Description search engines and link previews show for the login page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'ログインして、ウォレットを複数のデバイス間や共有相手と同期できます。エンドツーエンド暗号化なので、私たちを含め誰も中身を読めません。',
       form: {
         /**
          * Label of the password field in the login and signup forms
@@ -1514,6 +1519,11 @@ export default {
        * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: '新規登録',
+      /**
+       * Description search engines and link previews show for the signup page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        '名前もメールも電話番号も不要でアカウントを作成。ウォレットの同期と共有ができ、エンドツーエンド暗号化のうえスイスで保管されます。',
       form: {
         /**
          * Label of the password confirmation field in the signup form
@@ -1564,6 +1574,15 @@ export default {
        * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'ホーム',
+      /**
+       * Title of the home page in search results, link previews and the browser tab. About 60 characters at most, since longer ones are cut
+       */
+      searchTitle: 'naito Wallet:銀行ログイン不要のプライベート家計簿',
+      /**
+       * Description search engines and link previews show for the home page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        '銀行ログイン、AI、広告なしのプライベートな家計簿・支出管理アプリ。銀行のファイルをインポートし、友人との債務も管理できます。ブラウザで無料。',
       /**
        * Tooltip of the button to create a new wallet on the home page
        */

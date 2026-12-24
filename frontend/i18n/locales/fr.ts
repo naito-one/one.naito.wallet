@@ -1478,6 +1478,11 @@ export default {
        * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'Connexion',
+      /**
+       * Description search engines and link previews show for the login page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Connectez-vous pour synchroniser vos portefeuilles entre appareils et avec vos proches. Chiffrés de bout en bout : illisibles pour tous, nous compris.',
       form: {
         /**
          * Label of the password field in the login and signup forms
@@ -1521,6 +1526,11 @@ export default {
        * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'Inscription',
+      /**
+       * Description search engines and link previews show for the signup page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Créez un compte sans nom, e-mail ni numéro de téléphone. Synchronisez et partagez vos portefeuilles, chiffrés de bout en bout et stockés en Suisse.',
       form: {
         /**
          * Label of the password confirmation field in the signup form
@@ -1571,6 +1581,15 @@ export default {
        * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'Accueil',
+      /**
+       * Title of the home page in search results, link previews and the browser tab. About 60 characters at most, since longer ones are cut
+       */
+      searchTitle: 'naito Wallet : budget privé, sans identifiants bancaires',
+      /**
+       * Description search engines and link previews show for the home page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Appli de budget privée : ni identifiants bancaires, ni IA, ni pub. Importez le fichier de votre banque, gérez les dettes entre amis. Gratuit sur le web.',
       /**
        * Tooltip of the button to create a new wallet on the home page
        */

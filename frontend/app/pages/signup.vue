@@ -15,6 +15,8 @@ definePageMeta({
 })
 
 const { t, localeProperties } = useI18n()
+const description = () => t('pages.signup.description')
+useSeoMeta({ description, ogDescription: description })
 const failed = useErrorToast()
 const welcome = useOpenBetaToast()
 const route = useRoute()

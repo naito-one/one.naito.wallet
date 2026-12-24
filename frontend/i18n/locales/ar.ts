@@ -1474,6 +1474,11 @@ export default {
        * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'تسجيل الدخول',
+      /**
+       * Description search engines and link previews show for the login page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'سجّل الدخول لمزامنة محافظك بين أجهزتك ومع من تشاركها معهم. تشفير من طرف إلى طرف، فلا يقرؤها أحد غيرك، ونحن منهم.',
       form: {
         /**
          * Label of the password field in the login and signup forms
@@ -1517,6 +1522,11 @@ export default {
        * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'إنشاء حساب',
+      /**
+       * Description search engines and link previews show for the signup page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'أنشئ حسابًا بلا اسم ولا بريد إلكتروني ولا رقم هاتف. زامن محافظك وشاركها بتشفير من طرف إلى طرف، وتُخزَّن في سويسرا.',
       form: {
         /**
          * Label of the password confirmation field in the signup form
@@ -1566,6 +1576,15 @@ export default {
        * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'الرئيسية',
+      /**
+       * Title of the home page in search results, link previews and the browser tab. About 60 characters at most, since longer ones are cut
+       */
+      searchTitle: 'naito Wallet: ميزانية خاصة بلا تسجيل دخول بنكي',
+      /**
+       * Description search engines and link previews show for the home page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'تطبيق ميزانية وتتبّع مصروفات خاص، بلا تسجيل دخول بنكي ولا ذكاء اصطناعي ولا إعلانات. استورد ملف مصرفك وتابع ديونك مع الأصدقاء. مجاني في متصفحك.',
       /**
        * Tooltip of the button to create a new wallet on the home page
        */

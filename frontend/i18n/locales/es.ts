@@ -1476,6 +1476,11 @@ export default {
        * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'Iniciar sesión',
+      /**
+       * Description search engines and link previews show for the login page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Inicie sesión para sincronizar sus carteras entre dispositivos y con quienes las comparte. Cifrado de extremo a extremo: nadie más puede leerlas.',
       form: {
         /**
          * Label of the password field in the login and signup forms
@@ -1519,6 +1524,11 @@ export default {
        * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'Registrarse',
+      /**
+       * Description search engines and link previews show for the signup page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Cree una cuenta sin nombre, correo ni teléfono. Sincronice y comparta sus carteras, con cifrado de extremo a extremo y almacenadas en Suiza.',
       form: {
         /**
          * Label of the password confirmation field in the signup form
@@ -1569,6 +1579,16 @@ export default {
        * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'Inicio',
+      /**
+       * Title of the home page in search results, link previews and the browser tab. About 60 characters at most, since longer ones are cut
+       */
+      searchTitle:
+        'naito Wallet: presupuesto privado, sin credenciales bancarias',
+      /**
+       * Description search engines and link previews show for the home page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'App de presupuesto privada, sin credenciales bancarias, IA ni anuncios. Importe archivos del banco y gestione deudas con amistades. Gratis en el navegador.',
       /**
        * Tooltip of the button to create a new wallet on the home page
        */

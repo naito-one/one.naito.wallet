@@ -1479,6 +1479,11 @@ export default {
        * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'Anmelden',
+      /**
+       * Description search engines and link previews show for the login page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Melden Sie sich an, um Ihre Wallets zu synchronisieren und zu teilen. Ende-zu-Ende-verschlüsselt, daher kann niemand sie lesen, auch wir nicht.',
       form: {
         /**
          * Label of the password field in the login and signup forms
@@ -1522,6 +1527,11 @@ export default {
        * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'Registrieren',
+      /**
+       * Description search engines and link previews show for the signup page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Erstellen Sie ein Konto ohne Namen, E-Mail oder Telefonnummer. Wallets synchronisieren und teilen, Ende-zu-Ende-verschlüsselt, in der Schweiz gespeichert.',
       form: {
         /**
          * Label of the password confirmation field in the signup form
@@ -1573,6 +1583,15 @@ export default {
        * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'Start',
+      /**
+       * Title of the home page in search results, link previews and the browser tab. About 60 characters at most, since longer ones are cut
+       */
+      searchTitle: 'naito Wallet: private Budget-App, kein Bank-Login',
+      /**
+       * Description search engines and link previews show for the home page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Private Budget-App und Ausgabentracker ohne Bank-Login, KI und Werbung. Bankdatei importieren, Schulden unter Freund:innen verwalten. Gratis im Browser.',
       /**
        * Tooltip of the button to create a new wallet on the home page
        */

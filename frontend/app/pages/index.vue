@@ -12,6 +12,14 @@ import type { AccessTarget, WalletItem } from '~/lib/walletItem'
 import { runAfterRedraw } from '~/utils'
 
 const { t } = useI18n()
+const description = () => t('pages.index.description')
+const title = () => t('pages.index.searchTitle')
+useSeoMeta({
+  titleTemplate: title,
+  ogTitle: title,
+  description,
+  ogDescription: description,
+})
 const failed = useErrorToast()
 // only the iOS app records Apple Pay payments
 const testPayments = useIsDev() && import.meta.native === 'ios'

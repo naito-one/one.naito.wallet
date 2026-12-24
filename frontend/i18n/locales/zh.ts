@@ -1450,6 +1450,11 @@ export default {
        * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: '登录',
+      /**
+       * Description search engines and link previews show for the login page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        '登录后，可在您的设备之间以及与共享对象同步钱包。端到端加密，除您之外无人能读取，我们也不例外。',
       form: {
         /**
          * Label of the password field in the login and signup forms
@@ -1493,6 +1498,11 @@ export default {
        * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: '注册',
+      /**
+       * Description search engines and link previews show for the signup page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        '创建账户无需姓名、邮箱或手机号。同步并共享您的钱包，端到端加密，数据存储在瑞士。',
       form: {
         /**
          * Label of the password confirmation field in the signup form
@@ -1541,6 +1551,15 @@ export default {
        * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: '首页',
+      /**
+       * Title of the home page in search results, link previews and the browser tab. About 60 characters at most, since longer ones are cut
+       */
+      searchTitle: 'naito Wallet：私密预算应用，无需银行登录',
+      /**
+       * Description search engines and link previews show for the home page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        '私密的预算与支出记账应用，无需银行登录，无 AI，无广告。导入银行文件，管理与朋友之间的债务。可在浏览器中免费使用。',
       /**
        * Tooltip of the button to create a new wallet on the home page
        */

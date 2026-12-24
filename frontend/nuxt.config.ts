@@ -34,6 +34,11 @@ const envConfig = (appEnv: DeployedEnv) => ({
   },
 })
 
+/**
+ * Pages listed in the sitemap for search engines. They need no data, so we prerender them at build time for search engines and browsers without JavaScript
+ */
+const indexedPages = ['/', '/login', '/signup']
+
 // the single canonical version for the whole app lives in the repo root's package.json
 const appVersion = JSON.parse(
   readFileSync(
@@ -59,10 +64,18 @@ export default defineNuxtConfig({
     : {
         // pages need PGlite, which only runs in the browser, so they render there from 200.html. search engines don't list them
         '/**': { ssr: false, robots: false },
-        // these need no data, so we prerender them at build time for search engines and browsers without JavaScript
-        '/': { ssr: true, prerender: true, robots: true },
-        '/login': { ssr: true, prerender: true, robots: true },
-        '/signup': { ssr: true, prerender: true, robots: true },
+        ...Object.fromEntries(
+          indexedPages.map((page) => [
+            page,
+            {
+              ssr: true,
+              prerender: true,
+              robots: true,
+              // nuxt-robots turns the `robots: false` of `/**` into a noindex header. these pages would inherit it, and the sitemap leaves out any page with that header
+              headers: { 'X-Robots-Tag': 'index, follow' },
+            },
+          ]),
+        ),
       },
   // we prerender only the pages listed above, not the pages they link to
   nitro: { prerender: { crawlLinks: false } },
@@ -159,6 +172,9 @@ export default defineNuxtConfig({
   sitemap: {
     enabled: true,
     zeroRuntime: true,
+    // the other routes are client-side pages. search engines don't list them
+    excludeAppSources: true,
+    urls: indexedPages,
   },
   robots: {
     enabled: true,

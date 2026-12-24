@@ -105,6 +105,10 @@ jobs:
         run: |
           curl -sS --fail-with-body -X POST -H "Authorization: Bearer $COOLIFY_TOKEN" "https://coolify.naito.one/api/v1/deploy?uuid=$APP_UUID"
 
+      - name: Notify IndexNow
+        if: github.ref_name == 'prod'
+        run: node scripts/indexnow.mjs
+
   # A push to `prod` releases its package.json version when no GitHub release has it yet. A redeploy without a version bump, such as a hotfix, releases nothing, so no store gets a second build of a version it already has
   version:
     runs-on: ubuntu-latest

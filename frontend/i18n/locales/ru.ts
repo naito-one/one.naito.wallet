@@ -1477,6 +1477,11 @@ export default {
        * Title of the login page, also shown above the login form and as label of the form submit button
        */
       login: 'Вход',
+      /**
+       * Description search engines and link previews show for the login page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Войдите, чтобы синхронизировать кошельки между устройствами и с теми, с кем вы ими делитесь. Сквозное шифрование: никто, даже мы, не прочтёт их.',
       form: {
         /**
          * Label of the password field in the login and signup forms
@@ -1520,6 +1525,11 @@ export default {
        * Title of the signup page, shown above the signup form. Also the label of the form's submit button, and of the button opening the signup page under the offer on the subscription page
        */
       signup: 'Регистрация',
+      /**
+       * Description search engines and link previews show for the signup page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Создайте аккаунт без имени, почты и телефона. Синхронизируйте кошельки и делитесь ими. Сквозное шифрование, хранение в Швейцарии.',
       form: {
         /**
          * Label of the password confirmation field in the signup form
@@ -1569,6 +1579,15 @@ export default {
        * Title of the home page that shows all wallets, also shown as tooltip in the nav
        */
       index: 'Главная',
+      /**
+       * Title of the home page in search results, link previews and the browser tab. About 60 characters at most, since longer ones are cut
+       */
+      searchTitle: 'naito Wallet: приватный бюджет без входа в банк',
+      /**
+       * Description search engines and link previews show for the home page. About 155 characters at most, since longer ones are cut
+       */
+      description:
+        'Приватный учёт бюджета и расходов без входа в банк, ИИ и рекламы. Импорт файла банка, учёт долгов с друзьями. Бесплатно в браузере.',
       /**
        * Tooltip of the button to create a new wallet on the home page
        */

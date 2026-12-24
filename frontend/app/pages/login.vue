@@ -11,6 +11,8 @@ definePageMeta({
 })
 
 const { t } = useI18n()
+const description = () => t('pages.login.description')
+useSeoMeta({ description, ogDescription: description })
 const naitoOne = useNaitoOne()
 const failed = useErrorToast()
 const welcome = useOpenBetaToast()
