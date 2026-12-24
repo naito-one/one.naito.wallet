@@ -23,6 +23,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ### Fixed
 
+- The Android app opens on a new install, instead of loading forever
 - Rows imported from now on show as already imported when the same file is imported again in another timezone, instead of as possible duplicates
 - An imported payment confirming a planned payment you already validated keeps the category and labels you gave it
 - A device that can't update its local data to a new version asks you to download a backup, resets the local data, then restores the wallets that were only on that device, instead of opening on data the app can't read

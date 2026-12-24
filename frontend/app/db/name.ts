@@ -27,5 +27,7 @@ export const INITDB_PARAMS = ['--wal-segsize=1']
 
 /**
  * Path the native apps serve the new database from, as a tarball, so their first boot skips `initdb`
+ *
+ * Not `.gz`: the Android build decompresses every asset ending in `.gz` and drops the extension, so that path answers 404 in the APK
  */
-export const DATA_DIR_TARBALL = '/pglite-data.tar.gz'
+export const DATA_DIR_TARBALL = '/pglite-data.tgz'
