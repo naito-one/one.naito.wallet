@@ -2326,6 +2326,10 @@ export default {
        */
       expected: 'Budgeted',
       /**
+       * Line of the chart of the past periods of a budget that rolls over: the amount each period had, with what earlier periods left or overspent
+       */
+      available: 'With rollover',
+      /**
        * Button before the dates of the shown period, which shows the period before it
        */
       older: 'Earlier period',
@@ -2847,6 +2851,10 @@ export default {
        */
       endedOn: 'Ended on {date}',
       /**
+       * Badge on a budget whose periods carry what they leave or overspend into the next ones
+       */
+      rollsOver: 'Rolls over',
+      /**
        * Shown in place of the days left when the user looks at a past period of a budget that goes on
        */
       past: 'Past period',
@@ -2890,6 +2898,15 @@ export default {
        * Help of the amounts of the budget, listed with the period each one starts from
        */
       amountHelp: 'Each amount applies from its period until the next one',
+      /**
+       * Switch making what a budget's period leaves or overspends add to, or take from, the periods after it
+       */
+      rollover: 'Roll over',
+      /**
+       * Help of the switch making what a budget's period leaves or overspends carry into the periods after it, until the next amount starts
+       */
+      rolloverHelp:
+        'What a period leaves or overspends carries into the next ones, until the next amount',
       /**
        * Period an amount applies from. {date} is the start of that period
        */
@@ -3692,7 +3709,7 @@ export default {
       steps:
         "Download a backup first, then reset. The wallets stored on the server will download again, and the app offers to restore those that don't from the backup. Changes that hadn't uploaded yet are only in the backup.",
       /**
-       * Button downloading one export file per wallet, before the user resets the local data
+       * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'Download backup',
       /**
@@ -6028,6 +6045,16 @@ export default {
        */
       nothing: 'There are no wallets on this device',
     },
+    walletExportListModal: {
+      /**
+       * Text of the modal listing every wallet, each with a button saving its export file. The modal closes once every wallet was saved
+       */
+      description: 'Export each wallet to its own file.',
+      /**
+       * Button of a row of the wallet list, saving that wallet's export file. Shows a check once saved
+       */
+      export: 'Export',
+    },
     settingsDeleteAccountModal: {
       /**
        * Notice at the top of the account deletion modal, proposing to switch to the offline version instead, which keeps the wallets on this device
@@ -6057,7 +6084,7 @@ export default {
        */
       portabilityTooltip: 'Read about naito Wallet portability',
       /**
-       * Label of the button in the account deletion modal that exports every wallet on this device, one file each
+       * Label of the button in the account deletion modal that opens the list of every wallet on this device, to export each to its own file
        */
       export: 'Export all wallets',
       /**

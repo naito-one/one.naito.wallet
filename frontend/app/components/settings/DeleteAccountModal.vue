@@ -17,9 +17,8 @@ function onSwitchOffline() {
   open.value = false
   switchingOffline.value = true
 }
-const exporting = ref(false)
 /**
- * Names of the wallets the last export couldn't complete. Null before the user exported
+ * Names of the exported wallets we couldn't complete. Null before the user exported one
  */
 const incomplete = ref<string[] | null>(null)
 const incompleteNames = computed(() =>
@@ -27,7 +26,7 @@ const incompleteNames = computed(() =>
 )
 const username = ref('')
 
-useModalHistory(open, () => !busy.value && !exporting.value)
+useModalHistory(open, () => !busy.value)
 
 watch(open, (value) => {
   if (!value) {
@@ -69,7 +68,7 @@ async function onDelete() {
         <SubscriptionOfflineAlert
           v-if="!buildStore"
           :description="$t('components.settingsDeleteAccountModal.offline')"
-          :disabled="busy || exporting"
+          :disabled="busy"
           class="mb-3"
           @switch="onSwitchOffline"
         />
@@ -104,7 +103,6 @@ async function onDelete() {
         </i18n-t>
 
         <WalletExportAll
-          v-model:exporting="exporting"
           v-model:incomplete="incomplete"
           :label="$t('components.settingsDeleteAccountModal.export')"
           :disabled="busy"
@@ -154,7 +152,7 @@ async function onDelete() {
             block
             icon="material-symbols:delete-outline-rounded"
             :loading="busy"
-            :disabled="exporting || username !== session?.username"
+            :disabled="username !== session?.username"
             @click="onDelete"
           >
             {{ $t('components.settingsDeleteAccountModal.delete') }}

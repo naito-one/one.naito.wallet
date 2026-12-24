@@ -2,7 +2,7 @@
 import { openBetaEnd } from '~/lib/debugLog'
 import { lockedSession, session } from '~/lib/session'
 import { subscription } from '~/lib/subscription'
-import { saveFiles } from '~/utils'
+import { saveFile } from '~/utils'
 
 const { t } = useI18n()
 const naitoOne = useNaitoOne()
@@ -29,13 +29,11 @@ async function download() {
       account: subscription.value,
     })
     const date = new Date().toISOString().slice(0, 10)
-    await saveFiles([
-      {
-        name: `naito-wallet-debug-report-${date}.json`,
-        type: 'application/json',
-        text: JSON.stringify(report, null, 2),
-      },
-    ])
+    await saveFile({
+      name: `naito-wallet-debug-report-${date}.json`,
+      type: 'application/json',
+      text: JSON.stringify(report, null, 2),
+    })
   } catch (e) {
     failed(t('components.navFeedback.downloadFailed'), e)
   } finally {

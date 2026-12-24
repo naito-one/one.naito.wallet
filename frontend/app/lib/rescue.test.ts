@@ -42,8 +42,8 @@ afterAll(async () => {
 
 it('restores from the backup every wallet no account holds, from a database missing a column of this release', async () => {
   const backup = await backUp(old.pg as unknown as LocalPg)
-  const files = backup.files.map(
-    ({ name, type, text }) => new File([text], name, { type }),
+  const files = backup.wallets.map(
+    ({ file: { name, type, text } }) => new File([text], name, { type }),
   )
 
   const count = await restoreWallets(files, backup.unsynced)
@@ -60,8 +60,8 @@ it('restores from the backup every wallet no account holds, from a database miss
 
 it('skips the backup files of wallets that download again from the account', async () => {
   const backup = await backUp(old.pg as unknown as LocalPg)
-  const files = backup.files.map(
-    ({ name, type, text }) => new File([text], name, { type }),
+  const files = backup.wallets.map(
+    ({ file: { name, type, text } }) => new File([text], name, { type }),
   )
 
   expect(await restoreWallets(files, [])).toBe(0)
@@ -92,8 +92,8 @@ it('restores a wallet from a database the last release before the wallet schema 
   const backup = await backUp(pg as unknown as LocalPg)
   await pg.close()
   await restored.truncate()
-  const files = backup.files.map(
-    ({ name, type, text }) => new File([text], name, { type }),
+  const files = backup.wallets.map(
+    ({ file: { name, type, text } }) => new File([text], name, { type }),
   )
 
   expect(await restoreWallets(files, backup.unsynced)).toBe(1)

@@ -307,6 +307,7 @@ export default defineNuxtConfig({
         'material-symbols:done-all-rounded',
         'material-symbols:contactless-outline-rounded',
         'material-symbols:webhook-rounded',
+        'material-symbols:redo-rounded',
         // dev only
         'material-symbols:data-object-rounded',
       ],

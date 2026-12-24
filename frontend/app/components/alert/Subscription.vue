@@ -26,17 +26,6 @@ function formatDate(date: Date) {
 const dismissed = ref(false)
 
 /**
- * Names of the wallets the last export couldn't complete. Null until an export succeeds
- */
-const exportIncomplete = ref<string[] | null>(null)
-// a failed export leaves the reminder open, so the user can try again
-watch(exportIncomplete, (incomplete) => {
-  if (incomplete) {
-    dismissSyncReminder()
-  }
-})
-
-/**
  * Notice to show. Null when there is nothing to warn about
  */
 const notice = computed(() => {
@@ -188,7 +177,7 @@ const notice = computed(() => {
   >
     <template v-if="'syncReminder' in notice" #actions>
       <WalletExportAll
-        v-model:incomplete="exportIncomplete"
+        @closed="dismissSyncReminder"
         :label="$t('components.alertSubscription.syncReminder.export')"
         :color="notice.color"
         size="md"

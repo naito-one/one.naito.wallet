@@ -156,6 +156,7 @@ interface FormState {
    */
   end: string
   amounts: AmountRow[]
+  rollover: boolean
   recordValue: string
 }
 
@@ -188,6 +189,7 @@ function blank(): FormState {
           amount: '',
         },
       ],
+      rollover: false,
       recordValue: '',
     }
   }
@@ -212,6 +214,7 @@ function blank(): FormState {
         storedFrom: amount.from.getTime(),
         amount: moneyText(amount.value),
       })),
+    rollover: budget.rollover,
     recordValue: budget.recordValue ? moneyText(budget.recordValue) : '',
   }
 }
@@ -282,6 +285,7 @@ function input(): BudgetInput {
     startDate,
     recurrenceRule:
       recurrence && recurrenceRule(recurrence, startDate, zone.value),
+    rollover: recurrence !== null && state.rollover,
     endDate: state.end ? day(state.end) : null,
   }
 }
@@ -679,6 +683,16 @@ async function onSubmit() {
             {{ $t('components.budgetFormModal.addAmount') }}
           </UButton>
         </UFormField>
+
+        <!-- invisible rather than removed, so the fields below stay in place when the period changes -->
+        <USwitch
+          v-model="state.rollover"
+          size="xl"
+          :label="$t('components.budgetFormModal.rollover')"
+          :description="$t('components.budgetFormModal.rolloverHelp')"
+          class="mt-4"
+          :class="{ invisible: state.frequency === 'once' }"
+        />
 
         <UFormField
           :label="$t('components.budgetFormModal.recordValue')"

@@ -4,9 +4,12 @@ import { DateTime } from 'luxon'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
 import {
+  availableIn,
   budgetPeriods,
   deleteBudget,
+  itemsNeededFrom,
   periodAmount,
+  rollsOver,
   shownPeriod,
   spentIn,
   type BudgetWithRules,
@@ -128,18 +131,21 @@ const chartPeriods = computed(() => {
 })
 
 /**
- * Start of the records the chart counts, and of the last 12 months the form averages
+ * Start of the records the chart and the carry into its periods need, and of the last 12 months the form averages
  */
 // a timestamp, so the clock's ticks don't query the records again
-const itemsFrom = computed(() =>
-  Math.min(
-    chartPeriods.value[0]?.from.getTime() ?? Infinity,
+const itemsFrom = computed(() => {
+  const first = chartPeriods.value[0]
+  return Math.min(
+    budget.value && first
+      ? itemsNeededFrom(budget.value, first).getTime()
+      : Infinity,
     DateTime.fromJSDate(now.value)
       .minus({ months: 12 })
       .startOf('day')
       .toMillis(),
-  ),
-)
+  )
+})
 const { records: items, queries: itemQueries } = useBudgetItems(
   walletId,
   () => new Date(itemsFrom.value),
@@ -262,7 +268,10 @@ const figures = computed<Figure[]>((previous) =>
         spent: budget.value
           ? spentIn(budget.value, matcher.value, items.value, range)
           : ZERO_MONEY,
-        expected: budget.value ? periodAmount(budget.value, range) : ZERO_MONEY,
+        expected: budget.value
+          ? availableIn(budget.value, matcher.value, items.value, range)
+          : ZERO_MONEY,
+        amount: budget.value ? periodAmount(budget.value, range) : ZERO_MONEY,
       })),
 )
 
@@ -273,9 +282,13 @@ interface Figure {
    */
   spent: Money
   /**
-   * What the period expects, as a positive amount
+   * What the period has to spend or receive. Negative when earlier periods overspent more than its amount
    */
   expected: Money
+  /**
+   * Amount the budget sets for the period, without what earlier periods carry into it
+   */
+  amount: Money
 }
 
 const shownFigure = computed(() => figures.value.at(-1))
@@ -298,7 +311,7 @@ function day(date: Date) {
 }
 
 /**
- * What each period recorded as bars, and what it expected as a stepped line
+ * What each period recorded as bars, and its amount as a stepped line. A budget that rolls over adds a line with the carry included
  */
 const chart = computed<ChartConfiguration>(() => ({
   type: 'bar',
@@ -309,11 +322,27 @@ const chart = computed<ChartConfiguration>(() => ({
         .toFormat('d MMM'),
     ),
     datasets: [
+      ...(budget.value && rollsOver(budget.value)
+        ? [
+            {
+              type: 'line' as const,
+              label: t('pages.wallets-walletId-budgets-budgetId.available'),
+              data: figures.value.map(({ expected }) =>
+                moneyToNumber(expected),
+              ),
+              borderColor: CHART_COLORS.net,
+              stepped: 'middle' as const,
+            },
+          ]
+        : []),
       {
         type: 'line' as const,
         label: t('pages.wallets-walletId-budgets-budgetId.expected'),
-        data: figures.value.map(({ expected }) => moneyToNumber(expected)),
-        borderColor: CHART_COLORS.net,
+        data: figures.value.map(({ amount }) => moneyToNumber(amount)),
+        borderColor:
+          budget.value && rollsOver(budget.value)
+            ? CHART_COLORS.earlier
+            : CHART_COLORS.net,
         stepped: 'middle' as const,
       },
       {

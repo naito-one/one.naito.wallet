@@ -13,6 +13,7 @@ import {
   addMoney,
   divideMoney,
   moneySign,
+  moneyToNumber,
   negateMoney,
   subtractMoney,
   ZERO_MONEY,
@@ -152,6 +153,93 @@ export function periodAmount(
 }
 
 /**
+ * Returns true if the budget's leftovers carry into its next periods
+ */
+export function rollsOver(budget: schema.Budget): boolean {
+  return budget.rollover && budget.recurrenceRule !== null
+}
+
+/**
+ * Get the periods whose leftovers carry into `period`. They start after the last amount change, and at most 2 years before `period`. Empty when the budget doesn't roll over
+ */
+// counting back from `period` rather than from now keeps a past period's figure stable. The 2 years limit how many records a page loads
+function carriedPeriods(budget: BudgetWithRules, period: Range): Range[] {
+  if (!rollsOver(budget)) {
+    return []
+  }
+  const amount = amountInEffect(budget, period.from)
+  const reset =
+    amount && amount.from > budget.startDate ? amount.from : budget.startDate
+  const twoYears = DateTime.fromJSDate(period.from)
+    .minus({ years: 2 })
+    .toJSDate()
+  const from = reset > twoYears ? reset : twoYears
+  return budgetPeriods(budget, from, period.from).filter(
+    (earlier) => earlier.from >= from && earlier.to <= period.from,
+  )
+}
+
+/**
+ * Get the date from which a budget needs records to compute the figures of `period`
+ */
+export function itemsNeededFrom(budget: BudgetWithRules, period: Range): Date {
+  return carriedPeriods(budget, period)[0]?.from ?? period.from
+}
+
+/**
+ * Get the leftover of the earlier periods that carries into `period`. Negative when they overspent
+ */
+function carryInto(
+  budget: BudgetWithRules,
+  matcher: BudgetMatcher,
+  items: BudgetItem[],
+  period: Range,
+): Money {
+  const periods = carriedPeriods(budget, period)
+  if (periods.length === 0) {
+    return ZERO_MONEY
+  }
+  const expected = periods.reduce(
+    (total, earlier) => addMoney(total, periodAmount(budget, earlier)),
+    ZERO_MONEY,
+  )
+  // the carried periods follow each other, so what they spent is what their whole span spent
+  return subtractMoney(
+    expected,
+    spentIn(budget, matcher, items, {
+      from: periods[0]!.from,
+      to: period.from,
+    }),
+  )
+}
+
+/**
+ * Get what a period can spend or receive: its own amount, plus the carry when the budget rolls over. Can be negative
+ */
+export function availableIn(
+  budget: BudgetWithRules,
+  matcher: BudgetMatcher,
+  items: BudgetItem[],
+  period: Range,
+): Money {
+  return addMoney(
+    periodAmount(budget, period),
+    carryInto(budget, matcher, items, period),
+  )
+}
+
+/**
+ * Get the share of the available amount that the period spent. At least 1 once the period is over budget
+ */
+export function spentRatio(spent: Money, available: Money): number {
+  const total = moneyToNumber(available)
+  if (total > 0) {
+    return moneyToNumber(spent) / total
+  }
+  return moneySign(spent) > 0 || total < 0 ? Infinity : 0
+}
+
+/**
  * Get the part of `value`, spread evenly from `spread.from` to `spread.to`, that falls in `range`
  */
 function partWithin(value: Money, spread: Range, range: Range): Money {
@@ -172,15 +260,26 @@ export function amountWithin(segment: BudgetSegment, range: Range): Money {
 }
 
 /**
- * Get what a budget expects over `range`, as a positive amount. A period partly inside the range counts the same part of its amount
+ * Get what a budget expects over `range`, including the carry into its first period. A period partly inside the range counts the same part of its figures
  */
-export function expectedWithin(budget: BudgetWithRules, range: Range): Money {
+export function expectedWithin(
+  budget: BudgetWithRules,
+  matcher: BudgetMatcher,
+  items: BudgetItem[],
+  range: Range,
+): Money {
   let total = ZERO_MONEY
-  for (const period of budgetPeriods(budget, range.from, range.to)) {
-    total = addMoney(
-      total,
-      partWithin(periodAmount(budget, period), period, range),
-    )
+  for (const [index, period] of budgetPeriods(
+    budget,
+    range.from,
+    range.to,
+  ).entries()) {
+    // the carry of the later periods comes from the amounts of the earlier ones, which we already count
+    const expected =
+      index === 0
+        ? availableIn(budget, matcher, items, period)
+        : periodAmount(budget, period)
+    total = addMoney(total, partWithin(expected, period, range))
   }
   return total
 }
@@ -352,7 +451,7 @@ export function budgetRemainders(
     const innerSegments = segments.filter((segment) =>
       inner.some(({ id }) => id === segment.budgetId),
     )
-    for (const period of budgetPeriods(budget, now, until)) {
+    const remainders = budgetPeriods(budget, now, until).map((period) => {
       let remaining = subtractMoney(
         periodAmount(budget, period),
         spentIn(budget, matcher, counted, period),
@@ -364,15 +463,97 @@ export function budgetRemainders(
           budget.income ? within : negateMoney(within),
         )
       }
-      if (moneySign(remaining) > 0) {
-        segments.push({
-          budgetId: budget.id,
-          from: period.from > now ? period.from : now,
-          to: period.to,
-          value: budget.income ? remaining : negateMoney(remaining),
-        })
-      }
+      return { period, remaining }
+    })
+    for (const [index, run] of carryRuns(budget, remainders).entries()) {
+      const carry =
+        index === 0
+          ? carryInto(budget, matcher, items, run[0]!.period)
+          : ZERO_MONEY
+      segments.push(
+        ...runSegments(budget, run, carry, now).map((segment) => ({
+          ...segment,
+          value: budget.income ? segment.value : negateMoney(segment.value),
+        })),
+      )
     }
+  }
+  return segments
+}
+
+/**
+ * Budget period with what it still expects. Negative once it spent more than its amount
+ */
+interface PeriodRemainder {
+  period: Range
+  remaining: Money
+}
+
+/**
+ * Group the consecutive periods that share their carry: the periods of each amount when the budget rolls over, otherwise each period alone
+ */
+function carryRuns(
+  budget: BudgetWithRules,
+  remainders: PeriodRemainder[],
+): PeriodRemainder[][] {
+  if (!rollsOver(budget)) {
+    return remainders.map((remainder) => [remainder])
+  }
+  const runs: PeriodRemainder[][] = []
+  let previous: BudgetWithRules['amounts'][number] | undefined
+  for (const remainder of remainders) {
+    const amount = amountInEffect(budget, remainder.period.from)
+    if (runs.length === 0 || amount !== previous) {
+      runs.push([])
+    }
+    runs.at(-1)!.push(remainder)
+    previous = amount
+  }
+  return runs
+}
+
+/**
+ * Get the segments of what a run of periods still expects, as positive amounts
+ *
+ * The carry into the run and the overspending of its periods form a pool. A positive pool spreads evenly over the run. A negative pool reduces every period's remainder by the same share, down to zero
+ */
+function runSegments(
+  budget: BudgetWithRules,
+  run: PeriodRemainder[],
+  carry: Money,
+  now: Date,
+): BudgetSegment[] {
+  let pool = carry
+  for (const { remaining } of run) {
+    if (moneySign(remaining) < 0) {
+      pool = addMoney(pool, remaining)
+    }
+  }
+  const left = run.filter(({ remaining }) => moneySign(remaining) > 0)
+  const total = left.reduce(
+    (sum, { remaining }) => sum + moneyToNumber(remaining),
+    0,
+  )
+  if (total === 0 && moneySign(pool) <= 0) {
+    return []
+  }
+  // share of each remainder kept after a negative pool
+  const kept =
+    moneySign(pool) < 0 ? Math.max(0, total + moneyToNumber(pool)) / total : 1
+  const segments = left.map(({ period, remaining }) => ({
+    budgetId: budget.id,
+    from: period.from > now ? period.from : now,
+    to: period.to,
+    value: kept === 1 ? remaining : divideMoney(remaining, 1 / kept),
+  }))
+  const first = run[0]!.period
+  if (moneySign(pool) > 0) {
+    segments.push({
+      budgetId: budget.id,
+      from: first.from > now ? first.from : now,
+      to: run.at(-1)!.period.to,
+      value: pool,
+    })
   }
   return segments
 }
@@ -394,6 +575,7 @@ export interface BudgetInput {
    * RFC 5545 RRULE without `DTSTART`. Null for a single period, which then needs an end date
    */
   recurrenceRule: string | null
+  rollover: boolean
   endDate: Date | null
 }
 
@@ -484,6 +666,7 @@ export async function createBudget(
       recordValue: input.recordValue,
       startDate: input.startDate,
       recurrenceRule: input.recurrenceRule,
+      rollover: input.rollover,
       timezone: deviceZone(),
       endDate: input.endDate,
       idKey,
@@ -517,6 +700,7 @@ export async function updateBudget(
         recordValue: input.recordValue,
         startDate: input.startDate,
         recurrenceRule: input.recurrenceRule,
+        rollover: input.rollover,
         endDate: input.endDate,
       })
       .where(eq(schema.budgets.id, budget.id))

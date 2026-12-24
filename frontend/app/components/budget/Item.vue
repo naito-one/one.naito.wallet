@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
 import type * as schema from '~/db/schema'
-import type { BudgetWithRules } from '~/lib/budgets'
+import { rollsOver, spentRatio, type BudgetWithRules } from '~/lib/budgets'
 import {
   moneyBgColors,
   moneyColors,
-  moneyToNumber,
   subtractMoney,
   type Money,
 } from '~/lib/money'
@@ -25,7 +24,7 @@ const props = defineProps<{
    */
   spent: Money
   /**
-   * What the period expects, as a positive amount
+   * What the period has to spend or receive. Negative when earlier periods overspent more than its amount
    */
   amount: Money
   currency: string
@@ -35,10 +34,14 @@ const props = defineProps<{
 
 const { locale } = useI18n()
 
-const ratio = computed(() => {
-  const amount = moneyToNumber(props.amount)
-  return amount > 0 ? moneyToNumber(props.spent) / amount : 0
-})
+const ratio = computed(() => spentRatio(props.spent, props.amount))
+
+/**
+ * Labels shown as badges. Without a category or a name, the labels already name the budget
+ */
+const badgeLabels = computed(() =>
+  props.category || props.budget.name ? props.labels : [],
+)
 
 const remainder = computed(() => {
   if (ratio.value <= 1) {
@@ -189,10 +192,22 @@ const status = computed(() => {
         </i18n-t>
       </div>
       <div
-        v-if="labels.length > 0 && (category || budget.name)"
+        v-if="rollsOver(budget) || badgeLabels.length > 0"
         class="flex flex-wrap gap-1"
       >
-        <LabelBadge v-for="label of labels" :key="label.id" :label="label" />
+        <UBadge
+          v-if="rollsOver(budget)"
+          :label="$t('components.budgetItem.rollsOver')"
+          color="primary"
+          size="lg"
+          class="text-inverted! bg-none!"
+          icon="material-symbols:redo-rounded"
+        />
+        <LabelBadge
+          v-for="label of badgeLabels"
+          :key="label.id"
+          :label="label"
+        />
       </div>
     </div>
   </div>

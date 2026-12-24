@@ -2,13 +2,20 @@
 import { selectWholeWallet, walletExportFile } from '~/lib/export'
 import { session } from '~/lib/session'
 import { walletContents } from '~/lib/wallet'
-import { runAfterRedraw, saveFiles, type TextFile } from '~/utils'
+import { runAfterRedraw, saveFile } from '~/utils'
 
-defineProps<{ label: string; disabled?: boolean }>()
+// the attributes style the button, not the modal
+defineOptions({ inheritAttrs: false })
+defineProps<{ label: string; disabled?: boolean; tooltip?: string }>()
+const emit = defineEmits<{
+  /**
+   * The list of wallets closed, whether the user saved all of them or not
+   */
+  closed: []
+}>()
 
-const exporting = defineModel<boolean>('exporting', { default: false })
 /**
- * Names of the wallets the last export couldn't complete. Null before the user exported
+ * Names of the saved wallets we couldn't complete. Null before the user saved one
  */
 const incomplete = defineModel<string[] | null>('incomplete', {
   default: null,
@@ -34,20 +41,24 @@ const loading = computed(
   () => !wallets.value || (session.value !== null && !items.value),
 )
 
-const exported = ref(false)
+const open = ref(false)
+const saved = reactive(new Set<string>())
+const exported = computed(
+  () =>
+    wallets.value !== undefined &&
+    wallets.value.length > 0 &&
+    wallets.value.every((wallet) => saved.has(wallet.id)),
+)
 
-/**
- * Export every wallet this device holds, one file per wallet, saved together
- *
- * We first download the missing rows of each wallet when we can
- */
-async function onExport() {
-  const all = wallets.value
-  if (exporting.value || !all) {
-    return
+watch(open, (value) => {
+  if (!value) {
+    emit('closed')
   }
+})
+
+function onOpen() {
   // a disabled button would look like we keep the user from their data
-  if (all.length === 0) {
+  if (wallets.value?.length === 0) {
     toast.add({
       title: t('components.walletExportAll.nothing'),
       color: 'info',
@@ -55,43 +66,56 @@ async function onExport() {
     })
     return
   }
-  exporting.value = true
+  open.value = true
+}
+
+/**
+ * Save the file of a wallet, after downloading its missing rows when we can
+ */
+async function save(walletId: string) {
+  const wallet = wallets.value?.find((wallet) => wallet.id === walletId)
+  if (!wallet) {
+    return
+  }
   await runAfterRedraw()
   try {
-    const missing: string[] = []
-    const files: TextFile[] = []
-    for (const wallet of all) {
-      const item = items.value?.find((item) => item.wallet.id === wallet.id)
-      const whole =
-        keptOffline.value.has(wallet.id) ||
-        (item !== undefined && (await completeWallet(item)))
-      const contents = await walletContents(wallet.id)
-      files.push(walletExportFile(wallet, selectWholeWallet(contents)))
-      if (!whole) {
-        missing.push(wallet.name)
-      }
-    }
-    await saveFiles(files)
-    incomplete.value = missing
-    exported.value = true
+    const item = items.value?.find((item) => item.wallet.id === wallet.id)
+    const whole =
+      keptOffline.value.has(wallet.id) ||
+      (item !== undefined && (await completeWallet(item)))
+    const contents = await walletContents(wallet.id)
+    await saveFile(walletExportFile(wallet, selectWholeWallet(contents)))
+    saved.add(wallet.id)
+    incomplete.value = whole
+      ? (incomplete.value ?? [])
+      : [...(incomplete.value ?? []), wallet.name]
   } catch (e) {
     failed(t('components.walletExportAll.failed'), e)
-  } finally {
-    exporting.value = false
   }
 }
 </script>
 <template>
-  <UButton
-    :icon="
-      exported
-        ? 'material-symbols:check-rounded'
-        : 'material-symbols:download-rounded'
-    "
-    :loading="exporting || loading"
-    :disabled="disabled || exported"
-    @click="onExport"
-  >
-    {{ exported ? $t('components.walletExportAll.exported') : label }}
-  </UButton>
+  <UTooltip :text="tooltip" :disabled="!tooltip">
+    <UButton
+      v-bind="$attrs"
+      :icon="
+        exported
+          ? 'material-symbols:check-rounded'
+          : 'material-symbols:download-rounded'
+      "
+      :loading="loading"
+      :disabled="disabled || exported"
+      @click="onOpen"
+    >
+      {{ exported ? $t('components.walletExportAll.exported') : label }}
+    </UButton>
+  </UTooltip>
+  <WalletExportListModal
+    v-if="wallets"
+    v-model:open="open"
+    :title="label"
+    :wallets="wallets"
+    :saved="saved"
+    :save="save"
+  />
 </template>

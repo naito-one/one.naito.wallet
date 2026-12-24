@@ -254,39 +254,32 @@ export interface TextFile {
 }
 
 /**
- * Hand the files to the user: the browser downloads them, the apps open the share sheet with all of them
+ * Download a file in the browser, or open the share sheet with it in the apps
  *
- * The apps' WebView ignores download links, so we write the files to the app's cache first. Resolves once the share sheet closes, even when the user cancelled it
+ * Call it once per click. Browsers block every download after the first one a click starts.
+ *
+ * The apps' WebView ignores download links, so we write the file to the app's cache first. Resolves once the share sheet closes, even when the user cancelled it
  */
-export async function saveFiles(files: TextFile[]) {
+export async function saveFile({ name, type, text }: TextFile) {
   if (!import.meta.native) {
-    for (const { name, type, text } of files) {
-      const url = URL.createObjectURL(new Blob([text], { type }))
-      const link = document.createElement('a')
-      link.href = url
-      link.download = name
-      link.click()
-      // Safari reads the URL after the click returns
-      setTimeout(() => URL.revokeObjectURL(url))
-    }
+    const url = URL.createObjectURL(new Blob([text], { type }))
+    const link = document.createElement('a')
+    link.href = url
+    link.download = name
+    link.click()
+    // Safari reads the URL after the click returns
+    setTimeout(() => URL.revokeObjectURL(url))
     return
   }
   const { Directory, Encoding, Filesystem } =
     await import('@capacitor/filesystem')
-  const uris = await Promise.all(
-    files.map(
-      async ({ name, text }) =>
-        (
-          await Filesystem.writeFile({
-            path: name,
-            data: text,
-            directory: Directory.Cache,
-            encoding: Encoding.UTF8,
-          })
-        ).uri,
-    ),
-  )
-  await share({ files: uris })
+  const { uri } = await Filesystem.writeFile({
+    path: name,
+    data: text,
+    directory: Directory.Cache,
+    encoding: Encoding.UTF8,
+  })
+  await share({ files: [uri] })
 }
 
 /**

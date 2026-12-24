@@ -19,9 +19,9 @@ const RESTORE_KEY = 'nt1:db:restore'
 
 export interface Backup {
   /**
-   * One export file per wallet
+   * Every wallet except demo wallets, with its export file
    */
-  files: TextFile[]
+  wallets: { id: string; name: string; file: TextFile }[]
   /**
    * Wallets no account holds, which only the backup can bring back
    */
@@ -71,19 +71,23 @@ export async function backUp(connection: LocalPg): Promise<Backup> {
   const grantedIds = new Set(granted.map((grant) => grant.id))
 
   const store = createLocalStore(old)
-  const files: TextFile[] = []
+  const backedUp: Backup['wallets'] = []
   const unsynced: string[] = []
   for (const wallet of wallets) {
     if (demoIds.has(wallet.id)) {
       continue
     }
     const contents = await store.walletContents(wallet.id, old, stored)
-    files.push(walletExportFile(wallet, selectWholeWallet(contents)))
+    backedUp.push({
+      id: wallet.id,
+      name: wallet.name,
+      file: walletExportFile(wallet, selectWholeWallet(contents)),
+    })
     if (!grantedIds.has(wallet.id)) {
       unsynced.push(wallet.id)
     }
   }
-  return { files, unsynced }
+  return { wallets: backedUp, unsynced }
 }
 
 /**

@@ -11,7 +11,7 @@ import { filterRange, type RecordFilter } from '~/lib/recordFilter'
 import { walletContents } from '~/lib/wallet'
 import type { WalletItem } from '~/lib/walletItem'
 import { type ClientSyncTable, type Row } from '~/sync/registry'
-import { runAfterRedraw, saveFiles } from '~/utils'
+import { runAfterRedraw, saveFile } from '~/utils'
 import type { RadioGroupItem } from '@nuxt/ui'
 import { loggedOut } from '~/lib/session'
 
@@ -121,7 +121,7 @@ async function onExport() {
       format.value === 'csv'
         ? walletCsvFile(target.wallet, written, t, filter)
         : walletExportFile(target.wallet, written, filter)
-    await saveFiles([file])
+    await saveFile(file)
     item.value = null
   } catch (e) {
     failed(t('components.walletExportModal.failed'), e)

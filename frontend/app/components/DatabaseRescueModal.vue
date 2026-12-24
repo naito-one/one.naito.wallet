@@ -1,15 +1,22 @@
 <script setup lang="ts">
 import { unmigrated } from '~/db/database'
 import { backUp, resetDatabase, type Backup } from '~/lib/rescue'
-import { saveFiles } from '~/utils'
+import { saveFile } from '~/utils'
 
 const { t } = useI18n()
 const failed = useErrorToast()
 
 /**
- * The backup the user downloaded. Null before
+ * The backup of every wallet. Null until we made it
  */
 const backup = shallowRef<Backup | null>(null)
+const saved = reactive(new Set<string>())
+const listOpen = ref(false)
+const backedUp = computed(
+  () =>
+    backup.value !== null &&
+    backup.value.wallets.every((wallet) => saved.has(wallet.id)),
+)
 /**
  * True once a backup failed, so the user can still reset
  */
@@ -19,19 +26,36 @@ const resetting = ref(false)
 
 async function onBackUp() {
   const connection = unmigrated.value
+  if (backup.value) {
+    listOpen.value = true
+    return
+  }
   if (!connection || backingUp.value) {
     return
   }
   backingUp.value = true
   try {
-    const made = await backUp(connection)
-    await saveFiles(made.files)
-    backup.value = made
+    backup.value = await backUp(connection)
+    listOpen.value = backup.value.wallets.length > 0
   } catch (e) {
     backupFailed.value = true
     failed(t('components.databaseRescueModal.backupFailed'), e)
   } finally {
     backingUp.value = false
+  }
+}
+
+async function save(walletId: string) {
+  const wallet = backup.value?.wallets.find((wallet) => wallet.id === walletId)
+  if (!wallet) {
+    return
+  }
+  try {
+    await saveFile(wallet.file)
+    saved.add(walletId)
+  } catch (e) {
+    backupFailed.value = true
+    failed(t('components.databaseRescueModal.backupFailed'), e)
   }
 }
 
@@ -66,8 +90,13 @@ async function onReset() {
         <UButton
           block
           class="mt-3"
-          icon="material-symbols:download-rounded"
+          :icon="
+            backedUp
+              ? 'material-symbols:check-rounded'
+              : 'material-symbols:download-rounded'
+          "
           :loading="backingUp"
+          :disabled="backedUp"
           @click="onBackUp"
         >
           {{ $t('components.databaseRescueModal.backUp') }}
@@ -77,7 +106,7 @@ async function onReset() {
           color="error"
           variant="outline"
           icon="material-symbols:delete-outline-rounded"
-          :disabled="!backup && !backupFailed"
+          :disabled="!backedUp && !backupFailed"
           :loading="resetting"
           @click="onReset"
         >
@@ -86,4 +115,12 @@ async function onReset() {
       </div>
     </template>
   </UModal>
+  <WalletExportListModal
+    v-if="backup"
+    v-model:open="listOpen"
+    :title="$t('components.databaseRescueModal.backUp')"
+    :wallets="backup.wallets"
+    :saved="saved"
+    :save="save"
+  />
 </template>

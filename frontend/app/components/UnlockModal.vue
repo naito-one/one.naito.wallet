@@ -65,15 +65,14 @@ async function onSubmit() {
     :title="$t('components.unlockModal.unlock')"
   >
     <template #actions>
-      <UTooltip :text="$t('components.unlockModal.recoverTooltip')">
-        <WalletExportAll
-          :label="$t('general.recoverData')"
-          :disabled="busy"
-          color="neutral"
-          variant="soft"
-          class="ml-auto"
-        />
-      </UTooltip>
+      <WalletExportAll
+        :label="$t('general.recoverData')"
+        :tooltip="$t('components.unlockModal.recoverTooltip')"
+        :disabled="busy"
+        color="neutral"
+        variant="soft"
+        class="ml-auto"
+      />
     </template>
     <template #body>
       <UForm :schema="schema" :state="state" @submit="onSubmit" class="w-full">

@@ -1,0 +1,1 @@
+ALTER TABLE "wallet"."budgets" ADD COLUMN "rollover" boolean DEFAULT false NOT NULL;

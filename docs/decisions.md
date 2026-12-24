@@ -530,11 +530,21 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **A budget row per amount, each chained to the one before.** Changing a budget's amount would end one row and start the next, so a budget's history would be a chain the client has to walk, and two devices changing the amount offline would fork it. `budget_amounts` keeps one budget with one row per amount instead, under an identifier derived from the period it starts with, so the same change on two devices writes one row.
 
+**Rollover as a switch on the budget, with every amount a reset.** A special amount meaning "roll over" would arrive at older clients as a row missing its `value`, which they refuse, and every period without its own amount already inherits one, so a period without an amount row rolls over and one with an amount row starts again from it. Raising an amount, such as for inflation, therefore drops what the budget carried until then. The switch is off by default, so existing budgets keep their figures.
+
+**Carrying over 2 years, counted from each period.** A carry stored on the budget would go stale whenever a past record changes, and two devices would write different values. Counting back 2 years from now would change a past period's figure every day, so the window starts 2 years before the period it carries into, and a figure only changes when a record of that window does.
+
+**Projecting what rolls over.** A carry is money the user may spend, so the projections expect it. Spending it in the current period alone would show a spike after a few cheap months, so it spreads over the periods of the window until the next amount, and a deficit shrinks them instead of projecting income from an expense budget.
+
 **Rescaling the averaged amount when the period changes.** The button beside the amount fills it once from the last 12 months. Rescaling it on every change of the period would overwrite what the user typed after it, so the amount only changes again on the next click.
 
 ## Known gaps and accepted costs
 
 Things the design does not defend against, or pays for, on purpose. None of these is a bug.
+
+**A rolling budget's carry follows today's rates and past records.** Records convert to the main currency at the account's current rate, so changing a rate, or editing a record of the last 2 years, changes what carries into today's period.
+
+**An older client resets rollover.** A release without the `rollover` column seals a budget without it when it edits the budget, even only its name, so every device then reads it as off.
 
 **Budgets that cross can overestimate a projection.** A budget on a category and one on a label some of its records carry each expect their full amount. A record both count goes to the first one in `compare`'s order only, so the other still expects its whole amount. Working out how much of each amount the other already covers would need the user to say how they overlap, which they never set.
 

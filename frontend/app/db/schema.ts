@@ -385,6 +385,10 @@ export const budgets = walletSchema.table('budgets', {
    */
   recurrenceRule: p.text('recurrence_rule'),
   /**
+   * Whether what a period leaves or overspends carries into the next ones, until the next amount starts. Ignored without `recurrenceRule`
+   */
+  rollover: p.boolean().notNull().default(false),
+  /**
    * IANA time zone of `recurrenceRule`. Null means UTC
    */
   timezone: p.text(),

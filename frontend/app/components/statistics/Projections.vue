@@ -3,6 +3,7 @@ import {
   amountWithin,
   budgetPeriods,
   budgetRemainders,
+  itemsNeededFrom,
   periodAt,
   type BudgetSegment,
   type BudgetWithRules,
@@ -75,10 +76,12 @@ const running = computed(
 
 // a timestamp, so the clock's ticks don't query the records again
 const itemsFrom = computed(() =>
-  [...running.value.values()].reduce(
-    (earliest, period) => Math.min(earliest, period.from.getTime()),
-    buckets.value[0]?.getTime() ?? span.value.from.getTime(),
-  ),
+  budgets.value.reduce((earliest, budget) => {
+    const period = running.value.get(budget.id)
+    return period
+      ? Math.min(earliest, itemsNeededFrom(budget, period).getTime())
+      : earliest
+  }, buckets.value[0]?.getTime() ?? span.value.from.getTime()),
 )
 
 const {

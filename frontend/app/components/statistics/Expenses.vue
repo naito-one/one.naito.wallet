@@ -5,7 +5,12 @@ import {
   CHART_COLORS,
   type ChartConfiguration,
 } from '~/lib/chart'
-import { expectedWithin, spentIn } from '~/lib/budgets'
+import {
+  budgetPeriods,
+  expectedWithin,
+  itemsNeededFrom,
+  spentIn,
+} from '~/lib/budgets'
 import { categoryAncestors } from '~/lib/categories'
 import { distinctChartColors } from '~/utils'
 import { moneyToNumber, negateMoney, type Money } from '~/lib/money'
@@ -389,6 +394,27 @@ const mainChart = computed<ChartConfiguration>(() => ({
 const { budgets, matcher, nameOf } = useWalletBudgets(() => props.walletId)
 
 /**
+ * Start of the records needed for the carry into each budget's first period in the range. Null when no budget rolls over
+ */
+// a timestamp, so the clock's ticks don't query the records again
+const carriedFrom = computed(() => {
+  const { range } = props.view
+  let earliest: number | null = null
+  for (const budget of budgets.value) {
+    const first = budgetPeriods(budget, range.from, range.to)[0]
+    const from = first && itemsNeededFrom(budget, first)
+    if (from && from < first.from) {
+      earliest = Math.min(earliest ?? Infinity, from.getTime())
+    }
+  }
+  return earliest
+})
+const { records: carried } = useBudgetItems(
+  () => props.walletId,
+  () => (carriedFrom.value === null ? null : new Date(carriedFrom.value)),
+)
+
+/**
  * What each expense budget spent over the period, next to what it expected. Empty under a text or account filter, because a budget also counts the records those filters hide
  */
 const budgetFigures = computed(() => {
@@ -413,7 +439,9 @@ const budgetFigures = computed(() => {
         spent: moneyToNumber(
           spentIn(budget, matcher.value, items, { from, to }),
         ),
-        expected: moneyToNumber(expectedWithin(budget, range)),
+        expected: moneyToNumber(
+          expectedWithin(budget, matcher.value, carried.value, range),
+        ),
       },
     ]
   })

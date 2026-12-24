@@ -281,7 +281,7 @@ export function exportFileName(
 }
 
 /**
- * Get the export file of the selection, to hand to `saveFiles`
+ * Get the export file of the selection, to hand to `saveFile`
  *
  * @param filter Filter used for the selection. The file name shows its span. Left out for the whole wallet
  */
@@ -330,7 +330,7 @@ function namesById(rows: Row[]): Map<string, string> {
 }
 
 /**
- * Get the CSV file of the records of the selection, to hand to `saveFiles`
+ * Get the CSV file of the records of the selection, to hand to `saveFile`
  *
  * Accounts, categories and labels are written by name. A category that kept its default name gets it in the user's language. Planned payments and debts are left out. The two records of a transfer become two unlinked rows
  *

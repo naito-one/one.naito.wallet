@@ -4,6 +4,7 @@ import * as schema from '~/db/schema'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
 import {
   amountWithin,
+  availableIn,
   averageAmount,
   budgetAmountId,
   budgetMatcher,
@@ -72,6 +73,7 @@ function budget(
     recordValue: null,
     startDate,
     recurrenceRule: 'FREQ=MONTHLY',
+    rollover: false,
     timezone: null,
     endDate: null,
     idKey: new Uint8Array(32),
@@ -282,7 +284,7 @@ describe('budget figures', () => {
     // 10 of December's 31 days
     expect(
       moneyToNumber(
-        expectedWithin(food, {
+        expectedWithin(food, matcher, [], {
           from: new Date('2026-12-01T00:00:00.000Z'),
           to: new Date('2026-12-11T00:00:00.000Z'),
         }),
@@ -456,6 +458,216 @@ describe('budget remainders', () => {
     const food = budget({ categoryId: FOOD, amount: '600' })
     const [segment] = budgetRemainders([food], matcher, [], NOW, END)
     expect(moneyToNumber(segment!.value)).toBeCloseTo(-600)
+  })
+})
+
+/**
+ * Calendar month counted from January 2026 at 0, negative before it
+ */
+function month(index: number): { from: Date; to: Date } {
+  const at = (n: number) => new Date(Date.UTC(2026, n, 1))
+  return { from: at(index), to: at(index + 1) }
+}
+
+/**
+ * Expense of `value` in the middle of the month `index`, counted as in `month`
+ */
+function spentInMonth(
+  value: number,
+  index: number,
+  categoryId: string = FOOD,
+): BudgetItem {
+  const { from } = month(index)
+  return item(
+    String(-value),
+    new Date(from.getTime() + 14 * 86_400_000).toISOString(),
+    categoryId,
+  )
+}
+
+function available(
+  rolling: BudgetWithRules,
+  items: BudgetItem[],
+  period: { from: Date; to: Date },
+): number {
+  return moneyToNumber(availableIn(rolling, matcher, items, period))
+}
+
+describe('budget rollover', () => {
+  it('adds what earlier periods left or overspent to what a period has', () => {
+    const food = budget({ categoryId: FOOD, amount: '300', rollover: true })
+    const items = [spentInMonth(200, 0), spentInMonth(400, 1)]
+    expect(available(food, items, month(1))).toBeCloseTo(400)
+    expect(available(food, items, month(2))).toBeCloseTo(300)
+  })
+
+  it('lets a period start below zero after overspending', () => {
+    const food = budget({ categoryId: FOOD, amount: '300', rollover: true })
+    expect(available(food, [spentInMonth(700, 0)], month(1))).toBeCloseTo(-100)
+  })
+
+  it('starts carrying again from a new amount', () => {
+    const food = budget({
+      categoryId: FOOD,
+      rollover: true,
+      amounts: [
+        { from: month(0).from, value: '300' },
+        { from: month(2).from, value: '400' },
+      ],
+    })
+    expect(available(food, [], month(2))).toBeCloseTo(400)
+    expect(available(food, [], month(3))).toBeCloseTo(800)
+  })
+
+  it('carries what periods of the last two years left, and nothing older', () => {
+    const food = budget({
+      categoryId: FOOD,
+      amount: '300',
+      rollover: true,
+      startDate: new Date('2023-01-01T00:00:00.000Z'),
+    })
+    // January 2023 spends nothing, every month after it spends its amount
+    const items = Array.from({ length: 24 }, (_, index) =>
+      spentInMonth(300, index - 35),
+    )
+    // January 2025 counts back to January 2023, February 2025 to February 2023
+    expect(available(food, items, month(-12))).toBeCloseTo(600)
+    expect(available(food, items, month(-11))).toBeCloseTo(300)
+  })
+
+  it('carries nothing when rollover is off or the budget has a single period', () => {
+    const fixed = budget({ categoryId: FOOD, amount: '300' })
+    expect(available(fixed, [], month(1))).toBeCloseTo(300)
+    const once = budget({
+      categoryId: FOOD,
+      amount: '300',
+      rollover: true,
+      recurrenceRule: null,
+      endDate: month(0).to,
+    })
+    expect(available(once, [], month(0))).toBeCloseTo(300)
+  })
+
+  it('carries what a nested budget overspent in both budgets', () => {
+    const food = budget({ categoryId: FOOD, amount: '600', rollover: true })
+    const restaurants = budget({
+      categoryId: RESTAURANTS,
+      amount: '200',
+      rollover: true,
+    })
+    const items = [spentInMonth(250, 0, RESTAURANTS), spentInMonth(400, 0)]
+    expect(available(restaurants, items, month(1))).toBeCloseTo(150)
+    expect(available(food, items, month(1))).toBeCloseTo(550)
+  })
+
+  it('expects more income after a period received less than expected', () => {
+    const salary = budget({
+      categoryId: SALARY,
+      income: true,
+      amount: '1000',
+      rollover: true,
+    })
+    const items = [item('900', month(0).from.toISOString(), SALARY)]
+    expect(available(salary, items, month(1))).toBeCloseTo(1100)
+  })
+
+  it('adds the carry into the first period of a range to what the range expected', () => {
+    const food = budget({ categoryId: FOOD, amount: '300', rollover: true })
+    const expected = expectedWithin(food, matcher, [spentInMonth(200, 0)], {
+      from: month(1).from,
+      to: month(4).from,
+    })
+    expect(moneyToNumber(expected)).toBeCloseTo(1000)
+  })
+})
+
+describe('budget rollover remainders', () => {
+  // every month of 2026 before December spends its 300, except November which spends nothing
+  const year = Array.from({ length: 10 }, (_, index) =>
+    spentInMonth(300, index),
+  )
+  const december = month(11)
+
+  it('spreads what earlier periods left over the window', () => {
+    const food = budget({ categoryId: FOOD, amount: '300', rollover: true })
+    const oneMonth = budgetRemainders(
+      [food],
+      matcher,
+      year,
+      december.from,
+      december.to,
+    )
+    expect(remainingBetween(oneMonth, '2026-12-01', '2027-01-01')).toBeCloseTo(
+      600,
+    )
+
+    const twelveMonths = budgetRemainders(
+      [food],
+      matcher,
+      year,
+      december.from,
+      month(22).to,
+    )
+    expect(
+      remainingBetween(twelveMonths, '2026-12-01', '2027-12-01'),
+    ).toBeCloseTo(3900)
+    // the carry of 300 spreads over 365 days, 31 of them in January
+    expect(
+      remainingBetween(twelveMonths, '2027-01-01', '2027-02-01'),
+    ).toBeCloseTo(300 + (300 * 31) / 365)
+  })
+
+  it('takes what the current period overspends out of the later periods', () => {
+    const food = budget({ categoryId: FOOD, amount: '300', rollover: true })
+    const items = [...year, spentInMonth(300, 10), spentInMonth(700, 11)]
+    const segments = budgetRemainders(
+      [food],
+      matcher,
+      items,
+      new Date('2026-12-20T00:00:00.000Z'),
+      month(13).to,
+    )
+    expect(remainingBetween(segments, '2026-12-20', '2027-01-01')).toBe(0)
+    expect(remainingBetween(segments, '2027-01-01', '2027-03-01')).toBeCloseTo(
+      200,
+    )
+  })
+
+  it('projects nothing once the overspending carried exceeds what the later periods expect', () => {
+    const food = budget({ categoryId: FOOD, amount: '300', rollover: true })
+    const items = [...year, spentInMonth(1500, 10)]
+    const segments = budgetRemainders(
+      [food],
+      matcher,
+      items,
+      december.from,
+      month(13).to,
+    )
+    expect(remainingBetween(segments, '2026-12-01', '2027-03-01')).toBe(0)
+  })
+
+  it('keeps the carry out of the periods after a new amount', () => {
+    const food = budget({
+      categoryId: FOOD,
+      rollover: true,
+      amounts: [
+        { from: month(0).from, value: '300' },
+        { from: month(12).from, value: '300' },
+      ],
+    })
+    const segments = budgetRemainders(
+      [food],
+      matcher,
+      year,
+      december.from,
+      month(13).to,
+    )
+    expect(remainingBetween(segments, '2026-12-01', '2027-01-01')).toBeCloseTo(
+      600,
+    )
+    expect(remainingBetween(segments, '2027-01-01', '2027-03-01')).toBeCloseTo(
+      600,
+    )
   })
 })
 

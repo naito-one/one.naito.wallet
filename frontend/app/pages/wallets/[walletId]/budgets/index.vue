@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
 import {
-  periodAmount,
+  availableIn,
+  itemsNeededFrom,
   shownPeriod,
   spentIn,
+  spentRatio,
   type BudgetWithRules,
 } from '~/lib/budgets'
-import { moneyToNumber, ZERO_MONEY } from '~/lib/money'
+import { ZERO_MONEY } from '~/lib/money'
 import { matchesSearch } from '~/utils'
 
 definePageMeta({
@@ -43,13 +45,17 @@ const periods = computed(
 )
 
 /**
- * Start of the records the shown periods count, and of the last 12 months the form averages
+ * Start of the records the shown periods and their carry need, and of the last 12 months the form averages
  */
 // a timestamp, so the clock's ticks don't query the records again
 const itemsFrom = computed(() =>
-  [...periods.value.values()].reduce(
-    (earliest, period) =>
-      period ? Math.min(earliest, period.from.getTime()) : earliest,
+  budgets.value.reduce(
+    (earliest, budget) => {
+      const period = periods.value.get(budget.id)
+      return period
+        ? Math.min(earliest, itemsNeededFrom(budget, period).getTime())
+        : earliest
+    },
     DateTime.fromJSDate(now.value)
       .minus({ months: 12 })
       .startOf('day')
@@ -107,15 +113,16 @@ const rows = computed(() =>
     const spent = period
       ? spentIn(budget, matcher.value, records.value, period)
       : ZERO_MONEY
-    const amount = period ? periodAmount(budget, period) : ZERO_MONEY
-    const expected = moneyToNumber(amount)
+    const amount = period
+      ? availableIn(budget, matcher.value, records.value, period)
+      : ZERO_MONEY
     return {
       budget,
       name: nameOf(budget),
       period,
       spent,
       amount,
-      ratio: expected > 0 ? moneyToNumber(spent) / expected : 0,
+      ratio: spentRatio(spent, amount),
     }
   }),
 )
