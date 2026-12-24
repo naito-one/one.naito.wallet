@@ -18,7 +18,13 @@ import {
   reviewMerge,
   suggestMergeDecisions,
 } from './merge'
-import { FORMAT_NAME, FORMAT_VERSION } from './one.naito.wallet'
+import { createLocalStore } from '~/sync/store'
+import { selectWholeWallet } from '../export'
+import {
+  buildWalletExport,
+  FORMAT_NAME,
+  FORMAT_VERSION,
+} from './one.naito.wallet'
 import { detectImport } from './registry'
 import { writeImport, type Decisions } from './review'
 
@@ -574,6 +580,66 @@ describe('merging a wallet export', () => {
     await writeImport(db, reviewed, [])
 
     expect(await db.select().from(schema.budgets)).toEqual([])
+  })
+
+  it('adds nothing when a wallet’s own export is merged back into it', async () => {
+    await db.transaction((tx) => insertDefaultCategories(tx, WALLET))
+    const debt = {
+      id: uuid(500),
+      payee: 'Leo',
+      closed: false,
+      created: CREATED,
+    }
+    await mergeChecked(
+      exportFile({
+        debts: [debt],
+        planned: [
+          {
+            id: uuid(400),
+            accountId: CASH,
+            categoryId: SHOPPING,
+            value: '-12.000000000000000000',
+            startDate: '2027-01-05T09:00:00.000Z',
+            recurrenceRule: 'FREQ=MONTHLY',
+            timezone: 'Europe/Zurich',
+            autoValidate: false,
+            idKey: toBase64(new Uint8Array(32).fill(3)),
+            created: CREATED,
+          },
+        ],
+        budgets: [
+          {
+            id: uuid(600),
+            categoryId: SHOPPING,
+            income: false,
+            startDate: '2026-01-01T00:00:00.000Z',
+            recurrenceRule: 'FREQ=MONTHLY',
+            timezone: 'Europe/Zurich',
+            idKey: toBase64(new Uint8Array(32).fill(4)),
+            created: CREATED,
+          },
+        ],
+        records: [recordRow(uuid(200), { debtId: debt.id })],
+      }),
+    )
+    const contents = await createLocalStore(db).walletContents(WALLET.id)
+    const backup = JSON.stringify(
+      buildWalletExport(
+        { ...WALLET, name: 'Mine', created: new Date(CREATED) },
+        selectWholeWallet(contents),
+        new Date(),
+      ),
+    )
+    const categories = (await stored(schema.categories)).length
+
+    const again = await mergeChecked(backup)
+
+    expect(again.rows.map((row) => row.status)).toEqual(['imported'])
+    expect(await db.select().from(schema.debts)).toHaveLength(1)
+    expect(await db.select().from(schema.planned)).toHaveLength(1)
+    expect(await db.select().from(schema.budgets)).toHaveLength(1)
+    expect(await stored(schema.accounts)).toHaveLength(2)
+    expect(await stored(schema.categories)).toHaveLength(categories)
   })
 
   it('keeps the occurrence records of a planned payment matching across merges', async () => {

@@ -24,6 +24,7 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 - The API access switch no longer shows as loading when you use the app without an account
 - Exporting every wallet shows a list with a button for each, since many browsers do not support downloading multiple files at once
 - Use stable alphabetical ordering for everything
+- Merging a backup into the wallet it came from no longer copies its debts, planned payments and budgets
 
 ### Removed
 

@@ -524,9 +524,11 @@ export async function detachFromAccount() {
 }
 
 /**
- * Copy the rows of a wallet for another wallet, with new ids and updated references. Writes nothing
+ * Copy the rows of a wallet for `target`, with updated references. Writes nothing
  *
- * A row whose required reference is missing is left out, and the rows requiring it too. The copy of a planned payment or a budget gets a new `idKey`. Its occurrences or amounts get ids derived from that key
+ * A row whose required reference is missing is left out, and the rows requiring it too
+ *
+ * In another wallet, every row gets a new id. A planned payment or a budget also gets a new `idKey`, and its occurrences or amounts get ids derived from that key. In the wallet the rows come from, every row keeps its id and key. So merging a wallet's own export finds the rows the wallet still holds
  *
  * @param source Wallet the rows come from. Without its `idKey`, its default categories get random ids like any other row, and the app no longer recognises them
  */
@@ -545,12 +547,13 @@ export function remapWallet(
         ])
       : [],
   )
+  const own = source.id === target.id
   // new id by old id
   const idMatcher = new Map<string, string>([[source.id, target.id]])
   for (const rows of contents.values()) {
     for (const row of rows) {
       const id = row.id as string
-      idMatcher.set(id, defaults.get(id) ?? ids.id(id))
+      idMatcher.set(id, own ? id : (defaults.get(id) ?? ids.id(id)))
     }
   }
   // new idKey by old planned payment or budget id
@@ -558,7 +561,10 @@ export function remapWallet(
     [
       ...contentRows(contents, 'planned'),
       ...contentRows(contents, 'budgets'),
-    ].map((row) => [row.id as string, ids.idKey(row.id as string)]),
+    ].map((row) => [
+      row.id as string,
+      own ? (row.idKey as Uint8Array) : ids.idKey(row.id as string),
+    ]),
   )
   deriveOccurrenceIds(contents, idMatcher, idKeys)
   deriveAmountIds(contents, idMatcher, idKeys)
