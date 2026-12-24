@@ -8,6 +8,10 @@ On push to the `prod` branch, `.github/workflows/build-push-deploy.yml` reads th
 
 ## [Unreleased]
 
+### Fixed
+
+- The API access switch no longer shows as loading when you use the app without an account
+
 ## [1.2.0] - 2026-12-24
 
 ### Added

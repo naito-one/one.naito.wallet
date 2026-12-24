@@ -222,7 +222,7 @@ async function createLink() {
             size="xl"
             :aria-label="$t('pages.share.apiAccess.enable')"
             :model-value="preferences.apiAccess"
-            :loading="apiKeys === null && !apiKeysFailed"
+            :loading="!loggedOut && apiKeys === null && !apiKeysFailed"
             :disabled="apiKeysFailed || loggedOut"
             @update:model-value="onApiSwitch"
           />
