@@ -39,7 +39,7 @@ async function showAgain() {
         :label="$t('components.settingsTips.show')"
         @update:model-value="setOn"
       />
-      <UButton color="neutral" variant="outline" @click="showAgain">
+      <UButton color="neutral" variant="subtle" @click="showAgain">
         {{ $t('components.settingsTips.showAgain') }}
       </UButton>
     </div>

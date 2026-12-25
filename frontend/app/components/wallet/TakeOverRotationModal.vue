@@ -138,7 +138,7 @@ async function onConfirm() {
           :label="$t('general.takeOverUnderstand')"
         />
         <div class="mt-3 flex gap-2">
-          <UButton color="neutral" block variant="soft" @click="item = null">
+          <UButton color="neutral" block variant="subtle" @click="item = null">
             {{ $t('general.cancel') }}
           </UButton>
           <UTooltip

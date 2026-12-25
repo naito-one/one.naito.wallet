@@ -297,7 +297,7 @@ const items = computed(() =>
             data-tip="menu"
             square
             color="neutral"
-            variant="soft"
+            variant="outline"
             @click="open = !open"
           />
         </div>

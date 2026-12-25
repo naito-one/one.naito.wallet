@@ -68,7 +68,7 @@ async function cancel(id: string) {
       </ul>
       <UButton
         color="neutral"
-        variant="soft"
+        variant="subtle"
         block
         class="mt-6"
         @click="open = false"

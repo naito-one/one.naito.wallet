@@ -38,6 +38,7 @@ Living documents, in `docs/living/`:
 
 - [Design decisions](docs/living/decisions.md) — why the design is the way it is, and what's still open
 - [Database transitions](docs/living/database-transitions.md) — columns and tables a release stopped using, which a later release has to remove
+- [Font sizes](docs/living/font-sizes.md) — where the decision on the interface's font sizes stands
 - [VPS disk benchmark](docs/living/disk-benchmark.md) — whether the VPS disk carries the Bitcoin node and the app together
 
 ## License

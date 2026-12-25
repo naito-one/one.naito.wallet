@@ -212,7 +212,7 @@ function creatable(search: string) {
             <UButton
               v-if="creatable(search)"
               color="neutral"
-              variant="soft"
+              variant="subtle"
               block
               icon="material-symbols:add-rounded"
               @click="choose(createDebt(search.trim()))"
@@ -276,7 +276,7 @@ function creatable(search: string) {
           type="button"
           size="sm"
           color="neutral"
-          variant="soft"
+          variant="subtle"
           :disabled="total === null"
           class="ms-auto shrink-0 px-4"
           @click="splitEvenly"
@@ -289,7 +289,7 @@ function creatable(search: string) {
       <UButton
         type="button"
         color="neutral"
-        variant="soft"
+        variant="subtle"
         block
         icon="material-symbols:group-add-outline-rounded"
         :disabled="disabled"

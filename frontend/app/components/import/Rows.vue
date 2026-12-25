@@ -253,7 +253,7 @@ function statusBadge(row: ReviewedRow) {
       <UButton
         v-if="toggleable.length > 0"
         color="neutral"
-        variant="soft"
+        variant="subtle"
         :icon="
           tab === 'skipped'
             ? 'material-symbols:add-rounded'
@@ -367,7 +367,7 @@ function statusBadge(row: ReviewedRow) {
             "
             class="shrink-0"
           />
-          <UTooltip
+          <TapTooltip
             v-if="item.currencyMismatch"
             :text="$t('components.importRows.currencyMismatch')"
           >
@@ -378,7 +378,7 @@ function statusBadge(row: ReviewedRow) {
               :label="$t('components.importRows.otherCurrency')"
               class="shrink-0"
             />
-          </UTooltip>
+          </TapTooltip>
         </div>
         <div class="col-start-2 row-start-2 flex min-w-0 flex-col gap-1">
           <span class="text-muted truncate text-sm">

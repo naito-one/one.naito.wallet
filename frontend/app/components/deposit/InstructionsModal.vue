@@ -119,7 +119,7 @@ const fields = computed(() => {
             {{ t('components.depositInstructionsModal.cash.print') }}
           </UButton>
         </UTooltip>
-        <UButton color="neutral" variant="soft" block @click="open = false">
+        <UButton color="neutral" variant="subtle" block @click="open = false">
           {{ t('general.close') }}
         </UButton>
       </div>

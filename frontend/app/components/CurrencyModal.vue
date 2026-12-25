@@ -118,7 +118,7 @@ function save() {
             type="button"
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             @click="open = false"
           >
             {{ $t('general.cancel') }}

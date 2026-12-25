@@ -155,7 +155,7 @@ async function onConfirm() {
           <UButton
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             :disabled="busy"
             @click="peer = null"
           >

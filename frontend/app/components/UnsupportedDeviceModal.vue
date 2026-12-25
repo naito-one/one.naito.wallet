@@ -43,7 +43,7 @@ async function openWebApp() {
           block
           :class="native ? undefined : 'mt-3'"
           color="neutral"
-          variant="outline"
+          variant="subtle"
           @click="tryOpening"
         >
           {{ $t('components.unsupportedDeviceModal.tryAgain') }}

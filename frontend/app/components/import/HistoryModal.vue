@@ -42,7 +42,7 @@ async function onConfirm() {
     <template #body>
       <p>{{ $t('components.importHistoryModal.description') }}</p>
       <div class="mt-6 flex gap-2">
-        <UButton color="neutral" block variant="soft" @click="open = false">
+        <UButton color="neutral" block variant="subtle" @click="open = false">
           {{ $t('general.cancel') }}
         </UButton>
         <UButton color="error" block :loading="busy" @click="onConfirm">

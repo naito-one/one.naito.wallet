@@ -192,7 +192,7 @@ async function restore() {
   </SubscriptionOffer>
   <UButton
     block
-    variant="soft"
+    variant="subtle"
     color="neutral"
     class="mt-3 max-w-sm"
     :disabled="buying"

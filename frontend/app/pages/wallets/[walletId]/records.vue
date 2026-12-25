@@ -174,7 +174,7 @@ const importedActions = computed(() => {
   const page = 'pages.wallets-walletId-records'
   const button = {
     color: 'neutral' as const,
-    variant: 'outline' as const,
+    variant: 'subtle' as const,
     size: 'md' as const,
   }
   return [

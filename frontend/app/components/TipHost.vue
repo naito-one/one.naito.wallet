@@ -308,13 +308,7 @@ const centred = computed(() => tour.current.value?.target === null)
           >{{ $t('general.learnMore') }}</NaitoOneLink
         >
         <div class="flex items-center gap-2 pt-1">
-          <UButton
-            variant="link"
-            color="neutral"
-            size="sm"
-            class="-ms-2.5"
-            @click="turnOff"
-          >
+          <UButton variant="subtle" color="neutral" size="sm" @click="turnOff">
             {{ $t('components.tipHost.turnOff') }}
           </UButton>
           <span class="grow" />
@@ -327,7 +321,7 @@ const centred = computed(() => tour.current.value?.target === null)
           <UButton
             v-if="tour.hasPrev.value"
             color="neutral"
-            variant="outline"
+            variant="subtle"
             size="sm"
             @click="tour.prev()"
           >

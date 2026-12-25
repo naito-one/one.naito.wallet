@@ -117,7 +117,7 @@ const [DefineDebtPicker, ReuseDebtPicker] = createReusableTemplate()
           <UButton
             type="button"
             color="neutral"
-            variant="soft"
+            variant="outline"
             block
             icon="material-symbols:handshake-outline-rounded"
             :disabled="amounts.transfer"
@@ -156,7 +156,7 @@ const [DefineDebtPicker, ReuseDebtPicker] = createReusableTemplate()
         square
         icon="material-symbols:close-rounded"
         color="neutral"
-        variant="soft"
+        variant="ghost"
         @click="state.debtId = null"
       />
     </div>

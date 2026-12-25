@@ -57,7 +57,7 @@ useModalHistory(open)
           {{ $t('components.settingsBackupModal.android.otherServices') }}
         </p>
         <div class="xs:flex-row mt-3 flex flex-col gap-2">
-          <UButton color="neutral" block variant="soft" @click="open = false">
+          <UButton color="neutral" block variant="subtle" @click="open = false">
             {{ $t('general.cancel') }}
           </UButton>
           <UButton

@@ -186,7 +186,7 @@ async function onSubmit() {
                 :label="$t('components.categoryFormModal.defaultName')"
                 icon="material-symbols:close-rounded"
                 color="neutral"
-                variant="link"
+                variant="ghost"
                 size="sm"
                 class="p-0"
                 @click="state.name = ''"
@@ -209,7 +209,7 @@ async function onSubmit() {
               square
               icon="material-symbols:colorize-outline-rounded"
               color="neutral"
-              variant="soft"
+              variant="ghost"
               @click="state.color = parent!.color"
             />
           </div>
@@ -250,7 +250,7 @@ async function onSubmit() {
             type="button"
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             @click="open = false"
           >
             {{ $t('general.cancel') }}

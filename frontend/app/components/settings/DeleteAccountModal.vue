@@ -141,7 +141,7 @@ async function onDelete() {
           <UButton
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             :disabled="busy"
             @click="open = false"
           >

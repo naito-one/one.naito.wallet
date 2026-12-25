@@ -210,7 +210,7 @@ async function onExport() {
           type="button"
           color="neutral"
           block
-          variant="soft"
+          variant="subtle"
           @click="item = null"
         >
           {{ $t('general.cancel') }}

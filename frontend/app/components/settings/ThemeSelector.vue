@@ -13,7 +13,7 @@ const isDark = computed({
 </script>
 
 <template>
-  <UButton color="neutral" variant="soft" @click="isDark = !isDark">
+  <UButton color="neutral" variant="subtle" @click="isDark = !isDark">
     <UIcon
       class="hidden size-5 dark:inline-block"
       :name="appConfig.ui.icons.dark"

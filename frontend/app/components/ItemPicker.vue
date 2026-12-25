@@ -291,7 +291,7 @@ const buttonLabel = computed(() => {
       <div class="flex w-full gap-2">
         <UButton
           color="neutral"
-          variant="soft"
+          variant="subtle"
           block
           icon="material-symbols:close-rounded"
           :disabled="draft.length === 0"

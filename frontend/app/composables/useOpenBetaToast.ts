@@ -31,7 +31,7 @@ export default function useOpenBetaToast() {
               freeMonths,
             ),
       color: 'info',
-      icon: 'i-material-symbols-feedback-outline-rounded',
+      icon: 'material-symbols:feedback-outline-rounded',
       duration: 10000,
     })
   }

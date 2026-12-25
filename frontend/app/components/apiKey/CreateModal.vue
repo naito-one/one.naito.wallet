@@ -125,7 +125,7 @@ async function onSubmit() {
               :key="item.wallet.id"
               class="flex min-h-10 items-center gap-2"
             >
-              <USwitch
+              <UCheckbox
                 size="xl"
                 class="grow"
                 :model-value="item.wallet.id in levels"
@@ -146,7 +146,7 @@ async function onSubmit() {
           <UButton
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             :disabled="busy"
             @click="open = false"
           >

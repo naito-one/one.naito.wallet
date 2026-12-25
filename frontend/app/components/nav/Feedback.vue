@@ -63,7 +63,7 @@ async function download() {
               <UButton
                 :loading="downloading"
                 color="neutral"
-                variant="soft"
+                variant="subtle"
                 icon="material-symbols:download-rounded"
                 @click="download"
                 >{{ $t('components.navFeedback.download') }}</UButton

@@ -151,7 +151,7 @@ function recurrenceText() {
           @choose="schedule.chooseRecurrence"
         />
         <!-- invisible rather than removed, so the fields below don't shift when the record becomes recurring -->
-        <UCheckbox
+        <USwitch
           v-model="state.autoValidate"
           data-tip="record-auto-validate"
           size="xl"

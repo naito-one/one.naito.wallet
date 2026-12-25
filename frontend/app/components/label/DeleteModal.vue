@@ -69,7 +69,7 @@ async function onConfirm() {
         {{ $t('components.labelDeleteModal.budgets', budgets) }}
       </p>
       <div class="mt-6 flex gap-2">
-        <UButton color="neutral" block variant="soft" @click="label = null">
+        <UButton color="neutral" block variant="subtle" @click="label = null">
           {{ $t('general.cancel') }}
         </UButton>
         <UButton

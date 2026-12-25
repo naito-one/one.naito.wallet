@@ -651,7 +651,7 @@ async function onSubmit() {
                     <IconButton
                       :label="$t('components.budgetFormModal.average')"
                       color="neutral"
-                      variant="link"
+                      variant="ghost"
                       size="sm"
                       icon="material-symbols:functions-rounded"
                       :disabled="!draft"
@@ -673,7 +673,7 @@ async function onSubmit() {
           <UButton
             type="button"
             color="neutral"
-            variant="soft"
+            variant="subtle"
             block
             icon="material-symbols:add-rounded"
             class="mt-2"
@@ -712,7 +712,7 @@ async function onSubmit() {
             type="button"
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             @click="open = false"
           >
             {{ $t('general.cancel') }}

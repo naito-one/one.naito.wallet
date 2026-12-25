@@ -89,7 +89,7 @@ function onSkip() {
         <UButton
           block
           color="neutral"
-          variant="outline"
+          variant="subtle"
           :disabled="restoring"
           @click="onSkip"
         >

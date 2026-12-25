@@ -102,7 +102,7 @@ const numberLocale = computed({
       <UButton
         :label="$t('components.settingsPreferences.numberLocale')"
         color="neutral"
-        variant="soft"
+        variant="outline"
         icon="material-symbols:tag-rounded"
         class="self-start"
       />

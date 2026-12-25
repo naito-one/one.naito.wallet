@@ -430,7 +430,7 @@ async function onToggleClosed() {
           <UButton
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             @click="offeringCleanup = false"
           >
             {{ $t('pages.wallets-walletId-debts-debtId.keepRepayments') }}
@@ -455,7 +455,7 @@ async function onToggleClosed() {
           <UButton
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             @click="confirmingClose = false"
           >
             {{ $t('general.cancel') }}

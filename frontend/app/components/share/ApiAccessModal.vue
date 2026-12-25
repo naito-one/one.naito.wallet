@@ -29,7 +29,7 @@ function confirm() {
           :description="$t('components.shareApiAccessModal.trust')"
         />
         <div class="xs:flex-row mt-3 flex flex-col gap-2">
-          <UButton color="neutral" block variant="soft" @click="open = false">
+          <UButton color="neutral" block variant="subtle" @click="open = false">
             {{ $t('components.shareApiAccessModal.leaveOff') }}
           </UButton>
           <UButton block @click="confirm">

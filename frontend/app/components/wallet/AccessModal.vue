@@ -193,7 +193,12 @@ async function onConfirm() {
         />
         <p>{{ $t('general.rotationDuration') }}</p>
         <div class="mt-3 flex gap-2">
-          <UButton color="neutral" block variant="soft" @click="target = null">
+          <UButton
+            color="neutral"
+            block
+            variant="subtle"
+            @click="target = null"
+          >
             {{ $t('general.cancel') }}
           </UButton>
           <UTooltip

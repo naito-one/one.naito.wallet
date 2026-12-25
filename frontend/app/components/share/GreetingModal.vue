@@ -69,7 +69,7 @@ async function shareLink() {
         ></div>
         <UInput variant="subtle" readonly :value="link" />
         <div class="flex gap-2">
-          <UButton color="neutral" block variant="soft" @click="open = false">
+          <UButton color="neutral" block variant="subtle" @click="open = false">
             {{ $t('general.close') }}
           </UButton>
           <UTooltip

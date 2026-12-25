@@ -99,7 +99,7 @@ function creatable(name: string) {
       <UButton
         v-if="creatable(search)"
         color="neutral"
-        variant="soft"
+        variant="subtle"
         block
         icon="material-symbols:add-rounded"
         @click="choose(create!(search))"

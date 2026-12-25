@@ -140,7 +140,7 @@ function close(outcome: 'later' | 'discard') {
         </UButton>
         <UButton
           color="neutral"
-          variant="soft"
+          variant="subtle"
           block
           @click="discarding = null"
         >
@@ -160,7 +160,7 @@ function close(outcome: 'later' | 'discard') {
         <UButton color="error" block @click="close('discard')">
           {{ $t('components.paymentUnfiledModal.discardAll') }}
         </UButton>
-        <UButton color="neutral" variant="soft" block @click="close('later')">
+        <UButton color="neutral" variant="subtle" block @click="close('later')">
           {{ $t('components.paymentUnfiledModal.later') }}
         </UButton>
       </div>

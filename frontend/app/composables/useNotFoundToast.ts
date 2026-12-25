@@ -28,7 +28,7 @@ export default function useNotFoundToast() {
       title: t(`general.${key}.title`),
       description: t(`general.${key}.description`),
       color: 'error',
-      icon: 'i-material-symbols-error-outline-rounded',
+      icon: 'material-symbols:error-outline-rounded',
     })
   }
 }

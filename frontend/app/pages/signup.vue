@@ -200,7 +200,7 @@ onMounted(() => {
               :label="$t('pages.signup.form.generate')"
               :disabled="forcedUsername !== undefined"
               color="neutral"
-              variant="link"
+              variant="ghost"
               size="sm"
               icon="material-symbols:cached-rounded"
               @click="refreshUsername"

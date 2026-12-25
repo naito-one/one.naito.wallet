@@ -166,7 +166,7 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
         <UButton
           v-if="shown.size > 0"
           color="neutral"
-          variant="soft"
+          variant="subtle"
           icon="material-symbols:filter-alt-off-outline-rounded"
           block
           class="h-full"
@@ -177,7 +177,7 @@ const elementBaseClass = 'w-1/2 p-1 sm:w-1/3'
         <UTooltip v-else arrow :text="$t('general.createAccountTooltip')">
           <UButton
             color="neutral"
-            variant="outline"
+            variant="soft"
             block
             class="h-full"
             data-tip="first-account"

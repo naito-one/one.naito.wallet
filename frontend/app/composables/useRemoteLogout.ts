@@ -34,7 +34,7 @@ export default function useRemoteLogout() {
         title: t('general.loggedOutElsewhere.title'),
         description: t('general.loggedOutElsewhere.description'),
         color: 'warning',
-        icon: 'i-material-symbols-warning-outline-rounded',
+        icon: 'material-symbols:warning-outline-rounded',
         duration: 0,
         ui: solidToast,
       })
@@ -56,7 +56,7 @@ export default function useRemoteLogout() {
         title: t('general.accountDeleted.title'),
         description: t('general.accountDeleted.description'),
         color: 'warning',
-        icon: 'i-material-symbols-warning-outline-rounded',
+        icon: 'material-symbols:warning-outline-rounded',
         duration: 0,
         ui: solidToast,
       })

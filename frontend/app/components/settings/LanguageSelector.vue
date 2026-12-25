@@ -39,7 +39,7 @@ const chosen = computed({
     <UButton
       :label="$t('general.language')"
       color="neutral"
-      variant="soft"
+      variant="outline"
       icon="material-symbols:language"
     />
   </MenuSelect>

@@ -291,7 +291,7 @@ function date(row: SourceRow) {
             v-if="sheetItems.length > 1"
             :label="$t('components.importRowsModal.sheet')"
           >
-            <USelect
+            <TouchSelect
               :model-value="sheetName"
               :items="sheetItems"
               class="w-full sm:w-64"

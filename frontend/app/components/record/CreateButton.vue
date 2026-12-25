@@ -110,7 +110,7 @@ function endPayment(outcome: 'saved' | 'later' | 'discard') {
       <div class="mt-6 flex gap-2">
         <UButton
           color="neutral"
-          variant="soft"
+          variant="subtle"
           block
           @click="endPayment('later')"
         >

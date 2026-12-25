@@ -29,7 +29,7 @@ export default function useErrorToast() {
       title,
       description: describe(e),
       color: 'error',
-      icon: 'i-material-symbols-error-outline-rounded',
+      icon: 'material-symbols:error-outline-rounded',
     })
     shown.push(id)
   }

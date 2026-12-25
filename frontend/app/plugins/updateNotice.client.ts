@@ -21,7 +21,7 @@ export default defineNuxtPlugin(() => {
         title: t('general.updateToast.title', { version }),
         description: t('general.updateToast.description.github'),
         color: 'info',
-        icon: 'i-material-symbols-download-rounded',
+        icon: 'material-symbols:download-rounded',
         duration: 10000,
         actions: [
           {
@@ -45,7 +45,7 @@ export default defineNuxtPlugin(() => {
       title: t('general.updateToast.title', { version }),
       description: t(`general.updateToast.description.${buildStore}`),
       color: 'info',
-      icon: 'i-material-symbols-download-rounded',
+      icon: 'material-symbols:download-rounded',
       duration: 10000,
       actions: [
         {

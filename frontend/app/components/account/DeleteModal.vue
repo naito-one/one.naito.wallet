@@ -43,7 +43,7 @@ async function onConfirm() {
         <p>{{ $t('components.accountDeleteModal.deleting') }}</p>
       </div>
       <div class="mt-6 flex gap-2">
-        <UButton color="neutral" block variant="soft" @click="account = null">
+        <UButton color="neutral" block variant="subtle" @click="account = null">
           {{ $t('general.cancel') }}
         </UButton>
         <UButton color="error" block :loading="busy" @click="onConfirm">

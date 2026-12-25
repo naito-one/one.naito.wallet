@@ -29,11 +29,11 @@ const { levelOf } = useAccessLevels()
   <ul class="flex flex-col gap-2">
     <li v-for="{ grant, peer } of issued" :key="grant.id">
       <ShareKnownUser :peer="peer" :check="checks.get(peer.id)">
-        <UTooltip arrow :text="levelOf(grant).label">
+        <TapTooltip arrow :text="levelOf(grant).label">
           <span class="flex w-13 items-center justify-center">
             <UIcon :name="levelOf(grant).icon" class="size-5" />
           </span>
-        </UTooltip>
+        </TapTooltip>
         <!-- the whole cell toggles the checkbox, like the buttons at the end of other rows -->
         <label class="flex w-13 items-center justify-center rounded-e-md">
           <UCheckbox

@@ -285,7 +285,7 @@ const notice = computed<Notice>(() => {
         >
           {{ t('components.depositResult.save') }}
         </UButton>
-        <UButton color="neutral" variant="soft" block @click="open = false">
+        <UButton color="neutral" variant="subtle" block @click="open = false">
           {{ t('general.close') }}
         </UButton>
       </div>

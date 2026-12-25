@@ -231,8 +231,10 @@ const menu = computed<DropdownMenuItem[]>(() =>
     ></div>
     <!-- name and actions -->
     <div class="relative z-10 flex">
-      <UTooltip
+      <!-- the span takes the taps a disabled link ignores, so they open the tooltip -->
+      <TapTooltip
         arrow
+        class="flex w-0 grow"
         :text="
           item.unopened
             ? $t('components.walletEntry.actions.openUnopened')
@@ -241,17 +243,19 @@ const menu = computed<DropdownMenuItem[]>(() =>
               : $t('components.walletEntry.actions.open')
         "
       >
-        <!-- the wallet layout also sends the user away from a rotating wallet -->
-        <ULink
-          :to="`wallets/${item.wallet.id}`"
-          :disabled="item.unopened || item.rotating"
-          class="text-default flex w-0 grow flex-col p-4"
-        >
-          <span :class="`truncate ${item.demo ? 'italic' : ''}`">{{
-            item.wallet.name
-          }}</span>
-        </ULink>
-      </UTooltip>
+        <span>
+          <!-- the wallet layout also sends the user away from a rotating wallet -->
+          <ULink
+            :to="`wallets/${item.wallet.id}`"
+            :disabled="item.unopened || item.rotating"
+            class="text-default flex min-w-0 grow flex-col p-4 aria-disabled:pointer-events-none"
+          >
+            <span :class="`truncate ${item.demo ? 'italic' : ''}`">{{
+              item.wallet.name
+            }}</span>
+          </ULink>
+        </span>
+      </TapTooltip>
       <UBadge
         v-if="item.demo"
         size="lg"
@@ -260,7 +264,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
         :label="$t('components.walletEntry.demo')"
         class="self-center"
       />
-      <UTooltip
+      <TapTooltip
         arrow
         v-if="issuerName"
         :text="
@@ -275,7 +279,7 @@ const menu = computed<DropdownMenuItem[]>(() =>
           class="max-w-1/3 self-center"
           :ui="{ label: 'truncate' }"
         />
-      </UTooltip>
+      </TapTooltip>
       <!-- in place of the buttons, until the live list replaces the stored row -->
       <template v-if="stored">
         <div

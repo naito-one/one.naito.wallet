@@ -26,7 +26,7 @@ export default function useChangesRefused() {
         title: t('general.changesRefused.title'),
         description: t('general.changesRefused.description', refused),
         color: 'warning',
-        icon: 'i-material-symbols-warning-outline-rounded',
+        icon: 'material-symbols:warning-outline-rounded',
         duration: 0,
         ui: solidToast,
         'onUpdate:open': (open: boolean) => {

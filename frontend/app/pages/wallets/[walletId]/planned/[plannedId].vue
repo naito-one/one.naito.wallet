@@ -313,7 +313,7 @@ async function onToggleArchived() {
           v-if="occurrence.dismissed"
           :label="$t('pages.wallets-walletId-planned-plannedId.restore')"
           color="neutral"
-          variant="soft"
+          variant="ghost"
           square
           :loading="busy"
           icon="material-symbols:undo-rounded"
@@ -342,7 +342,7 @@ async function onToggleArchived() {
           <IconButton
             :label="$t('pages.wallets-walletId-planned-plannedId.dismiss')"
             color="neutral"
-            variant="soft"
+            variant="ghost"
             square
             :loading="busy"
             icon="material-symbols:close-rounded"
@@ -409,7 +409,7 @@ async function onToggleArchived() {
           <UButton
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             @click="confirmingArchive = false"
           >
             {{ $t('general.cancel') }}

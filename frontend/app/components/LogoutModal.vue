@@ -36,7 +36,7 @@ function onSwitchOffline() {
           @switch="onSwitchOffline"
         />
         <div class="mt-3 flex justify-end gap-2">
-          <UButton color="neutral" block variant="soft" @click="open = false">
+          <UButton color="neutral" block variant="subtle" @click="open = false">
             {{ $t('general.cancel') }}
           </UButton>
           <UButton color="error" block :loading="busy" @click="onConfirm">

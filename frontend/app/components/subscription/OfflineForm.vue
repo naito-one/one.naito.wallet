@@ -109,7 +109,7 @@ async function onSwitch() {
       <UButton
         color="neutral"
         block
-        variant="soft"
+        variant="subtle"
         :disabled="busy"
         @click="emit('close')"
       >

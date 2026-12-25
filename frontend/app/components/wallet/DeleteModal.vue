@@ -63,7 +63,7 @@ async function onConfirm() {
           }}
         </p>
         <div class="mt-3 flex gap-2">
-          <UButton color="neutral" block variant="soft" @click="item = null">
+          <UButton color="neutral" block variant="subtle" @click="item = null">
             {{ $t('general.cancel') }}
           </UButton>
           <UButton color="error" block :loading="busy" @click="onConfirm">

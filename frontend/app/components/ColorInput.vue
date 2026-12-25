@@ -85,7 +85,7 @@ function restore() {
           :label="$t('components.colorInput.clear')"
           icon="material-symbols:close-rounded"
           color="neutral"
-          variant="link"
+          variant="ghost"
           size="sm"
           class="p-0"
           @click="color = ''"

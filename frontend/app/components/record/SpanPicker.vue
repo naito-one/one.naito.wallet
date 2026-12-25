@@ -309,17 +309,16 @@ const current = computed(() => {
       icon="material-symbols:chevron-right-rounded"
       :ui="{ leadingIcon: 'size-6! rtl:-scale-x-100' }"
     />
-    <button
+    <IconButton
       v-if="props.collapsed"
       type="button"
-      class="bg-default ring-accented absolute inset-0 flex cursor-pointer items-center justify-center rounded-md ring ring-inset sm:hidden"
-      :aria-label="$t('components.recordSpanPicker.span')"
+      :label="$t('components.recordSpanPicker.span')"
+      color="neutral"
+      variant="outline"
+      icon="material-symbols:calendar-today-outline-rounded"
+      class="absolute inset-0 justify-center sm:hidden"
+      :ui="{ leadingIcon: 'size-5!' }"
       @click="emit('expand')"
-    >
-      <UIcon
-        name="material-symbols:calendar-today-outline-rounded"
-        class="size-5"
-      />
-    </button>
+    />
   </div>
 </template>

@@ -17,6 +17,8 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 ### Changed
 
 - Pressing the back button exits a sub chart
+- Applied consistent style rules based on what a button does
+- Changed between checkboxes and switches to be more consistent with style rules
 
 ### Fixed
 
@@ -25,6 +27,8 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 - Exporting every wallet shows a list with a button for each, since many browsers do not support downloading multiple files at once
 - Use stable alphabetical ordering for everything
 - Merging a backup into the wallet it came from no longer copies its debts, planned payments and budgets
+- On a phone, tapping a badge, a name, an icon or a disabled button shows its tooltip, such as why the button is disabled
+- On a phone, the importer's dropdowns open as a touch-friendly list, like the other dropdowns
 
 ### Removed
 

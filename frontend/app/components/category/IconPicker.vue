@@ -74,7 +74,7 @@ function choose(name: string) {
     <template #body="{ wide }">
       <UInput
         v-model="search"
-        icon="i-material-symbols-search-rounded"
+        icon="material-symbols:search-rounded"
         :placeholder="$t('components.categoryIconPicker.search')"
         :loading="names.length === 0"
         class="w-full"

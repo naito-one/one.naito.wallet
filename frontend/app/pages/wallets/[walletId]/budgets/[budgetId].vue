@@ -639,7 +639,7 @@ async function editInstead() {
           <UButton
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             @click="confirmingDelete = false"
           >
             {{ $t('general.cancel') }}

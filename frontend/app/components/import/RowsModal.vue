@@ -799,7 +799,7 @@ const lg = useBreakpoint('lg')
             <UButton
               v-else
               color="neutral"
-              variant="subtle"
+              variant="soft"
               block
               :disabled="busy"
               @click="open = false"
@@ -856,7 +856,7 @@ const lg = useBreakpoint('lg')
       <div class="mt-6 flex gap-2">
         <UButton
           color="neutral"
-          variant="soft"
+          variant="subtle"
           block
           @click="discarding = false"
         >

@@ -290,7 +290,8 @@ function share(direction: Direction, id: string | null) {
       <DebtList :wallet-id="walletId" :debts="shown" />
     </template>
 
-    <UTooltip
+    <!-- the span takes the taps a disabled button ignores, so they open the tooltip -->
+    <TapTooltip
       arrow
       :text="
         $t(
@@ -301,10 +302,17 @@ function share(direction: Direction, id: string | null) {
       "
       class="w-full"
     >
-      <UButton block :disabled="accounts.length === 0" @click="choosing = true">
-        {{ $t('general.createDebt') }}
-      </UButton>
-    </UTooltip>
+      <span class="flex">
+        <UButton
+          block
+          :disabled="accounts.length === 0"
+          class="disabled:pointer-events-none"
+          @click="choosing = true"
+        >
+          {{ $t('general.createDebt') }}
+        </UButton>
+      </span>
+    </TapTooltip>
 
     <UModal v-model:open="choosing" :title="$t('general.createDebt')">
       <template #body>
@@ -362,7 +370,7 @@ function share(direction: Direction, id: string | null) {
               <UButton
                 color="neutral"
                 block
-                variant="soft"
+                variant="outline"
                 :leading-icon="entry.icon"
               >
                 {{ $t(`pages.wallets-walletId-debts.${entry.label}`) }}

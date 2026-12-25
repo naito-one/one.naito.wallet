@@ -166,7 +166,7 @@ async function seed(count: number) {
       v-for="count in COUNTS"
       :key="count"
       color="neutral"
-      variant="soft"
+      variant="subtle"
       icon="material-symbols:data-object-rounded"
       :loading="busy === count"
       :disabled="

@@ -387,11 +387,11 @@ async function onSubmit() {
             }"
             :increment="{
               color: 'neutral',
-              variant: 'soft',
+              variant: 'ghost',
             }"
             :decrement="{
               color: 'neutral',
-              variant: 'soft',
+              variant: 'ghost',
             }"
             :ui="{ increment: 'pe-4', decrement: 'ps-4' }"
             class="w-full"
@@ -492,29 +492,32 @@ async function onSubmit() {
           </UCheckbox>
         </UFormField>
 
-        <UTooltip
+        <!-- the span takes the taps a disabled button ignores, so they open the tooltip -->
+        <TapTooltip
           :disabled="!isMethodDisabled(state.method)"
           arrow
           :text="`${t(
             `components.depositModal.method.${state.method}.name`,
           )} - ${isMethodDisabled(state.method) ? t(isMethodDisabled(state.method)!, { min: formatMoney(PAYREXX_MINIMUM / 100, 'CHF', 2, numberLocale) }) : ''}`"
         >
-          <UButton
-            type="submit"
-            block
-            :loading="busy"
-            :disabled="Boolean(isMethodDisabled(state.method))"
-            class="mt-3"
-          >
-            {{
-              t('components.depositModal.proceed', {
-                method: t(
-                  `components.depositModal.method.${state.method}.name`,
-                ),
-              })
-            }}
-          </UButton>
-        </UTooltip>
+          <span class="mt-3 flex">
+            <UButton
+              type="submit"
+              block
+              :loading="busy"
+              :disabled="Boolean(isMethodDisabled(state.method))"
+              class="disabled:pointer-events-none"
+            >
+              {{
+                t('components.depositModal.proceed', {
+                  method: t(
+                    `components.depositModal.method.${state.method}.name`,
+                  ),
+                })
+              }}
+            </UButton>
+          </span>
+        </TapTooltip>
       </UForm>
     </template>
   </UModal>

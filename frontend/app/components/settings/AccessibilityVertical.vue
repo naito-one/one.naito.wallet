@@ -8,7 +8,7 @@ const sides = useInlineSides()
       :label="$t('components.settingsAccessibilityVertical.tooltip')"
       square
       color="neutral"
-      variant="soft"
+      variant="outline"
       icon="material-symbols:accessibility-new-rounded"
     />
 

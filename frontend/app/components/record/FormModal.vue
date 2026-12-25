@@ -492,7 +492,7 @@ async function save() {
         title: t('components.recordFormModal.badStartDateTitle'),
         description: t('components.recordFormModal.badStartDateHelp'),
         color: 'error',
-        icon: 'i-material-symbols-error-outline-rounded',
+        icon: 'material-symbols:error-outline-rounded',
       })
       return
     }
@@ -834,7 +834,7 @@ const title = computed(() => {
               square
               class="rounded-full p-5 shadow-lg"
               color="neutral"
-              variant="soft"
+              variant="subtle"
               @click="open = false"
               icon="material-symbols:close-rounded"
               :ui="{ leadingIcon: 'size-5!' }"
@@ -884,7 +884,7 @@ const title = computed(() => {
         <UButton
           color="neutral"
           block
-          variant="soft"
+          variant="subtle"
           @click="confirmingDate = null"
         >
           {{ $t('general.cancel') }}
@@ -911,7 +911,7 @@ const title = computed(() => {
         <UButton
           color="neutral"
           block
-          variant="soft"
+          variant="subtle"
           @click="confirmingDelete = false"
         >
           {{ $t('general.cancel') }}

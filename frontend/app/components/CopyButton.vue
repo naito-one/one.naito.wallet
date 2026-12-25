@@ -24,7 +24,7 @@ const { copy, copied } = useClipboard({ copiedDuring: 750, legacy: true })
     "
     color="neutral"
     :ui="{ base: copied ? 'cursor-default!' : '' }"
-    variant="ghost"
+    variant="subtle"
     size="sm"
     :disabled="copied"
     @click="copy(props.value)"

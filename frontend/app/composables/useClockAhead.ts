@@ -22,7 +22,7 @@ export default function useClockAhead() {
           title: t('general.clockAhead.title'),
           description: t('general.clockAhead.description'),
           color: 'warning',
-          icon: 'i-material-symbols-warning-outline-rounded',
+          icon: 'material-symbols:warning-outline-rounded',
           duration: 0,
           ui: solidToast,
         })

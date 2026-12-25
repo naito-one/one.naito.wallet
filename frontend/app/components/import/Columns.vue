@@ -104,7 +104,7 @@ function patch(fields: Partial<ReadSettings>) {
                   $t('components.importColumns.column', { position: c + 1 })
                 }}
               </p>
-              <USelect
+              <TouchSelect
                 :model-value="settings.roles[c] ?? 'ignore'"
                 :items="roleItems(c)"
                 class="w-full"
@@ -155,7 +155,7 @@ function patch(fields: Partial<ReadSettings>) {
         <NumberInput v-model="headerNumber" :min="0" :max="sheet.rows.length" />
       </UFormField>
       <UFormField :label="$t('components.importColumns.dateOrder')">
-        <USelect
+        <TouchSelect
           :model-value="settings.dateOrder"
           :items="dateOrderItems"
           class="w-full"
@@ -163,7 +163,7 @@ function patch(fields: Partial<ReadSettings>) {
         />
       </UFormField>
       <UFormField :label="$t('components.importColumns.decimal')">
-        <USelect
+        <TouchSelect
           :model-value="settings.decimal"
           :items="decimalItems"
           class="w-full"

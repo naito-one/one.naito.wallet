@@ -254,7 +254,7 @@ function onCancelled(id: string) {
         :text="t('pages.subscription.switchOfflineTooltip')"
       >
         <UButton
-          variant="outline"
+          variant="soft"
           color="neutral"
           class="mt-6 xl:mt-12"
           icon="material-symbols:cloud-off-outline-rounded"

@@ -192,7 +192,7 @@ async function onSubmit() {
             type="button"
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             @click="wallet = null"
           >
             {{ $t('general.cancel') }}

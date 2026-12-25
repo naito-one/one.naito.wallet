@@ -645,7 +645,7 @@ async function onConfirm() {
           <UButton
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             :disabled="busy"
             @click="confirming = null"
           >

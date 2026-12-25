@@ -27,7 +27,7 @@ export default defineNuxtPlugin((nuxtApp) => {
         title: t('general.translationNotice.title'),
         description: t('general.translationNotice.description'),
         color: 'info',
-        icon: 'i-material-symbols-language',
+        icon: 'material-symbols:language',
         duration: 10000,
       })
     },

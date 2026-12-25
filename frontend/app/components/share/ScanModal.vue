@@ -261,7 +261,7 @@ async function readPhoto(file: File | undefined | null) {
           <template #default="{ open: pickPhoto }">
             <UButton
               color="neutral"
-              variant="subtle"
+              variant="soft"
               block
               :loading="reading"
               leading-icon="material-symbols:image-outline-rounded"
@@ -271,7 +271,7 @@ async function readPhoto(file: File | undefined | null) {
             </UButton>
           </template>
         </UFileUpload>
-        <UButton color="neutral" block variant="soft" @click="open = false">
+        <UButton color="neutral" block variant="subtle" @click="open = false">
           {{ $t('general.close') }}
         </UButton>
       </section>

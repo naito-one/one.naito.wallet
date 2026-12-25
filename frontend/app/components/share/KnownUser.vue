@@ -63,12 +63,15 @@ const note = computed<Note | null>(() => {
     <!-- stripes -->
     <div v-if="note" class="stripes absolute top-0 left-0 h-full w-full"></div>
     <div class="relative z-10 flex items-center gap-1">
-      <UTooltip arrow :text="$t('components.shareKnownUser.nicknameTooltip')">
+      <TapTooltip arrow :text="$t('components.shareKnownUser.nicknameTooltip')">
         <span class="grow truncate rounded-s-md p-4">{{ peer.nickname }}</span>
-      </UTooltip>
+      </TapTooltip>
 
       <div class="flex flex-col items-center gap-0.5">
-        <UTooltip arrow :text="$t('components.shareKnownUser.versionTooltip')">
+        <TapTooltip
+          arrow
+          :text="$t('components.shareKnownUser.versionTooltip')"
+        >
           <UBadge
             size="sm"
             color="neutral"
@@ -78,8 +81,8 @@ const note = computed<Note | null>(() => {
               $t('components.shareKnownUser.version', { version: peer.version })
             "
           />
-        </UTooltip>
-        <UTooltip arrow :text="$t('components.shareKnownUser.dateTooltip')">
+        </TapTooltip>
+        <TapTooltip arrow :text="$t('components.shareKnownUser.dateTooltip')">
           <UBadge
             :class="$slots.default ? '' : 'me-4'"
             size="sm"
@@ -89,7 +92,7 @@ const note = computed<Note | null>(() => {
               peer.verifiedAt.toLocaleDateString(localeProperties.language)
             "
           />
-        </UTooltip>
+        </TapTooltip>
       </div>
 
       <!-- the buttons touch each other, and each one is as tall as the row -->

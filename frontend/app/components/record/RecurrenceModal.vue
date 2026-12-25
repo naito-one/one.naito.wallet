@@ -179,7 +179,9 @@ function onSubmit() {
             <UButton
               v-for="item of weekdayItems"
               :key="item.value"
-              :variant="state.weekdays.includes(item.value) ? 'solid' : 'soft'"
+              :variant="
+                state.weekdays.includes(item.value) ? 'solid' : 'subtle'
+              "
               :color="
                 state.weekdays.includes(item.value) ? 'secondary' : 'neutral'
               "
@@ -237,7 +239,7 @@ function onSubmit() {
             type="button"
             color="neutral"
             block
-            variant="soft"
+            variant="subtle"
             @click="open = false"
           >
             {{ $t('general.cancel') }}

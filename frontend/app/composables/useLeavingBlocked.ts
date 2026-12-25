@@ -23,8 +23,8 @@ export default function useLeavingBlocked() {
         : t('general.leavingBlocked.description'),
       color: failing ? 'error' : 'warning',
       icon: failing
-        ? 'i-material-symbols-error-outline-rounded'
-        : 'i-material-symbols-warning-outline-rounded',
+        ? 'material-symbols:error-outline-rounded'
+        : 'material-symbols:warning-outline-rounded',
       // stays until dismissed, because the user has to act
       duration: failing ? 0 : 10000,
       ui: failing ? solidToast : undefined,

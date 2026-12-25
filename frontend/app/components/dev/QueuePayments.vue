@@ -96,7 +96,7 @@ async function queue(kind: Kind) {
       v-for="kind in KINDS"
       :key="kind.label"
       color="neutral"
-      variant="soft"
+      variant="subtle"
       icon="material-symbols:contactless-outline-rounded"
       :loading="busy === kind.label"
       :disabled="busy !== null"

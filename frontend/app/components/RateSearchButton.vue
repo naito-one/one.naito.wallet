@@ -15,7 +15,7 @@ const url = computed(
     rel="noreferrer"
     external
     color="neutral"
-    variant="subtle"
+    variant="soft"
     icon="material-symbols:currency-exchange-rounded"
   />
 </template>
