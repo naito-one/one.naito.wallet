@@ -91,7 +91,7 @@ const itemsFrom = computed(() =>
 )
 
 const {
-  records,
+  records: queriedRecords,
   occurrences: occurrencesUntil,
   queries: itemQueries,
 } = useBudgetItems(
@@ -99,8 +99,21 @@ const {
   () => new Date(itemsFrom.value),
 )
 
+/**
+ * True while the records query runs again, such as when the budgets arrive and need older records. Its rows still start where the previous query did
+ */
+const settling = computed(
+  () =>
+    itemQueries.records.pending.value || itemQueries.recordLabels.pending.value,
+)
+
+// keep the previous records until the query has answered, so the charts draw once instead of once per query
+const records = computed<ProjectedItem[] | undefined>((previous) =>
+  settling.value ? previous : queriedRecords.value,
+)
+
 // every query the occurrences and budgets read, so the charts draw once with every payment
-const loading = useFirstSync(
+const syncing = useFirstSync(
   [
     'planned',
     'planned_shares',
@@ -123,6 +136,7 @@ const loading = useFirstSync(
   budgetQueries.labels,
   budgetQueries.amounts,
 )
+const loading = computed(() => syncing.value || !records.value)
 
 /**
  * Planned occurrences until the end of every budget period the window reaches. A budget subtracts all of them from what it still expects, even those after the window
@@ -187,7 +201,7 @@ const remainders = computed(() => {
   return budgetRemainders(
     budgets.value,
     matcher.value,
-    [...records.value, ...occurrences.value],
+    [...(records.value ?? []), ...occurrences.value],
     now.value,
     span.value.to,
   ).filter((segment) => shown.has(segment.budgetId))
@@ -212,7 +226,7 @@ function inRunningBudget(item: ProjectedItem) {
  */
 const inSpan = computed(() => {
   const start = buckets.value[0] ?? span.value.from
-  return [...records.value, ...occurrences.value].filter(
+  return [...(records.value ?? []), ...occurrences.value].filter(
     (item) =>
       item.datetime >= start && item.datetime < span.value.to && inFilter(item),
   )
@@ -521,7 +535,7 @@ const started = computed(() => span.value.from < now.value)
  * Every record from then to now, transfers and adjustments included, is taken back out of the current balance
  */
 const opening = computed(() =>
-  records.value
+  (records.value ?? [])
     .filter(
       (item) =>
         item.datetime >= span.value.from &&
