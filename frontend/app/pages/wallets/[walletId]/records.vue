@@ -3,7 +3,6 @@ import { and, asc, desc, eq, getTableColumns, not } from 'drizzle-orm'
 import { DateTime } from 'luxon'
 import { db, liveIncrementalQuery } from '~/db/database'
 import * as schema from '~/db/schema'
-import { categorySubtree, TRANSFERS } from '~/lib/categories'
 import {
   importResult,
   missingFilter,
@@ -17,6 +16,7 @@ import {
   recordFilterActive,
   spanShowsFields,
   recordFilterConditions,
+  recordFilterContext,
   recordFilterQuery,
   recordQueryInputs,
   type RecordFilter,
@@ -108,11 +108,9 @@ const labelIdsByRecord = computed(
     ),
 )
 
-const filterContext = computed(() => ({
-  categoryIds: categorySubtree(categories.value, filter.value.categoryIds),
-  transfersId: categories.value.find((category) => category.key === TRANSFERS)
-    ?.id,
-}))
+const filterContext = computed(() =>
+  recordFilterContext(categories.value, filter.value.categoryIds),
+)
 
 // these filters apply to the query's result, so changing them doesn't rerun it
 const shownRecords = computed(() =>

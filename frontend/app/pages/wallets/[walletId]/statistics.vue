@@ -12,7 +12,7 @@ import {
   type RecordFilterControl,
 } from '~/lib/recordFilter'
 import type { TabsItem } from '@nuxt/ui'
-import { ADJUSTMENTS, TRANSFERS } from '~/lib/categories'
+import { cashFlowCategories } from '~/lib/categories'
 
 definePageMeta({
   layout: 'wallet',
@@ -128,9 +128,7 @@ const { view, settling, detailIds } = useStatisticsView(
 
 // the statistics leave transfers and adjustments out, so filtering by them would only show an empty chart
 const filterCategories = computed(() =>
-  view.value.categories.filter(
-    (category) => category.key !== TRANSFERS && category.key !== ADJUSTMENTS,
-  ),
+  cashFlowCategories(view.value.categories),
 )
 
 /**

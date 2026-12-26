@@ -3,6 +3,8 @@ import { tryOnScopeDispose } from '@vueuse/core'
 import { computed, shallowRef, watch, type ComputedRef } from 'vue'
 import type { LocationQuery } from 'vue-router'
 import * as schema from '~/db/schema'
+import type { BudgetWithRules } from './budgets'
+import { categorySubtree, TRANSFERS } from './categories'
 import { moneySign } from './money'
 import { DateTime } from 'luxon'
 import useClock from '~/composables/useClock'
@@ -63,7 +65,7 @@ export type RecordFilterControl =
   'text' | 'accounts' | 'categories' | 'labels' | 'kind'
 
 /**
- * Filters of a record list
+ * Filters of a list of records, planned payments or budgets
  */
 export interface RecordFilter {
   /**
@@ -75,15 +77,15 @@ export interface RecordFilter {
    */
   categoryIds: string[]
   /**
-   * Labels to show. A record needs any one of them. Empty means every label
+   * Labels to show. An entry needs any one of them. Empty means every label
    */
   labelIds: string[]
   /**
-   * Kind of records to show. Income and expenses leave transfers out, and every kind also shows records of zero
+   * Kind of entries to show. Income and expenses leave out transfers and entries of zero
    */
   kind: FilterKind
   /**
-   * Text to find in a record's payee or description
+   * Text to find, in the fields each page chooses
    */
   text: string
   /**
@@ -288,6 +290,36 @@ export function recordFilterQuery(filter: RecordFilter): LocationQuery {
 }
 
 /**
+ * Parsed filters of a list without a span, such as budgets, from the route's query params
+ *
+ * The page can't show or clear the accounts and the span, so we ignore them. A kind not in `kinds` reads as every kind
+ */
+export function parseListFilter(
+  query: LocationQuery,
+  kinds: readonly FilterKind[],
+): RecordFilter {
+  const { kind, text, categoryIds, labelIds } = parseRecordFilter(query)
+  return {
+    ...defaultRecordFilter(),
+    kind: kinds.includes(kind) ? kind : 'all',
+    text,
+    categoryIds,
+    labelIds,
+  }
+}
+
+/**
+ * Return `query` with the filters of a list without a span replaced by the given ones. Its other params, such as the tab and the sort, are kept
+ */
+export function listFilterQuery(
+  query: LocationQuery,
+  filter: RecordFilter,
+): LocationQuery {
+  const { kind, q, categories, labels, ...others } = query
+  return { ...others, ...recordFilterQuery(filter) }
+}
+
+/**
  * Returns true if any filter the clear control resets is set. The span has its own control
  */
 export function recordFilterActive(filter: RecordFilter): boolean {
@@ -451,9 +483,29 @@ export interface RecordFilterContext {
    */
   categoryIds: ReadonlySet<string>
   /**
-   * Id of the wallet's `transfers` category
+   * Ids of the categories with the `transfers` key. A wallet can have several
    */
-  transfersId: string | undefined
+  transferIds: ReadonlySet<string>
+}
+
+/**
+ * Get the context to filter the records of a wallet
+ *
+ * @param categories Every category of the wallet
+ * @param categoryIds Categories the filter names
+ */
+export function recordFilterContext(
+  categories: schema.Category[],
+  categoryIds: string[],
+): RecordFilterContext {
+  return {
+    categoryIds: categorySubtree(categories, categoryIds),
+    transferIds: new Set(
+      categories
+        .filter((category) => category.key === TRANSFERS)
+        .map((category) => category.id),
+    ),
+  }
 }
 
 /**
@@ -473,7 +525,7 @@ export function matchesRecordFilter(
 ): boolean {
   // the same rule as `isTransfer`
   const transfer =
-    record.categoryId === context.transfersId || record.transferId !== null
+    context.transferIds.has(record.categoryId) || record.transferId !== null
   const outside = transfer && record.transferId === null
   if (
     filter.accountIds.length > 0 &&
@@ -504,4 +556,34 @@ export function matchesRecordFilter(
     return !transfer && moneySign(record.value) < 0
   }
   return true
+}
+
+/**
+ * Returns true if a budget matches the kind, category and label filters
+ *
+ * A budget set on the parent of a filtered category, or on no category, doesn't match
+ *
+ * @param categoryIds Filtered categories with their children, from `categorySubtree`. Empty means every category
+ */
+export function matchesBudgetFilter(
+  budget: Pick<BudgetWithRules, 'income' | 'categoryId' | 'labelIds'>,
+  filter: Pick<RecordFilter, 'kind' | 'labelIds'>,
+  categoryIds: ReadonlySet<string>,
+): boolean {
+  if (
+    categoryIds.size > 0 &&
+    (budget.categoryId === null || !categoryIds.has(budget.categoryId))
+  ) {
+    return false
+  }
+  if (
+    filter.labelIds.length > 0 &&
+    !filter.labelIds.some((id) => budget.labelIds.includes(id))
+  ) {
+    return false
+  }
+  return (
+    filter.kind === 'all' ||
+    filter.kind === (budget.income ? 'income' : 'expense')
+  )
 }

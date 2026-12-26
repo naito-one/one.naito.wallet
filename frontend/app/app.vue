@@ -8,6 +8,7 @@ if (import.meta.client) {
   useChangesRefused()
   useClockAhead()
   useServiceWorker()
+  useInAppBrowser()
 }
 
 // the browser's and the installed app's title bar match the page background, mauve-50 and mauve-900

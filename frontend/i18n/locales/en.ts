@@ -535,6 +535,21 @@ export default {
       description:
         "Changes made on this device can't be saved until its date and time are correct.",
     },
+    inAppBrowser: {
+      /**
+       * Title of the toast shown when the web app is opened inside the Instagram, Facebook or Messenger app, which show links in a browser of their own. It stays until the user dismisses it
+       */
+      title: 'Open naito Wallet in your browser',
+      /**
+       * Description of the toast shown when the web app is opened inside the Instagram, Facebook or Messenger app. The menu is the one of that app, usually three dots in a corner of the screen
+       */
+      description:
+        "This page is open inside another app, so what you enter here may be lost and won't show up in your browser. Use the menu in the corner to open it in your browser.",
+      /**
+       * Button of the in-app browser toast that opens this page in the user's browser. Only shown on Android
+       */
+      open: 'Open in browser',
+    },
     walletNotFound: {
       /**
        * Title of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time
@@ -2304,7 +2319,7 @@ export default {
        */
       empty: 'This wallet has no budget.',
       /**
-       * Shown in place of the list when the wallet has budgets but none matches the search
+       * Shown in place of the list when the wallet has budgets but none matches the filter and the search
        */
       noMatch: 'No budget matches.',
       emptyTab: {
@@ -2893,11 +2908,11 @@ export default {
     budgetFormModal: {
       kinds: {
         /**
-         * Tab of the budget form for a budget counting expenses
+         * Tab of the budget form for a budget counting expenses, and option of the budgets page's filter that leaves only those budgets
          */
         expense: 'Expenses',
         /**
-         * Tab of the budget form for a budget counting income
+         * Tab of the budget form for a budget counting income, and option of the budgets page's filter that leaves only those budgets
          */
         income: 'Income',
       },
@@ -3135,11 +3150,11 @@ export default {
        */
       accounts: 'Accounts',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's categories
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's categories
        */
       categories: 'Categories',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's labels
        */
       labels: 'Labels',
       /**

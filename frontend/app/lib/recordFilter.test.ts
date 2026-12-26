@@ -18,11 +18,15 @@ import {
   clearedRecordFilter,
   defaultRecordFilter,
   filterRange,
+  listFilterQuery,
+  matchesBudgetFilter,
   matchesRecordFilter,
   OUTSIDE,
+  parseListFilter,
   parseRecordFilter,
   recordFilterActive,
   recordFilterConditions,
+  recordFilterContext,
   recordFilterQuery,
   recordQueryInputs,
   type RecordFilter,
@@ -44,6 +48,20 @@ const WEEK = spanIndexFromKey('week')!
 const MONTH_FROM = spanIndexFromKey('month-from')!
 const WEEK_FROM = spanIndexFromKey('week-from')!
 const QUARTER_FROM = spanIndexFromKey('quarter-from')!
+
+function category(id: string, key: string | null = null): schema.Category {
+  return {
+    id,
+    walletId: '00000000-0000-4000-8000-000000000001',
+    categoryId: null,
+    name: id,
+    color: '#000000',
+    icon: 'x',
+    key,
+    opTime: new Date(0),
+    deleted: false,
+  }
+}
 
 function record(overrides: Partial<schema.Record> = {}): schema.Record {
   return {
@@ -461,8 +479,91 @@ describe('chooseDates', () => {
   })
 })
 
+describe('the filter of a list without a span', () => {
+  const kinds = ['all', 'income', 'expense'] as const
+
+  it('keeps the tab and the sort of the page when filters are set and cleared', () => {
+    const page = { tab: 'ended', sort: 'spent' }
+    const set = listFilterQuery(
+      page,
+      filter({ kind: 'income', text: 'rent', categoryIds: [CATEGORY] }),
+    )
+    expect(set).toMatchObject({ ...page, kind: 'income', q: 'rent' })
+
+    const cleared = listFilterQuery(set, {
+      ...parseListFilter(set, kinds),
+      ...clearedRecordFilter(),
+    })
+    expect(cleared).toEqual(page)
+  })
+
+  it('shows every kind when the URL names a kind the page has no tab for', () => {
+    expect(parseListFilter({ kind: 'transfer' }, kinds).kind).toBe('all')
+    expect(parseListFilter({ kind: 'expense' }, kinds).kind).toBe('expense')
+  })
+
+  it('ignores the accounts and the span in the URL, since the page has no control to clear them', () => {
+    expect(
+      parseListFilter({ accounts: ACCOUNT, span: 'month', page: '2' }, kinds),
+    ).toEqual(defaultRecordFilter())
+  })
+})
+
+describe('matchesBudgetFilter', () => {
+  const groceries = {
+    income: false,
+    categoryId: CATEGORY,
+    labelIds: [LABEL],
+  }
+  const uncategorised = { income: false, categoryId: null, labelIds: [LABEL] }
+  const everyCategory = new Set<string>()
+
+  it('takes income budgets or expense budgets by the kind of the filter', () => {
+    const salary = { ...groceries, income: true }
+    const income = filter({ kind: 'income' })
+    const expense = filter({ kind: 'expense' })
+
+    expect(matchesBudgetFilter(salary, income, everyCategory)).toBe(true)
+    expect(matchesBudgetFilter(groceries, income, everyCategory)).toBe(false)
+    expect(matchesBudgetFilter(salary, expense, everyCategory)).toBe(false)
+    expect(matchesBudgetFilter(groceries, expense, everyCategory)).toBe(true)
+  })
+
+  it('takes the budgets of a chosen category and its children, but not of its parent or of no category', () => {
+    const parent = category(OTHER_CATEGORY)
+    const child = { ...category(CATEGORY), categoryId: OTHER_CATEGORY }
+    const matches = (
+      budget: typeof uncategorised | typeof groceries,
+      chosen: string,
+    ) =>
+      matchesBudgetFilter(
+        budget,
+        filter({ categoryIds: [chosen] }),
+        recordFilterContext([parent, child], [chosen]).categoryIds,
+      )
+
+    expect(matches(groceries, CATEGORY)).toBe(true)
+    expect(matches(groceries, OTHER_CATEGORY)).toBe(true)
+    expect(
+      matches({ ...groceries, categoryId: OTHER_CATEGORY }, CATEGORY),
+    ).toBe(false)
+    expect(matches(uncategorised, CATEGORY)).toBe(false)
+  })
+
+  it('takes a budget carrying any one of the chosen labels', () => {
+    const either = filter({ labelIds: [LABEL, OTHER_LABEL] })
+    const other = filter({ labelIds: [OTHER_LABEL] })
+
+    expect(matchesBudgetFilter(groceries, either, everyCategory)).toBe(true)
+    expect(matchesBudgetFilter(groceries, other, everyCategory)).toBe(false)
+  })
+})
+
 describe('matchesRecordFilter', () => {
-  const every = { categoryIds: new Set<string>(), transfersId: TRANSFERS }
+  const every = {
+    categoryIds: new Set<string>(),
+    transferIds: new Set([TRANSFERS]),
+  }
   const noLabels = new Set<string>()
 
   it('takes every record when nothing is narrowed', () => {
@@ -488,7 +589,7 @@ describe('matchesRecordFilter', () => {
   it('takes a record of a category in the set', () => {
     const categories = {
       categoryIds: new Set([CATEGORY]),
-      transfersId: TRANSFERS,
+      transferIds: new Set([TRANSFERS]),
     }
 
     expect(
@@ -622,6 +723,26 @@ describe('matchesRecordFilter', () => {
     expect(matchesRecordFilter(record(), transfers, every, noLabels)).toBe(
       false,
     )
+  })
+
+  it('takes the transfers of every category with the transfers key', () => {
+    const second = '00000000-0000-4000-8000-0000000000a4'
+    const context = recordFilterContext(
+      [category(TRANSFERS, 'transfers'), category(second, 'transfers')],
+      [],
+    )
+    const transfers = filter({ kind: 'transfer' })
+
+    for (const categoryId of [TRANSFERS, second]) {
+      expect(
+        matchesRecordFilter(
+          record({ categoryId }),
+          transfers,
+          context,
+          noLabels,
+        ),
+      ).toBe(true)
+    }
   })
 
   it('takes a transfer with the outside when the filter names the Outside account', () => {

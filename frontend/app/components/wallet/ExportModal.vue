@@ -55,6 +55,9 @@ const formatItems = computed(
 
 const format = ref<ExportFormat>('json')
 
+// the wallet the modal shows, kept while the closing modal fades out
+const shown = shallowRef<WalletItem | null>(null)
+
 // shallow, because the rows are never modified
 const contents = shallowRef<Map<ClientSyncTable, Row[]> | null>(null)
 const loading = ref(false)
@@ -67,12 +70,13 @@ const incomplete = ref(false)
  * We download the rest of the wallet first if we can. Otherwise we export what we have and warn the user
  */
 watch(item, async (target) => {
-  contents.value = null
-  incomplete.value = false
   if (!target) {
-    format.value = 'json'
     return
   }
+  shown.value = target
+  format.value = 'json'
+  contents.value = null
+  incomplete.value = false
   loading.value = true
   try {
     const whole =
@@ -131,17 +135,21 @@ async function onExport() {
 }
 </script>
 <template>
-  <UModal v-model:open="open" :title="$t('components.walletExportModal.title')">
+  <UModal
+    v-model:open="open"
+    :title="$t('components.walletExportModal.title')"
+    @after:leave="contents = null"
+  >
     <template #body>
       <UAlert
-        v-if="incomplete && item"
+        v-if="incomplete && shown"
         color="warning"
         variant="soft"
         icon="material-symbols:warning-outline-rounded"
         class="mb-4"
         :description="
           $t('components.walletExportModal.incomplete', {
-            name: item.wallet.name,
+            name: shown.wallet.name,
           })
         "
       />
@@ -182,7 +190,7 @@ async function onExport() {
 
       <i18n-t
         scope="global"
-        v-if="item"
+        v-if="shown"
         :keypath="`components.walletExportModal.elsewhere.${filter ? 'all' : 'filtered'}.base`"
         tag="p"
         class="text-muted mt-4 text-sm"
@@ -191,8 +199,8 @@ async function onExport() {
           <ULink
             :to="
               filter
-                ? { path: '/', query: { export: item.wallet.id } }
-                : `/wallets/${item.wallet.id}/records`
+                ? { path: '/', query: { export: shown.wallet.id } }
+                : `/wallets/${shown.wallet.id}/records`
             "
             class="text-primary underline"
             @click="item = null"

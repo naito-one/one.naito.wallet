@@ -76,6 +76,19 @@ export function recordCategories(
 }
 
 /**
+ * Get the categories that count as income or expenses, such as those a budget can count
+ *
+ * Transfers and adjustments are neither
+ */
+export function cashFlowCategories(
+  categories: schema.Category[],
+): schema.Category[] {
+  return categories.filter(
+    (category) => category.key !== TRANSFERS && category.key !== ADJUSTMENTS,
+  )
+}
+
+/**
  * Get the category to store a record under. Undefined if there is none
  *
  * A transfer ignores the picked category. It keeps its stored category, because a wallet can have several `transfers` categories

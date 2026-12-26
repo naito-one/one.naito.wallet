@@ -32,6 +32,7 @@ import {
   type ReviewedRow,
 } from './review'
 import { analyseSheet, readRows, readSheets, type SourceRow } from './sheet'
+import { cleanText } from './sheet/text'
 
 let database: TestDatabase
 let db: TestDatabase['db']
@@ -699,7 +700,7 @@ describe('importing rows', () => {
   it('files a cash withdrawal as a transfer out of the wallet', async () => {
     await seedWallet()
     const reviewed = await importChecked([
-      row({ description: 'Retrait Bancomat Lausanne Gare', value: '-100.00' }),
+      row({ ...cleanText('Retrait Lausanne Gare'), value: '-100.00' }),
     ])
 
     const transfers = await findKeyedCategory(db, WALLET.id, TRANSFERS)

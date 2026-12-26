@@ -11,11 +11,9 @@ import {
 import type { TextFile } from '~/utils'
 import {
   categoryAncestors,
-  categorySubtree,
   defaultNames,
   shownCategoryName,
   PROTECTED_KEYS,
-  TRANSFERS,
 } from './categories'
 import { FORMAT_NAME, buildWalletExport } from './import/one.naito.wallet'
 import { moneyText, type Money } from './money'
@@ -25,6 +23,7 @@ import {
   filterRange,
   matchesRecordFilter,
   NO_LABELS,
+  recordFilterContext,
   type RecordFilter,
 } from './recordFilter'
 import { rangeDates, SPANS, type Range } from './spans'
@@ -85,10 +84,7 @@ export function selectForExport(
   range: Range,
 ): Map<ClientSyncTable, Row[]> {
   const categories = contentRows(contents, 'categories') as schema.Category[]
-  const context = {
-    categoryIds: categorySubtree(categories, filter.categoryIds),
-    transfersId: categories.find((category) => category.key === TRANSFERS)?.id,
-  }
+  const context = recordFilterContext(categories, filter.categoryIds)
   const recordLabels = labelsByParent(
     contentRows(contents, 'record_labels'),
     'recordId',

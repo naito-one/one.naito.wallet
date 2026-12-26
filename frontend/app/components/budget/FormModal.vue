@@ -13,7 +13,7 @@ import {
   type BudgetMatcher,
   type BudgetWithRules,
 } from '~/lib/budgets'
-import { ADJUSTMENTS, TRANSFERS } from '~/lib/categories'
+import { cashFlowCategories } from '~/lib/categories'
 import { type NewLabel } from '~/lib/labels'
 import { moneyText, readDecimal, toMoney } from '~/lib/money'
 import { plannedZone } from '~/lib/planned'
@@ -67,14 +67,7 @@ type Frequency = 'once' | Recurrence['frequency']
 
 const FREQUENCIES = ['monthly', 'weekly', 'daily', 'yearly', 'once'] as const
 
-/**
- * Categories a budget can count. Transfers and adjustments are neither income nor expenses
- */
-const pickable = computed(() =>
-  props.categories.filter(
-    (category) => category.key !== TRANSFERS && category.key !== ADJUSTMENTS,
-  ),
-)
+const pickable = computed(() => cashFlowCategories(props.categories))
 
 const zone = computed(() =>
   props.budget ? plannedZone(props.budget) : deviceZone(),

@@ -538,6 +538,21 @@ export default {
       description:
         'Изменения на этом устройстве не сохранятся, пока дата и время не будут верными.',
     },
+    inAppBrowser: {
+      /**
+       * Title of the toast shown when the web app is opened inside the Instagram, Facebook or Messenger app, which show links in a browser of their own. It stays until the user dismisses it
+       */
+      title: 'Откройте naito Wallet в браузере',
+      /**
+       * Description of the toast shown when the web app is opened inside the Instagram, Facebook or Messenger app. The menu is the one of that app, usually three dots in a corner of the screen
+       */
+      description:
+        'Страница открыта внутри другого приложения: введённые здесь данные могут пропасть и не появятся в вашем браузере. Откройте её в браузере через меню в углу.',
+      /**
+       * Button of the in-app browser toast that opens this page in the user's browser. Only shown on Android
+       */
+      open: 'Открыть в браузере',
+    },
     walletNotFound: {
       /**
        * Title of the toast shown when the wallet a link names doesn't exist on this device. The user is sent to the wallets overview at the same time

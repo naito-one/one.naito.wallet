@@ -70,8 +70,11 @@ const { t } = useI18n()
 // we update the text once the typing stops, because each update changes the URL and filters the list again
 const search = ref(text.value ?? '')
 
-watch(text, (next) => {
-  search.value = next ?? ''
+// the page trims the text it keeps, so we only replace the box's text when the words differ. A space just typed would disappear otherwise
+watch(text, (next = '') => {
+  if (next !== search.value.trim()) {
+    search.value = next
+  }
 })
 
 // a debounced ref would miss the same text typed again just after the box was emptied, so we debounce the watcher instead

@@ -6,6 +6,18 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 
 ## [Unreleased]
 
+### Added
+
+- Opening the web app inside Instagram, Facebook or Messenger shows a warning to open it in your browser instead, since what you enter there may be lost
+- Budgets and planned payments can be filtered by category and label, and budgets by income or expenses
+
+### Fixed
+
+- Importing a bank file recognises a cash withdrawal written "Retrait", and files it as a transfer out of the wallet
+- The export window keeps showing the number of exported records while it closes
+- The search box of a list keeps the space you type between two words
+- Filtering by income, expenses or transfers recognises every transfer in a wallet with several transfer categories
+
 ## [1.3.0] - 2026-12-25
 
 ### Added

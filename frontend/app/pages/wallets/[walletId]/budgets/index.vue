@@ -8,7 +8,13 @@ import {
   spentRatio,
   type BudgetWithRules,
 } from '~/lib/budgets'
+import { cashFlowCategories, categorySubtree } from '~/lib/categories'
 import { ZERO_MONEY } from '~/lib/money'
+import {
+  clearedRecordFilter,
+  matchesBudgetFilter,
+  recordFilterActive,
+} from '~/lib/recordFilter'
 import { matchesSearch } from '~/utils'
 
 definePageMeta({
@@ -23,7 +29,7 @@ const { t, locale } = useI18n()
 const walletId = computed(() => route.params.walletId as string)
 
 const main = useMainCurrency()
-const { categories, categoriesById, labels, labelsById, queries } =
+const { accounts, categories, categoriesById, labels, labelsById, queries } =
   useWalletData(walletId)
 const {
   budgets,
@@ -80,6 +86,7 @@ const loading = useFirstSync(
   budgetQueries.budgets,
   budgetQueries.labels,
   budgetQueries.amounts,
+  queries.categories,
   queries.labels,
   itemQueries.records,
 )
@@ -96,8 +103,17 @@ const inTab = computed(() =>
   ),
 )
 
-const text = useQueryParam('q', '')
+const KINDS = ['all', 'income', 'expense'] as const
+const { filter, setFilter } = useListFilter(KINDS)
 const sort = useQueryParam('sort', 'name', ['name', 'spent'] as const)
+
+const kindItems = computed(() => [
+  { value: 'all' as const, label: t('general.all') },
+  ...(['income', 'expense'] as const).map((value) => ({
+    value,
+    label: t(`components.budgetFormModal.kinds.${value}`),
+  })),
+])
 
 const sortItems = computed(() => [
   { value: 'name' as const, label: t('general.sorts.name') },
@@ -127,9 +143,22 @@ const rows = computed(() =>
   }),
 )
 
+const filterCategories = computed(() => cashFlowCategories(categories.value))
+
+/**
+ * Filtered categories with their children
+ */
+const filteredIds = computed(() =>
+  categorySubtree(categories.value, filter.value.categoryIds),
+)
+
 const shown = computed(() =>
   rows.value
-    .filter((row) => matchesSearch(text.value, [row.name]))
+    .filter(
+      (row) =>
+        matchesBudgetFilter(row.budget, filter.value, filteredIds.value) &&
+        matchesSearch(filter.value.text, [row.name]),
+    )
     .sort(
       (one, other) =>
         (sort.value === 'name'
@@ -151,7 +180,7 @@ const creating = ref(false)
 
 <template>
   <div
-    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0! pb-20 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
+    class="flex w-full grow flex-col items-center gap-4 p-3 pt-0! pb-24 sm:mx-auto sm:max-w-lg md:max-w-xl md:p-6 lg:max-w-2xl xl:max-w-4xl"
   >
     <h2 class="text-center text-lg font-medium">
       {{ $t('pages.wallets-walletId-budgets.wallets-walletId-budgets') }}
@@ -166,7 +195,7 @@ const creating = ref(false)
       @update:model-value="tab = $event as 'active' | 'ended'"
     />
 
-    <ul v-if="loading && budgets.length === 0" class="w-full">
+    <ul v-if="loading && shown.length === 0" class="w-full">
       <li class="p-2">
         <BudgetSkeleton />
       </li>
@@ -250,5 +279,26 @@ const creating = ref(false)
     />
   </div>
 
-  <FilterBar v-model:text="text" v-model:sort="sort" :sorts="sortItems" />
+  <FilterBar
+    v-model:sort="sort"
+    :kind="filter.kind"
+    :text="filter.text"
+    :kinds="kindItems"
+    :sorts="sortItems"
+    :clearable="recordFilterActive(filter)"
+    @update:kind="setFilter({ kind: $event })"
+    @update:text="setFilter({ text: $event })"
+    @clear="setFilter(clearedRecordFilter())"
+  >
+    <template #drawer>
+      <RecordFilter
+        :accounts="accounts"
+        :categories="filterCategories"
+        :labels="labels"
+        :filter="filter"
+        :controls="['categories', 'labels']"
+        @update="setFilter"
+      />
+    </template>
+  </FilterBar>
 </template>

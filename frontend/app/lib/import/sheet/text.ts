@@ -14,7 +14,7 @@ function startingWith(words: string[], after: string): RegExp {
   return new RegExp(`^(?:${sorted.join('|')})${after}`, 'iu')
 }
 
-// the kind of booking a bank writes before the payee
+// the kind of booking a bank writes before the payee. We keep the words of a cash withdrawal in the payee, because the categoriser needs them to recognise it
 const KIND = startingWith(
   [
     // French
@@ -27,7 +27,6 @@ const KIND = startingWith(
     'virement',
     'bonification',
     'paiement',
-    'retrait',
     'd[ée]bit',
     'cr[ée]dit',
     // German
