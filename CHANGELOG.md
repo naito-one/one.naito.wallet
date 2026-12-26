@@ -6,6 +6,8 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 
 ## [Unreleased]
 
+## [1.3.1] - 2026-12-27
+
 ### Added
 
 - Opening the web app inside Instagram, Facebook or Messenger shows a warning to open it in your browser instead, since what you enter there may be lost
