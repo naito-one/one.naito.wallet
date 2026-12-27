@@ -83,7 +83,8 @@ export default defineNuxtConfig({
   compatibilityDate: '2025-07-15',
   devtools: { enabled: true },
   // the Content-Security-Policy blocks inline scripts, and an import map can only be inline. `modules/externalScripts.ts` moves the other inline scripts into files
-  experimental: { entryImportMap: false },
+  // the prerendered pages load no data, so they need no payload files
+  experimental: { entryImportMap: false, payloadExtraction: false },
 
   runtimeConfig: {
     public: {

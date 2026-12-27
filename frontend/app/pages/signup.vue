@@ -33,10 +33,13 @@ if (session.value) {
 const isDev = useIsDev()
 
 // from an invite link. The invite lets the user sign up while registration is closed, and may force the username
-const invite =
-  typeof route.query.invite === 'string' ? route.query.invite : undefined
-const forcedUsername =
-  typeof route.query.username === 'string' ? route.query.username : undefined
+// this page is prerendered. Nuxt hydrates it without the query, then adds the query, so these have to be computed
+const invite = computed(() =>
+  typeof route.query.invite === 'string' ? route.query.invite : undefined,
+)
+const forcedUsername = computed(() =>
+  typeof route.query.username === 'string' ? route.query.username : undefined,
+)
 
 const passwordSchema = usePasswordSchema()
 
@@ -65,7 +68,7 @@ const schema = computed(() =>
 type Schema = z.output<typeof schema.value>
 
 const state = reactive<Schema>({
-  username: forcedUsername ?? '',
+  username: '',
   password: '',
   confirmPassword: '',
   trusted: false,
@@ -93,7 +96,7 @@ async function onSubmit(event: FormSubmitEvent<Schema>) {
       state.username,
       state.password,
       state.trusted,
-      invite,
+      invite.value,
     )
 
     await navigateTo(await firstPage(freeMonths))
@@ -161,9 +164,12 @@ async function refreshUsername() {
   }
 }
 
-onMounted(() => {
-  if (forcedUsername === undefined) {
+// on mount, the query may still be missing
+onNuxtReady(() => {
+  if (forcedUsername.value === undefined) {
     void refreshUsername()
+  } else {
+    state.username = forcedUsername.value
   }
 })
 </script>
