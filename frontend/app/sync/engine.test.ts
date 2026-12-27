@@ -2977,6 +2977,25 @@ describe('sync engine', () => {
     expect(server.log).toContain('probe')
   })
 
+  it('reconnects at once when a new stream closes before the server sent anything, then backs off if it happens again', async () => {
+    // a backoff longer than the test, so only an immediate retry opens another stream
+    engine = new SyncEngine({
+      ...engineDeps(),
+      retryDelay: Duration.fromObject({ minutes: 1 }).toMillis(),
+    })
+    server.withheld.add(USER)
+    await engine.start(USER)
+    await server.until(() => server.opened(USER).length === 1)
+
+    server.current(USER)!.close()
+    await server.until(() => server.opened(USER).length === 2)
+
+    server.current(USER)!.close()
+    await until(() => engine.status.offline)
+    await engine.idle()
+    expect(server.opened(USER)).toHaveLength(2)
+  })
+
   it('clears every synced row, stashed row, cursor and queued change', async () => {
     server.initial.set(`known_users:${USER}`, [
       await wire(syncTables.known_users, knownPeer()),

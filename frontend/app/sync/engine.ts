@@ -307,7 +307,7 @@ export class SyncEngine {
   /**
    * When each domain's stream may reconnect
    *
-   * After a failure, the backoff grows with `attempts`. Going live keeps it, so a stream the server ends after every reconnection still backs off. It resets once a stream stays open for `STABLE_AFTER`
+   * The backoff grows with `attempts`, except that a first failure where the server sent nothing is retried at once. Going live keeps it, so a stream the server ends after every reconnection still backs off. It resets once a stream stays open for `STABLE_AFTER`
    */
   private retries = new Map<string, { attempts: number; at: number }>()
   /**
@@ -1328,10 +1328,11 @@ export class SyncEngine {
         Date.now() - openedAt > STABLE_AFTER
           ? 0
           : (this.retries.get(domainId)?.attempts ?? 0) + 1
-      const delay = backoff(
-        attempts,
-        this.deps.retryDelay ?? DEFAULT_RETRY_DELAY,
-      )
+      // Encore 1's gateway closes some streams right after opening them, and the next one usually works. fixed in Encore 2.0.3, see https://github.com/cloudflare/pingora/issues/946
+      const retryAtOnce = attempts === 1 && !connection.answered
+      const delay = retryAtOnce
+        ? 0
+        : backoff(attempts, this.deps.retryDelay ?? DEFAULT_RETRY_DELAY)
       this.retries.set(domainId, { attempts, at: Date.now() + delay })
     }
     this.schedule()

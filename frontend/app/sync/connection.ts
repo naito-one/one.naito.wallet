@@ -165,6 +165,10 @@ export class Connection {
    */
   wasLive = false
   /**
+   * True once the server sent anything, even an error
+   */
+  answered = false
+  /**
    * True if closed by `close()`, not by the server or the network
    */
   stopped = false
@@ -250,6 +254,7 @@ export class Connection {
         return
       }
       for await (const received of stream) {
+        this.answered = true
         // covers the whole message, so the connection never looks idle between storing rows and going live
         this.applying = true
         this.deps.onChange()

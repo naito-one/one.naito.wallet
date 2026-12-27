@@ -121,10 +121,16 @@ function toggle(keys: number[], on: boolean) {
 const offered = shallowRef<ReviewedRow | null>(null)
 
 function pick(row: ReviewedRow, id: string | null) {
-  picked.value = new Map(picked.value).set(row.key, {
-    categoryId: id,
-    byHand: true,
-  })
+  // the payments of a recurring payment share its category
+  const together =
+    row.series && recurring.has(row.series)
+      ? rows.filter((one) => one.series === row.series)
+      : [row]
+  const next = new Map(picked.value)
+  for (const { key } of together) {
+    next.set(key, { categoryId: id, byHand: true })
+  }
+  picked.value = next
   offered.value = id ? row : null
 }
 
