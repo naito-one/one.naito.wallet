@@ -46,7 +46,7 @@ export default defineNuxtPlugin(() => {
   // once the trial without an account ends, the store apps need one
   router.beforeEach(async (to) => {
     if (loggedOut.value) {
-      if (!offlineAllowed() && to.path !== '/login' && to.path !== '/signup') {
+      if (!offlineAllowed() && to.name !== 'login' && to.name !== 'signup') {
         return { path: '/login', query: { redirect: to.fullPath } }
       }
       return

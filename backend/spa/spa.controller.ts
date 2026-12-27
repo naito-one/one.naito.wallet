@@ -53,6 +53,7 @@ const appleAppSiteAssociation = JSON.stringify({
         components: [
           { '/': '/greeting' },
           { '/': '/signup' },
+          { '/': '/signup/' },
           { '/': '/subscription/' },
         ],
       },

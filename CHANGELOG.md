@@ -19,6 +19,7 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 - The export window keeps showing the number of exported records while it closes
 - The search box of a list keeps the space you type between two words
 - Filtering by income, expenses or transfers recognises every transfer in a wallet with several transfer categories
+- Reloading the login or signup page while your session is locked shows the page, without the unlock window over it
 
 ## [1.3.0] - 2026-12-25
 

@@ -2,22 +2,21 @@
 import z from 'zod'
 import { lockedSession, unlock, unlockingFromDevice } from '~/lib/session'
 import { runAfterRedraw } from '~/utils'
-const localePath = useLocalePath()
 const route = useRoute()
 const failed = useErrorToast()
 const { onLogout } = useLogout()
 const { t } = useI18n()
 
 /**
- * Routes on which we don't show the unlock modal
+ * Names of the routes on which we don't show the unlock modal
  */
-const ignoredRoutes = [localePath('/login'), localePath('/signup')]
+const ignoredRoutes = ['login', 'signup']
 
 const showUnlock = computed(
   () =>
     lockedSession.value !== null &&
     !unlockingFromDevice.value &&
-    !ignoredRoutes.includes(route.path),
+    !ignoredRoutes.includes(String(route.name)),
 )
 
 const passwordInput = useTemplateRef('passwordInput')

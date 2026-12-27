@@ -33,6 +33,7 @@
                 <data android:host="${appHost}" />
                 <data android:path="/greeting" />
                 <data android:path="/signup" />
+                <data android:path="/signup/" />
                 <data android:path="/subscription/" />
             </intent-filter>
         </activity>
