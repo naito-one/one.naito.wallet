@@ -78,7 +78,7 @@ Repository secrets, under Settings → Secrets and variables → Actions. `GITHU
   docker run --rm -it -v "$PWD:/out" eclipse-temurin:21 keytool -genkeypair -v -keystore /out/upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000
   ```
 
-  A new upload key has to be registered in the Play Console under Test and release → App integrity before Play accepts builds signed with it, and phones holding the OSS APK have to uninstall it once. Its fingerprint also goes in `frontend/public/.well-known/assetlinks.json`.
+  A new upload key has to be registered in the Play Console under Test and release → App integrity before Play accepts builds signed with it, and phones holding the OSS APK have to uninstall it once. Its fingerprint also goes in `frontend/public/.well-known/assetlinks.json` and in the documentation, under [Checking the APK](https://naito.one/wallet/docs/security-and-privacy#checking-the-apk).
 
 - **`PLAY_SERVICE_ACCOUNT_JSON`** is a JSON key of a Google Cloud service account that can release to the internal testing and production tracks in the Play Console. `build-android.yml` uses it to upload `dev` and `prod` builds, and skips the upload while it is missing. Create a key the same way as `PlayServiceAccount`.
 

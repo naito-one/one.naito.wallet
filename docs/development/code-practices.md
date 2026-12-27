@@ -20,6 +20,10 @@ The rules code follows in every workspace. Tests have [rules of their own](test-
 - **The home, login and signup pages also run in Node, at build time.** `routeRules` in `nuxt.config.ts` prerenders them, so their code, their layout's and `app.vue`'s must not touch the browser, PGlite or the sync engine while rendering: put such code behind `import.meta.client`, or the component behind `<ClientOnly>`. A form on these pages keeps its submit button disabled until mounted, because the browser would otherwise submit it to the server, password included.
 - **No inline scripts, `eval` or other origins.** The Content-Security-Policy in `backend/lib/headers.ts` blocks them, and it only applies when Encore serves the generated frontend, so `pnpm dev` never shows the violation. `frontend/modules/externalScripts.ts` moves the inline scripts Nuxt writes into generated pages into files, but a script added at runtime, such as through `useHead`, stays blocked.
 
+## GitHub workflows
+
+- **Pin every action to a commit.** Whoever controls an action's repository can move its tags, and an action can read the secrets of the job it runs in. Write the commit, then the version as a comment: `uses: actions/checkout@d23441a… # v6.1.0`. `gh api repos/actions/checkout/commits/v6.1.0 --jq .sha` gives the commit of a version.
+
 ## Backend services
 
 One directory per resource, named in the plural like its path: `wallets/` serves `/api/wallets`. `wallets/` is the reference.

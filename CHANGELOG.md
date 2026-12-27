@@ -11,6 +11,7 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 - Part of a record can be moved to another category from its edit form, such as the household items of a supermarket payment. The part becomes a record of its own when you save
 - Importing a bank file can use the payee names of your wallet, such as "Migros" for "MIGROS 4471"
 - The amount of a record, and the amount you move to another category, can be a calculation, such as 4.5+12 or 12/3, with the result shown next to it
+- You can check that the Android APK from GitHub was built from our public source code, as [Checking the APK](https://naito.one/wallet/docs/security-and-privacy#checking-the-apk) explains
 
 ### Changed
 

@@ -19,18 +19,16 @@ jobs:
       contents: read
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v6
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
 
       - name: Download Encore CLI script
-        uses: sozo-design/curl@v1.0.2
-        with:
-          args: --output install.sh -L https://encore.dev/install.sh
+        run: curl -fsSL https://encore.dev/install.sh --output install.sh
 
       - name: Install Encore CLI
         run: bash install.sh ${{ env.ENCORE_CLI_VER }}
 
       - name: Setup Node.js
-        uses: actions/setup-node@v6
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version: ^26.12.1
 

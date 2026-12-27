@@ -448,6 +448,12 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 ---
 
+### Release signatures
+
+**Sigsum instead of GitHub's attestations.** They prove different things. A Sigsum signature shows that a maintainer approved a file, an attestation shows which commit and workflow built it. WEBCAT will use Sigsum and the attestations stay.
+
+**cosign, a checksum file or an SBOM next to each release.** The attestation already covers the file's hash and origin, and nobody has asked for a list of dependencies.
+
 ### Observability
 
 **Encore's own logs, or any log line per request.** Encore writes a line per request with the id of the account that made it, so the servers run with `ENCORE_LOG=off` and `ENCORE_NOLOG`, and `backend/lib/log.ts` writes only errors and a few events, with every id scrubbed. The cost is that one user's failed request can't be looked up afterwards: it has to be reproduced, or found through the failure counts.
