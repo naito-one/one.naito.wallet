@@ -23,6 +23,10 @@ export interface TemplateMapping extends ReadSettings {
   sheet: string
   autoCategorise: boolean
   /**
+   * False when the user kept the payees as the file writes them. Undefined reads as true
+   */
+  walletPayees?: boolean
+  /**
    * False when the user left out every recurring payment we found. Undefined reads as true
    */
   findRecurring?: boolean

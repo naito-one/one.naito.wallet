@@ -133,6 +133,7 @@ async function review(
   rows: SourceRow[],
   options: {
     autoCategorise?: boolean
+    walletPayees?: boolean
     decisions?: Partial<Decisions>
     rates?: Map<string, string>
   } = {},
@@ -148,6 +149,7 @@ async function review(
     rows,
     decisions,
     autoCategorise: options.autoCategorise ?? true,
+    walletPayees: options.walletPayees ?? true,
     rates: options.rates,
   })
 }
@@ -959,6 +961,130 @@ describe('importing rows', () => {
   })
 })
 
+describe('payees with a store number', () => {
+  const BOOKS = category('Life, entertainement/Books, audio, subscriptions')
+
+  /**
+   * Store a record of each payee, all under Books
+   */
+  async function addPayees(...payees: string[]) {
+    const accountId = await addAccount('Compte privé')
+    for (const [i, payee] of payees.entries()) {
+      await db.transaction((tx) =>
+        insertRecord(tx, {
+          accountId,
+          categoryId: BOOKS,
+          labelIds: [],
+          value: '-5.00',
+          payee,
+          description: null,
+          datetime: new Date(2026, 8, i + 1),
+        }),
+      )
+    }
+  }
+
+  const payees = (rows: ReviewedRow[]) =>
+    rows.map((one) => one.records[0]!.payee)
+
+  it.each([
+    ['Migros', 'MIGROS 4471'],
+    ['Migros 12', 'MIGROS 12 4471'],
+    ['Amazon', 'AMAZON 2K4AB81'],
+  ])('books %s and %s as one payee', async (stored, imported) => {
+    await seedWallet()
+    await addPayees(stored)
+
+    const reviewed = await review([row({ payee: imported })])
+
+    expect(reviewed.rows[0]!.categoryId).toBe(BOOKS)
+    expect(payees(reviewed.rows)).toEqual([stored])
+  })
+
+  it.each([
+    ['Studio 54', 'Studio 55'],
+    ['1001 Pizza', '2002 Pizza'],
+    ['Les 3Suisses', 'Les Halles'],
+    ['Migros', 'Migros Bank'],
+  ])('keeps %s and %s apart', async (stored, imported) => {
+    await seedWallet()
+    await addPayees(stored)
+
+    const reviewed = await review([row({ payee: imported })])
+
+    expect(reviewed.rows[0]!.categoryId).not.toBe(BOOKS)
+    expect(payees(reviewed.rows)).toEqual([imported])
+  })
+
+  it('takes the spelling the wallet uses most among those without a number', async () => {
+    await seedWallet()
+    await addPayees(
+      'MIGROS 4471',
+      'MIGROS 4471',
+      'MIGROS 4471',
+      'migros',
+      'Migros',
+      'Migros',
+    )
+
+    const reviewed = await review([row({ payee: 'MIGROS 2203' })])
+
+    expect(payees(reviewed.rows)).toEqual(['Migros'])
+    expect(reviewed.rows[0]!.shown.payee).toBe('Migros')
+  })
+
+  it('keeps the name of the file when the wallet only knows the payee with a number', async () => {
+    await seedWallet()
+    await addPayees('MIGROS 4471')
+
+    const reviewed = await review([row({ payee: 'MIGROS 2203' })])
+
+    expect(payees(reviewed.rows)).toEqual(['MIGROS 2203'])
+  })
+
+  it('keeps the names of the file when the option is off', async () => {
+    await seedWallet()
+    await addPayees('Migros')
+
+    const reviewed = await review([row({ payee: 'MIGROS 4471' })], {
+      walletPayees: false,
+    })
+
+    expect(payees(reviewed.rows)).toEqual(['MIGROS 4471'])
+  })
+
+  it('marks a row as already imported whether or not it took the name of the wallet', async () => {
+    await seedWallet()
+    await addPayees('Migros')
+    const rows = [row({ payee: 'MIGROS 4471' })]
+    await importChecked(rows)
+
+    const renamed = await review(rows)
+    const kept = await review(rows, { walletPayees: false })
+
+    expect(statuses([...renamed.rows, ...kept.rows])).toEqual([
+      'imported',
+      'imported',
+    ])
+  })
+
+  it('finds a record entered with the name of the file by its content', async () => {
+    await seedWallet()
+    await addPayees('Migros', 'Migros', 'MIGROS 4471')
+
+    const reviewed = await review([
+      row({
+        payee: 'MIGROS 4471',
+        description: null,
+        value: '-5.00',
+        datetime: new Date(2026, 8, 3),
+      }),
+    ])
+
+    expect(statuses(reviewed.rows)).toEqual(['imported'])
+  })
+})
+
 describe('rows paying a planned payment', () => {
   // monthly on the 3rd, from October 2026
   async function addPlanned(
@@ -1438,6 +1564,19 @@ describe('recurring payments', () => {
       ),
     ])
     expect(await waiting(planned!, monthsAgo(1))).toEqual([])
+  })
+
+  it('finds the monthly payments of one payee at different stores', async () => {
+    await seedWallet()
+
+    const reviewed = await review(
+      [3, 2, 1].map((n) => ({
+        ...netflix(monthsAgo(n)),
+        payee: `FITNESS PARK ${4470 + n}`,
+      })),
+    )
+
+    expect(reviewed.series).toHaveLength(1)
   })
 
   it('follows the day of the latest payment when an earlier one came a few days off', async () => {

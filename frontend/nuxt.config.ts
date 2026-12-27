@@ -316,6 +316,7 @@ export default defineNuxtConfig({
         'material-symbols:volunteer-activism-outline-rounded',
         'material-symbols:group-add-outline-rounded',
         'material-symbols:call-split-rounded',
+        'material-symbols:drive-file-move-outline-rounded',
         'material-symbols:event-upcoming-outline-rounded',
         'material-symbols:contactless-outline-rounded',
         'material-symbols:webhook-rounded',

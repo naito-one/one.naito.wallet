@@ -262,7 +262,7 @@ export default {
      */
     recordsAndPlanned: '{records}和{planned}',
     /**
-     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation. When {to} is {from} without its store number, the entries with other store numbers count too
      */
     renameSamePayee: '是否也将其他 {count} 个条目中的“{from}”改为“{to}”？',
     /**
@@ -626,6 +626,10 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: '取消',
+    /**
+     * Label of the button that drops something for good without saving it: the changes of a form, an import, or an Apple Pay payment
+     */
+    discard: '放弃',
     /**
      * Warning shown before taking over a key rotation another device started and never finished, in the take over modal and in the password change confirmation
      *
@@ -2276,7 +2280,7 @@ export default {
        */
       empty: '此钱包没有预算。',
       /**
-       * Shown in place of the list when the wallet has budgets but none matches the search
+       * Shown in place of the list when the wallet has budgets but none matches the filter and the search
        */
       noMatch: '没有匹配的预算。',
       emptyTab: {
@@ -2853,11 +2857,11 @@ export default {
     budgetFormModal: {
       kinds: {
         /**
-         * Tab of the budget form for a budget counting expenses
+         * Tab of the budget form for a budget counting expenses, and option of the budgets page's filter that leaves only those budgets
          */
         expense: '支出',
         /**
-         * Tab of the budget form for a budget counting income
+         * Tab of the budget form for a budget counting income, and option of the budgets page's filter that leaves only those budgets
          */
         income: '收入',
       },
@@ -3083,10 +3087,6 @@ export default {
        * Button keeping the Apple Pay payment, to offer it again the next time the app opens
        */
       later: '稍后',
-      /**
-       * Button dropping the Apple Pay payment for good
-       */
-      discard: '放弃',
     },
     recordFilter: {
       /**
@@ -3094,11 +3094,11 @@ export default {
        */
       accounts: '账户',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's categories
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's categories
        */
       categories: '分类',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's labels
        */
       labels: '标签',
       /**
@@ -3287,6 +3287,60 @@ export default {
        * Title of the error notification shown when the planned payment could not be deleted
        */
       deletePlannedFailed: '无法删除计划付款',
+      /**
+       * Tooltip of the disabled button moving part of a record to another category, when the record is a transfer or on a debt, or when it has no amount left to move
+       */
+      movePartBlocked: '没有可移动的金额',
+      /**
+       * Title of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardTitle: '不保存就关闭？',
+      /**
+       * Body of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardWarning:
+        '您已将此记录的一部分移至其他分类，它的金额因此减少了。如果不保存就关闭，这次移动将丢失，记录会保持原来的金额。',
+      /**
+       * Button of the confirmation that closes it and returns to the record form
+       */
+      keepEditing: '继续编辑',
+    },
+    recordMovePartModal: {
+      /**
+       * Hint of the amount to move: the field also takes a calculation with + - * and /, and shows its result. Keep the example as it is
+       */
+      calculate: '可以输入算式，例如 4.5+12',
+      /**
+       * Title of the modal moving part of the amount of a record to another category, and label of the button opening it
+       */
+      title: '将部分移至其他分类',
+      /**
+       * Description of the modal moving part of the amount of a record to another category
+       */
+      description:
+        '保存后，这部分会成为一条单独的记录，日期、账户和收款方保持相同。',
+      /**
+       * Under the amount field, while it holds no amount that can move. {amount} is the amount the moved part has to stay below
+       */
+      limit: '须小于 {amount}',
+      /**
+       * Under the amount field. {amount} is what stays on the record once the part has moved
+       */
+      rest: '此记录保留 {amount}',
+      /**
+       * Button moving the part to the category
+       */
+      move: '移动',
+      tip: {
+        /**
+         * Title of the tip shown the first time the user opens the modal
+         */
+        title: '移动还是分摊？',
+        /**
+         * Text of the tip, telling moving a part apart from sharing a payment with other people. {split} is the label of the record form's button for the latter, `recordShares.add`
+         */
+        body: '当此记录的一部分应归入其他分类时，请使用移动，例如一起购买的袜子和食品杂货。如果这笔支出是与他人分担的，请关闭此窗口，改用记录中的“{split}”。',
+      },
     },
     recordFormKinds: {
       /**
@@ -3803,10 +3857,6 @@ export default {
        * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
        */
       record: '记录',
-      /**
-       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
-       */
-      discard: '放弃',
       /**
        * Title of the confirmation before dropping one Apple Pay payment of the list
        */
@@ -4341,6 +4391,10 @@ export default {
        */
       autoCategorise: '自动选择分类',
       /**
+       * Label of the switch that replaces the payee of each row by the name the wallet already uses for it, such as "Migros" for "MIGROS 4471"
+       */
+      walletPayees: '使用您钱包中的收款方名称',
+      /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
       needsColumns: '请选择日期所在列和金额所在列。',
@@ -4384,10 +4438,6 @@ export default {
        * Button of the confirmation that closes it and returns to the import modal
        */
       keepImporting: '继续导入',
-      /**
-       * Button of the confirmation that closes the import modal without importing
-       */
-      discard: '放弃',
       /**
        * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Warnings and Skipped are the names of tabs
        */

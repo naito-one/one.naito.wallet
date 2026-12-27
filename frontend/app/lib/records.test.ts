@@ -1299,6 +1299,40 @@ describe('renaming a payee everywhere', () => {
     expect(await payeeOf(described)).toBeNull()
   })
 
+  it('renames the records of the old name whatever their store number', async () => {
+    const source = await add({ payee: 'MIGROS 4471' })
+    const elsewhere = await add({ payee: 'MIGROS 2203' })
+    const longer = await add({ payee: 'MIGROS BANK 2203' })
+
+    const renamed = await rename(source, 'MIGROS 4471', 'Migros')
+
+    expect(renamed).toBe(1)
+    expect(await payeeOf(elsewhere)).toBe('Migros')
+    expect(await payeeOf(longer)).toBe('MIGROS BANK 2203')
+  })
+
+  it('leaves the other stores alone when the new name is more than the old one without its number', async () => {
+    const source = await add({ payee: 'MIGROS 4471' })
+    const same = await add({ payee: 'Migros 4471' })
+    const elsewhere = await add({ payee: 'MIGROS 2203' })
+
+    const renamed = await rename(source, 'MIGROS 4471', 'Migros Bern')
+
+    expect(renamed).toBe(1)
+    expect(await payeeOf(same)).toBe('Migros Bern')
+    expect(await payeeOf(elsewhere)).toBe('MIGROS 2203')
+  })
+
+  it('tells debts apart by the number in their name', async () => {
+    const source = await add({ payee: 'Flat 101' })
+    const other = await debt('Flat 102')
+
+    const renamed = await rename(source, 'Flat 101', 'Flat')
+
+    expect(renamed).toBe(0)
+    expect(await debtPayeeOf(other)).toBe('Flat 102')
+  })
+
   it('renames planned payments of the old name, transfers included', async () => {
     const source = await add({ payee: 'Netflx' })
     const same = await plan('NETFLX')
@@ -1352,6 +1386,7 @@ describe('renaming a payee everywhere', () => {
 
   it('counts only the entries whose spelling changes', async () => {
     const source = await add({ payee: 'migros' })
+    const store = await add({ payee: 'MIGROS 4471' })
     const variant = await add({ payee: 'MIGROS' })
     const spelled = await add({ payee: 'Migros' })
 
@@ -1360,6 +1395,7 @@ describe('renaming a payee everywhere', () => {
     expect(renamed).toBe(1)
     expect(await payeeOf(variant)).toBe('Migros')
     expect(await payeeOf(spelled)).toBe('Migros')
+    expect(await payeeOf(store)).toBe('MIGROS 4471')
   })
 
   it('leaves deleted records and other wallets alone', async () => {

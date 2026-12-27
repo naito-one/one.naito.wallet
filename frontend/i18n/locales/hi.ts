@@ -270,7 +270,7 @@ export default {
      */
     recordsAndPlanned: '{records} और {planned}',
     /**
-     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation. When {to} is {from} without its store number, the entries with other store numbers count too
      */
     renameSamePayee:
       'क्या दूसरी प्रविष्टि में भी "{from}" का नाम बदलकर "{to}" करें? | क्या बाकी {count} प्रविष्टियों में भी "{from}" का नाम बदलकर "{to}" करें?',
@@ -644,6 +644,10 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'रद्द करें',
+    /**
+     * Label of the button that drops something for good without saving it: the changes of a form, an import, or an Apple Pay payment
+     */
+    discard: 'छोड़ दें',
     /**
      * Warning shown before taking over a key rotation another device started and never finished, in the take over modal and in the password change confirmation
      *
@@ -2314,7 +2318,7 @@ export default {
        */
       empty: 'इस वॉलेट में कोई बजट नहीं है।',
       /**
-       * Shown in place of the list when the wallet has budgets but none matches the search
+       * Shown in place of the list when the wallet has budgets but none matches the filter and the search
        */
       noMatch: 'कोई बजट मेल नहीं खाता।',
       emptyTab: {
@@ -2901,11 +2905,11 @@ export default {
     budgetFormModal: {
       kinds: {
         /**
-         * Tab of the budget form for a budget counting expenses
+         * Tab of the budget form for a budget counting expenses, and option of the budgets page's filter that leaves only those budgets
          */
         expense: 'खर्च',
         /**
-         * Tab of the budget form for a budget counting income
+         * Tab of the budget form for a budget counting income, and option of the budgets page's filter that leaves only those budgets
          */
         income: 'आय',
       },
@@ -3133,10 +3137,6 @@ export default {
        * Button keeping the Apple Pay payment, to offer it again the next time the app opens
        */
       later: 'बाद में',
-      /**
-       * Button dropping the Apple Pay payment for good
-       */
-      discard: 'छोड़ दें',
     },
     recordFilter: {
       /**
@@ -3144,11 +3144,11 @@ export default {
        */
       accounts: 'खाते',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's categories
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's categories
        */
       categories: 'श्रेणियाँ',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's labels
        */
       labels: 'लेबल',
       /**
@@ -3337,6 +3337,60 @@ export default {
        * Title of the error notification shown when the planned payment could not be deleted
        */
       deletePlannedFailed: 'नियोजित भुगतान हटाया नहीं जा सका',
+      /**
+       * Tooltip of the disabled button moving part of a record to another category, when the record is a transfer or on a debt, or when it has no amount left to move
+       */
+      movePartBlocked: 'कुछ भी नहीं ले जाया जा सकता',
+      /**
+       * Title of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardTitle: 'बिना सहेजे बंद करें?',
+      /**
+       * Body of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardWarning:
+        'आपने इस रिकॉर्ड का एक हिस्सा दूसरी श्रेणी में डाला है, जिससे इसकी राशि घट गई है। बिना सहेजे बंद करने पर यह बदलाव खो जाएगा और रिकॉर्ड की मूल राशि बनी रहेगी।',
+      /**
+       * Button of the confirmation that closes it and returns to the record form
+       */
+      keepEditing: 'संपादन जारी रखें',
+    },
+    recordMovePartModal: {
+      /**
+       * Hint of the amount to move: the field also takes a calculation with + - * and /, and shows its result. Keep the example as it is
+       */
+      calculate: 'आप हिसाब भी कर सकते हैं, जैसे 4.5+12',
+      /**
+       * Title of the modal moving part of the amount of a record to another category, and label of the button opening it
+       */
+      title: 'हिस्सा दूसरी श्रेणी में ले जाएँ',
+      /**
+       * Description of the modal moving part of the amount of a record to another category
+       */
+      description:
+        'सहेजने पर यह हिस्सा उसी तारीख़, खाते और प्राप्तकर्ता के साथ एक अलग रिकॉर्ड बन जाता है।',
+      /**
+       * Under the amount field, while it holds no amount that can move. {amount} is the amount the moved part has to stay below
+       */
+      limit: '{amount} से कम',
+      /**
+       * Under the amount field. {amount} is what stays on the record once the part has moved
+       */
+      rest: 'इस रिकॉर्ड में {amount} रहेंगे',
+      /**
+       * Button moving the part to the category
+       */
+      move: 'ले जाएँ',
+      tip: {
+        /**
+         * Title of the tip shown the first time the user opens the modal
+         */
+        title: 'ले जाएँ या बाँटें?',
+        /**
+         * Text of the tip, telling moving a part apart from sharing a payment with other people. {split} is the label of the record form's button for the latter, `recordShares.add`
+         */
+        body: 'जब इस रिकॉर्ड का कुछ हिस्सा किसी और श्रेणी में होना चाहिए, जैसे साथ खरीदे गए मोज़े और किराना, तो उसे ले जाएँ। अगर खर्च किसी के साथ साझा है, तो इसे बंद करें और रिकॉर्ड में "{split}" इस्तेमाल करें।',
+      },
     },
     recordFormKinds: {
       /**
@@ -3860,10 +3914,6 @@ export default {
        * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
        */
       record: 'रिकॉर्ड करें',
-      /**
-       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
-       */
-      discard: 'छोड़ दें',
       /**
        * Title of the confirmation before dropping one Apple Pay payment of the list
        */
@@ -4410,6 +4460,10 @@ export default {
        */
       autoCategorise: 'श्रेणियाँ अपने आप चुनें',
       /**
+       * Label of the switch that replaces the payee of each row by the name the wallet already uses for it, such as "Migros" for "MIGROS 4471"
+       */
+      walletPayees: 'अपने वॉलेट के प्राप्तकर्ता नाम इस्तेमाल करें',
+      /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
       needsColumns: 'तारीख़ वाला एक कॉलम और राशि वाला एक कॉलम चुनें।',
@@ -4454,10 +4508,6 @@ export default {
        * Button of the confirmation that closes it and returns to the import modal
        */
       keepImporting: 'इम्पोर्ट जारी रखें',
-      /**
-       * Button of the confirmation that closes the import modal without importing
-       */
-      discard: 'छोड़ दें',
       /**
        * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Warnings and Skipped are the names of tabs
        */

@@ -4,12 +4,14 @@ import {
   moneySign,
   moneyText,
   negateMoney,
+  readAmount,
   readDecimal,
   toMoney,
 } from '~/lib/money'
 import type { RecordShare } from '~/lib/records'
 import { isPositive } from '~/utils'
 import type { NewShareDebt, ShareRow } from '~/components/record/Shares.vue'
+import { unsigned } from './movedParts'
 import type { FormState, RecordFormProps, Refinement } from './state'
 import type { FormAccounts } from './useAccounts'
 import type { FormAmounts } from './useAmounts'
@@ -121,7 +123,7 @@ export function useShares(
    * My part of the entry, the amount stored on it once the shares are taken out. Null while an amount can't be read
    */
   const part = computed(() => {
-    if (shares.value === null || readDecimal(state.amount || '0') === null) {
+    if (shares.value === null || readAmount(state.amount || '0') === null) {
       return null
     }
     return myPart(
@@ -140,9 +142,9 @@ export function useShares(
       others.length === 0 &&
       !row.owesMe &&
       !row.amount &&
-      state.amount
+      amounts.readable
     ) {
-      row.amount = state.amount
+      row.amount = moneyText(unsigned(amounts.value))
     }
   }
 

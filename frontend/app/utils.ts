@@ -68,10 +68,15 @@ export async function runAfterRedraw() {
 }
 
 /**
- * `content` prop for a `UModal` or `UPopover`. Stops it from focusing its first field when it opens. On mobile, a focused field opens the keyboard and shifts the layout
+ * `content` prop for a `UModal` or `UPopover`. Focuses the overlay itself when it opens, instead of its first field. On mobile, a focused field opens the keyboard and shifts the layout
  */
 export const noOpenAutoFocus = {
-  onOpenAutoFocus: (event: Event) => event.preventDefault(),
+  onOpenAutoFocus: (event: Event) => {
+    event.preventDefault()
+    // a modal hides the page from screen readers, so the focus can't stay on the button that opened it
+    const overlay = event.target as HTMLElement
+    overlay.focus({ preventScroll: true })
+  },
 }
 
 /**

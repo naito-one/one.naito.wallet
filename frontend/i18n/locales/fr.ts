@@ -273,7 +273,7 @@ export default {
      */
     recordsAndPlanned: '{records} et {planned}',
     /**
-     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation. When {to} is {from} without its store number, the entries with other store numbers count too
      */
     renameSamePayee:
       'Renommer aussi "{from}" en "{to}" dans l\'autre entrée ? | Renommer aussi "{from}" en "{to}" dans les {count} autres entrées ?',
@@ -649,6 +649,10 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Annuler',
+    /**
+     * Label of the button that drops something for good without saving it: the changes of a form, an import, or an Apple Pay payment
+     */
+    discard: 'Abandonner',
     /**
      * Warning shown before taking over a key rotation another device started and never finished, in the take over modal and in the password change confirmation
      *
@@ -2323,7 +2327,7 @@ export default {
        */
       empty: "Ce portefeuille n'a aucun budget.",
       /**
-       * Shown in place of the list when the wallet has budgets but none matches the search
+       * Shown in place of the list when the wallet has budgets but none matches the filter and the search
        */
       noMatch: 'Aucun budget ne correspond.',
       emptyTab: {
@@ -2916,11 +2920,11 @@ export default {
     budgetFormModal: {
       kinds: {
         /**
-         * Tab of the budget form for a budget counting expenses
+         * Tab of the budget form for a budget counting expenses, and option of the budgets page's filter that leaves only those budgets
          */
         expense: 'Dépenses',
         /**
-         * Tab of the budget form for a budget counting income
+         * Tab of the budget form for a budget counting income, and option of the budgets page's filter that leaves only those budgets
          */
         income: 'Revenus',
       },
@@ -3149,10 +3153,6 @@ export default {
        * Button keeping the Apple Pay payment, to offer it again the next time the app opens
        */
       later: 'Plus tard',
-      /**
-       * Button dropping the Apple Pay payment for good
-       */
-      discard: 'Abandonner',
     },
     recordFilter: {
       /**
@@ -3160,11 +3160,11 @@ export default {
        */
       accounts: 'Comptes',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's categories
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's categories
        */
       categories: 'Catégories',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's labels
        */
       labels: 'Étiquettes',
       /**
@@ -3355,6 +3355,60 @@ export default {
        * Title of the error notification shown when the planned payment could not be deleted
        */
       deletePlannedFailed: 'Impossible de supprimer le paiement planifié',
+      /**
+       * Tooltip of the disabled button moving part of a record to another category, when the record is a transfer or on a debt, or when it has no amount left to move
+       */
+      movePartBlocked: 'Rien ne peut être déplacé',
+      /**
+       * Title of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardTitle: 'Fermer sans enregistrer ?',
+      /**
+       * Body of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardWarning:
+        "Vous avez déplacé une partie de cette opération vers une autre catégorie, ce qui a réduit son montant. Si vous fermez sans enregistrer, le déplacement est perdu et l'opération garde son montant d'origine.",
+      /**
+       * Button of the confirmation that closes it and returns to the record form
+       */
+      keepEditing: 'Continuer à modifier',
+    },
+    recordMovePartModal: {
+      /**
+       * Hint of the amount to move: the field also takes a calculation with + - * and /, and shows its result. Keep the example as it is
+       */
+      calculate: 'Vous pouvez calculer, par exemple 4.5+12',
+      /**
+       * Title of the modal moving part of the amount of a record to another category, and label of the button opening it
+       */
+      title: 'Déplacer une partie vers une autre catégorie',
+      /**
+       * Description of the modal moving part of the amount of a record to another category
+       */
+      description:
+        "La partie devient une opération à part à l'enregistrement, avec les mêmes date, compte et créancier.",
+      /**
+       * Under the amount field, while it holds no amount that can move. {amount} is the amount the moved part has to stay below
+       */
+      limit: 'Moins de {amount}',
+      /**
+       * Under the amount field. {amount} is what stays on the record once the part has moved
+       */
+      rest: 'Il reste {amount} sur cette opération',
+      /**
+       * Button moving the part to the category
+       */
+      move: 'Déplacer',
+      tip: {
+        /**
+         * Title of the tip shown the first time the user opens the modal
+         */
+        title: 'Déplacer ou partager ?',
+        /**
+         * Text of the tip, telling moving a part apart from sharing a payment with other people. {split} is the label of the record form's button for the latter, `recordShares.add`
+         */
+        body: "Déplacez quand une partie de cette opération relève d'une autre catégorie, comme des chaussettes et des courses achetées ensemble. Si la dépense est plutôt partagée avec quelqu'un, fermez ceci et utilisez \"{split}\" dans l'opération.",
+      },
     },
     recordFormKinds: {
       /**
@@ -3881,10 +3935,6 @@ export default {
        * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
        */
       record: 'Enregistrer',
-      /**
-       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
-       */
-      discard: 'Abandonner',
       /**
        * Title of the confirmation before dropping one Apple Pay payment of the list
        */
@@ -4436,6 +4486,10 @@ export default {
        */
       autoCategorise: 'Choisir les catégories automatiquement',
       /**
+       * Label of the switch that replaces the payee of each row by the name the wallet already uses for it, such as "Migros" for "MIGROS 4471"
+       */
+      walletPayees: 'Utiliser les créanciers de votre portefeuille',
+      /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
       needsColumns:
@@ -4481,10 +4535,6 @@ export default {
        * Button of the confirmation that closes it and returns to the import modal
        */
       keepImporting: "Continuer l'import",
-      /**
-       * Button of the confirmation that closes the import modal without importing
-       */
-      discard: 'Abandonner',
       /**
        * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Warnings and Skipped are the names of tabs
        */

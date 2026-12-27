@@ -35,7 +35,12 @@ import {
 } from '../recurrence'
 import { buildConflictUpdateColumns } from '../shared'
 import { derivedId, newIdKey } from '../uuid'
-import { createCategoriser, payeeKey, type Categoriser } from './categorise'
+import {
+  createCategoriser,
+  createPayeeNamer,
+  payeeKey,
+  type Categoriser,
+} from './categorise'
 import { becomesPlanned, plannedFromRecords } from './future'
 import {
   detectSeries,
@@ -706,6 +711,10 @@ export async function reviewDrafts(
     decisions: Decisions
     autoCategorise: boolean
     /**
+     * True to give the rows the spelling the wallet uses for their payee, see `createPayeeNamer`
+     */
+    walletPayees?: boolean
+    /**
      * Rate of each currency new to the wallet, in units of the main currency, see `unratedCurrencies`
      */
     rates?: Map<string, string>
@@ -839,6 +848,17 @@ export async function reviewDrafts(
     }
   })
   await markStored(tx, rows, defaultCategoryId(wallet.idKey, MISSING_PATH))
+  // after `markStored`, which finds a stored record by the payee the file writes
+  if (options.walletPayees) {
+    const named = await createPayeeNamer(tx, wallet.id)
+    // a row paying a planned payment already took its payee
+    for (const row of rows.filter((one) => !one.validates?.payee)) {
+      row.shown.payee = named(row.shown.payee)
+      for (const record of row.records) {
+        record.payee = named(record.payee)
+      }
+    }
+  }
 
   const extras = options.extras?.(target, categorise) ?? new Map()
   const required = new Set<string>(
@@ -1258,6 +1278,7 @@ export async function reviewSheet(
     rows: SourceRow[]
     decisions: Decisions
     autoCategorise: boolean
+    walletPayees: boolean
     rates?: Map<string, string>
     unnamedAccount?: string
   },
@@ -1272,6 +1293,7 @@ export async function reviewSheet(
     sources,
     decisions: options.decisions,
     autoCategorise: options.autoCategorise,
+    walletPayees: options.walletPayees,
     rates: options.rates,
     drafts: sheetDrafts(options.rows, options.decisions, transfers),
   })

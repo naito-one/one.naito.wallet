@@ -14,9 +14,9 @@ const props = defineProps<{
 
 const emit = defineEmits<{
   /**
-   * The user followed the link to the planned payment of the record
+   * The user followed the link to the planned payment of the record. Preventing the default of `event` keeps them on the page
    */
-  leave: []
+  leave: [event: Event]
 }>()
 
 const { t } = useI18n()
@@ -122,7 +122,7 @@ function recurrenceText() {
             <ULink
               :to="`/wallets/${walletId}/planned/${record!.plannedId}`"
               class="text-primary underline"
-              @click="emit('leave')"
+              @click="emit('leave', $event)"
               >{{
                 $t('components.recordFormSchedule.recurrenceFromPlanned.page')
               }}</ULink

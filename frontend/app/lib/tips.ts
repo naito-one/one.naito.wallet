@@ -13,6 +13,7 @@ export const TIPS = [
   'first-account',
   'account-rate',
   'record-split',
+  'record-move-part',
   'planned-saved',
   'planned-open',
   'planned-form',

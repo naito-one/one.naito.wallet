@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
   addMoney,
+  calculationResult,
   divideMoney,
   formatMoney,
   isZeroMoney,
   moneySign,
+  readAmount,
   readDecimal,
   subtractMoney,
   toMoney,
@@ -119,6 +121,54 @@ describe('a typed number', () => {
     expect(readDecimal('')).toBeNull()
     expect(readDecimal('-')).toBeNull()
     expect(readDecimal('abc')).toBeNull()
+  })
+})
+
+describe('a typed amount', () => {
+  it('reads a single number as it is', () => {
+    expect(readAmount('1,234.50')).toBe('1234.50')
+    expect(readAmount('-5')).toBe('-5')
+  })
+
+  it.each([
+    ['4.5+12+6', '22.5'],
+    ['30.35-12-1.2', '17.15'],
+    ['12/3', '4'],
+    ['0.1 + 0.2', '0.3'],
+    ['4,5+1', '5.5'],
+    ['-5+8', '3'],
+    ['5*-3', '-15'],
+    ['6×2÷3−1', '3'],
+  ])('calculates %s', (text, result) => {
+    expect(readAmount(text)).toBe(result)
+  })
+
+  it('multiplies and divides before it adds and subtracts', () => {
+    expect(readAmount('10-2*3+8/4')).toBe('6')
+  })
+
+  it('rounds only the final result', () => {
+    expect(readAmount('10/3*3')).toBe('10')
+  })
+
+  it('ignores an operator at the end', () => {
+    expect(readAmount('4.5+12+')).toBe('16.5')
+  })
+
+  it('refuses what it cannot calculate', () => {
+    for (const text of ['', '-', '12/0', '4++', '*5', '4+abc']) {
+      expect(readAmount(text)).toBeNull()
+    }
+  })
+})
+
+describe('the result shown next to a field', () => {
+  it('is rounded to the decimals of the currency', () => {
+    expect(calculationResult('10/3', 2)).toBe('3.33')
+  })
+
+  it('is left out for a single number', () => {
+    expect(calculationResult('12.50', 2)).toBeNull()
   })
 })
 

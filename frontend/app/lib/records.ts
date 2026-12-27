@@ -24,6 +24,7 @@ import {
 import {
   learnedRecords,
   nameKey,
+  payeeNameKey,
   samePayee,
   type CategorisedRow,
 } from './import/categorise'
@@ -1311,7 +1312,7 @@ export async function moveSamePayee(
 /**
  * Get the ids of the other records, planned payments and debts that `renameSamePayee` would rename
  *
- * An entry matches when its payee equals `oldPayee`, ignoring case, accents and punctuation. The records and planned payments of a debt follow their debt, whatever their own payee. We leave out the entries already spelled `newPayee`
+ * An entry matches when its payee equals `oldPayee`, ignoring case, accents and punctuation. When `newPayee` is `oldPayee` without its codes, such as `MIGROS 4471` renamed to `Migros`, the records and planned payments with other codes match too. The records and planned payments of a debt follow their debt, whatever their own payee. We leave out the entries already spelled `newPayee`
  */
 export async function samePayeeNames(
   tx: LocalDb | LocalTx,
@@ -1324,6 +1325,12 @@ export async function samePayeeNames(
   if (key === null) {
     return { ids: [], plannedIds: [], debtIds: [] }
   }
+  // any other new name, such as `Migros Bern`, may be meant for that store only
+  const dropsCodes =
+    payeeNameKey(oldPayee) !== key &&
+    payeeNameKey(oldPayee) === nameKey(newPayee)
+  const payeeKeyOf = dropsCodes ? payeeNameKey : nameKey
+  const payeeKey = payeeKeyOf(oldPayee)
   const debts = (
     await tx
       .select({ id: schema.debts.id, payee: schema.debts.payee })
@@ -1341,7 +1348,7 @@ export async function samePayeeNames(
     other.id !== source.id &&
     other.payee !== newPayee &&
     (other.debtId === null
-      ? nameKey(other.payee) === key
+      ? payeeKeyOf(other.payee) === payeeKey
       : debtIds.includes(other.debtId))
   const ids = (
     await tx

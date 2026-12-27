@@ -1,12 +1,14 @@
 import * as z from 'zod'
 import type * as schema from '~/db/schema'
 import {
+  calculationResult,
   isZeroMoney,
   type Money,
   moneyText,
   moneyToNumber,
   negateMoney,
   plainDecimal,
+  readAmount,
   readDecimal,
   toMoney,
 } from '~/lib/money'
@@ -123,10 +125,14 @@ export function useAmounts(
   }
 
   /**
-   * Read a number field the user typed in. Null if it's empty or not a number
+   * Read a field the user typed in. Null if it's empty or can't be read. Only the amounts can be calculations
    */
-  function typedNumber(value: string | null): number | null {
-    const text = readDecimal(value ?? '')
+  function typedNumber(
+    field: TransferField,
+    value: string | null,
+  ): number | null {
+    const text =
+      field === 'rate' ? readDecimal(value ?? '') : readAmount(value ?? '')
     return text === null ? null : Number(text)
   }
 
@@ -138,13 +144,13 @@ export function useAmounts(
   function editExchange(field: TransferField, value: string | null) {
     const next = editTransfer(
       {
-        amount: typedNumber(state.amount),
-        toAmount: typedNumber(state.toAmount),
-        rate: typedNumber(state.rate),
+        amount: typedNumber('amount', state.amount),
+        toAmount: typedNumber('toAmount', state.toAmount),
+        rate: typedNumber('rate', state.rate),
         edited: edited.value,
       },
       field,
-      typedNumber(value),
+      typedNumber(field, value),
       {
         amount: accounts.sideAccount(state.accountId)?.decimals ?? 2,
         toAmount: accounts.sideAccount(state.toAccountId)?.decimals ?? 2,
@@ -154,7 +160,7 @@ export function useAmounts(
     // an amount we didn't recompute keeps its text, so a filled amount keeps all its decimals
     for (const key of ['amount', 'toAmount'] as const) {
       const computed = next[key]
-      if (key !== field && computed !== typedNumber(state[key])) {
+      if (key !== field && computed !== typedNumber(key, state[key])) {
         state[key] = computed === null ? null : plainDecimal(computed)
       }
     }
@@ -217,7 +223,7 @@ export function useAmounts(
   /**
    * Read an amount field to store, signed by the direction of the money
    *
-   * An amount the user left as we filled it keeps all its decimals. Any other is rounded to the decimals of its account
+   * An amount the user left as we filled it keeps all its decimals. Any other is rounded to the decimals of its account. A field we can't read counts as zero, such as `-` while the user is typing. The form refuses to save it
    */
   function amountToStore(
     typed: string | null,
@@ -225,13 +231,35 @@ export function useAmounts(
     accountId: string,
     negative: boolean,
   ): Money {
-    const text = typed || '0'
+    const read = readAmount(typed ?? '') ?? '0'
     const amount =
-      text === filledText
-        ? toMoney(text)
-        : toMoney(text, accounts.sideAccount(accountId)?.decimals)
+      typed === filledText
+        ? toMoney(read)
+        : toMoney(read, accounts.sideAccount(accountId)?.decimals)
     return negative && !isZeroMoney(amount) ? negateMoney(amount) : amount
   }
+
+  /**
+   * Account of the amount field
+   */
+  const amountAccountId = computed(() =>
+    // money from outside the wallet goes into the account on the right
+    state.accountId === OUTSIDE ? state.toAccountId : state.accountId,
+  )
+
+  /**
+   * Results of the calculations typed in the amount fields, see `calculationResult`
+   */
+  const results = computed(() => ({
+    amount: calculationResult(
+      state.amount ?? '',
+      accounts.sideAccount(amountAccountId.value)?.decimals,
+    ),
+    toAmount: calculationResult(
+      state.toAmount ?? '',
+      accounts.sideAccount(state.toAccountId)?.decimals,
+    ),
+  }))
 
   /**
    * Amount on the left side of the form, signed by the direction of the money
@@ -240,16 +268,15 @@ export function useAmounts(
     amountToStore(
       state.amount,
       filled.value.amount,
-      // money from outside the wallet goes into the account on the right
-      state.accountId === OUTSIDE ? state.toAccountId : state.accountId,
+      amountAccountId.value,
       leftPays.value,
     ),
   )
 
   /**
-   * Whether the amount field holds a number
+   * Whether the amount field holds a number or a calculation
    */
-  const readable = computed(() => readDecimal(state.amount || '') !== null)
+  const readable = computed(() => readAmount(state.amount || '') !== null)
 
   /**
    * Amount the other account of a transfer between currencies gets, with the opposite sign of `value`
@@ -257,12 +284,13 @@ export function useAmounts(
    * Undefined when the form doesn't show it. The records code then converts at the stored rate
    */
   const toValue = computed(() => {
-    if (!exchanging.value || typedNumber(state.toAmount) === null) {
+    const typed = readAmount(state.toAmount ?? '')
+    if (!exchanging.value || typed === null) {
       return undefined
     }
     // the sign follows the direction of the money, whatever the user typed
     return amountToStore(
-      state.toAmount!.replace(/^-/, ''),
+      typed.replace(/^-/, ''),
       filled.value.toAmount,
       state.toAccountId,
       !leftPays.value,
@@ -286,10 +314,7 @@ export function useAmounts(
   )
 
   const currency = computed(
-    () =>
-      accounts.sideAccount(
-        state.accountId === OUTSIDE ? state.toAccountId : state.accountId,
-      )?.currency,
+    () => accounts.sideAccount(amountAccountId.value)?.currency,
   )
 
   const toCurrency = computed(
@@ -317,7 +342,7 @@ export function useAmounts(
       : coercedString,
     toAmount: exchanging.value
       ? coercedString.pipe(
-          z.string().refine((text) => readDecimal(text) !== null, {
+          z.string().refine((text) => readAmount(text) !== null, {
             error: t('validation.number'),
           }),
         )
@@ -379,6 +404,7 @@ export function useAmounts(
     resetExchange,
     fillPair,
     leftPays,
+    results,
     value,
     readable,
     sides,

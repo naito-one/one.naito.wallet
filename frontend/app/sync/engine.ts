@@ -1016,10 +1016,12 @@ export class SyncEngine {
    */
   private async pass() {
     const userId = this.userId
-    const wanted =
-      userId && this.status.online && !this.status.accountSuspended
-        ? await this.wanted(userId)
-        : new Map<string, DomainType>()
+    let queued = new Map<string, DomainType>()
+    let wanted = new Map<string, DomainType>()
+    if (userId && this.status.online && !this.status.accountSuspended) {
+      queued = await this.queuedDomains(userId)
+      wanted = await this.wanted(userId, queued)
+    }
 
     for (const [domainId, connection] of this.connections) {
       if (!wanted.has(domainId)) {
@@ -1055,11 +1057,8 @@ export class SyncEngine {
       }
       this.connect(domainType, domainId)
     }
-    for (const [domainId, domainType] of wanted) {
-      if (
-        this.connections.has(domainId) &&
-        tablesOf(domainType).some((table) => this.queued.get(table.sqlName))
-      ) {
+    for (const domainId of queued.keys()) {
+      if (this.connections.has(domainId)) {
         this.startUpload(domainId)
       }
     }
@@ -1069,9 +1068,33 @@ export class SyncEngine {
   }
 
   /**
-   * Get the domains to open a stream for, with their domain type
+   * Get the domains with rows waiting in the outbox, with their domain type
    */
-  private async wanted(userId: string): Promise<Map<string, DomainType>> {
+  private async queuedDomains(
+    userId: string,
+  ): Promise<Map<string, DomainType>> {
+    const hasRows = (table: ClientSyncTable) => this.queued.get(table.sqlName)
+    const domains = new Map<string, DomainType>()
+    if (this.deps.userStream && tablesOf('user').some(hasRows)) {
+      domains.set(userId, 'user')
+    }
+    for (const table of tablesOf('wallet').filter(hasRows)) {
+      for (const walletId of await this.store.queuedDomains(table)) {
+        domains.set(walletId, 'wallet')
+      }
+    }
+    return domains
+  }
+
+  /**
+   * Get the domains to open a stream for, with their domain type
+   *
+   * @param queued The domains with rows waiting in the outbox. Local writes upload whatever page is shown
+   */
+  private async wanted(
+    userId: string,
+    queued: Map<string, DomainType>,
+  ): Promise<Map<string, DomainType>> {
     // its grants decide which wallets we can open
     const wanted = new Map<string, DomainType>(
       this.deps.userStream ? [[userId, 'user']] : [],
@@ -1081,13 +1104,8 @@ export class SyncEngine {
         wanted.set(walletId, 'wallet')
       }
     }
-    // local writes upload whatever page is shown
-    for (const table of tablesOf('wallet')) {
-      if (this.queued.get(table.sqlName)) {
-        for (const walletId of await this.store.queuedDomains(table)) {
-          wanted.set(walletId, 'wallet')
-        }
-      }
+    for (const [domainId, domainType] of queued) {
+      wanted.set(domainId, domainType)
     }
     this.demos = await this.store.demoWallets()
     for (const walletId of this.demos) {

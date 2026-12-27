@@ -16,8 +16,17 @@ import { db } from '~/db/database'
 import * as schema from '~/db/schema'
 import { DateTime } from 'luxon'
 import { defaultCategoryId, MISSING_PATH, TRANSFERS } from '~/lib/categories'
-import { createCategoriser, type Categoriser } from '~/lib/import/categorise'
-import { categoryExample, payeeExample } from '~/lib/import/examples'
+import {
+  createCategoriser,
+  createPayeeNamer,
+  type Categoriser,
+  type PayeeNamer,
+} from '~/lib/import/categorise'
+import {
+  categoryExample,
+  payeeExample,
+  payeeNameExample,
+} from '~/lib/import/examples'
 import { reviewMerge, suggestMergeDecisions } from '~/lib/import/merge'
 import {
   importResult,
@@ -117,12 +126,14 @@ const settings = ref<ReadSettings>({
   cleanText: true,
 })
 const autoCategorise = ref(true)
+const walletPayees = ref(true)
 const findRecurring = ref(true)
 // keys of the recurring payments the user left out
 const skippedSeries = shallowRef(new Set<string>())
 // how we read the sheet before the user changed anything
 const layout = shallowRef<Layout | null>(null)
 const categorise = shallowRef<Categoriser | null>(null)
+const named = shallowRef<PayeeNamer | null>(null)
 const missingId = computed(() => defaultCategoryId(wallet.idKey, MISSING_PATH))
 // rate of each currency new to the wallet, as the user typed it
 const rates = ref(new Map<string, string>())
@@ -197,6 +208,14 @@ async function detect(sheet: Sheet) {
 }
 
 /**
+ * Learn how the wallet categorises and names its payees, once per file
+ */
+async function learnHistory() {
+  categorise.value ??= await createCategoriser(db, wallet, true)
+  named.value ??= await createPayeeNamer(db, wallet.id)
+}
+
+/**
  * Read `name` with the user's template for files like it, or with what we detect
  */
 async function useSheet(
@@ -212,7 +231,7 @@ async function useSheet(
   const chosen = sheet.value!
   const { layout: read, template: found } = detected ?? (await detect(chosen))
   layout.value = read
-  categorise.value ??= await createCategoriser(db, wallet, true)
+  await learnHistory()
   moneyManager.value = read.moneyManager
   settings.value = {
     header: read.header,
@@ -222,6 +241,7 @@ async function useSheet(
     cleanText: true,
   }
   autoCategorise.value = true
+  walletPayees.value = true
   findRecurring.value = true
   template.value = found
   if (!found) {
@@ -245,7 +265,7 @@ async function useSheet(
 async function useStatement() {
   forgetRows()
   skipped.value = []
-  categorise.value ??= await createCategoriser(db, wallet, true)
+  await learnHistory()
   const found = await findTemplate(db, STATEMENT_SIGNATURE)
   template.value = found ?? null
   if (found) {
@@ -257,6 +277,7 @@ async function useStatement() {
   } else {
     settings.value = { ...STATEMENT_SETTINGS }
     autoCategorise.value = true
+    walletPayees.value = true
     await toMapping()
   }
 }
@@ -268,6 +289,7 @@ async function useTemplate(found: schema.ImportTemplate, read: ReadSettings) {
   const { mapping } = found
   settings.value = read
   autoCategorise.value = mapping.autoCategorise
+  walletPayees.value = mapping.walletPayees ?? true
   findRecurring.value = mapping.findRecurring ?? true
   sourceRows.value = readRows(sheet.value!, settings.value)
   sources.value = sheetSources(sourceRows.value)
@@ -294,6 +316,7 @@ function hasSmartOptions() {
   return (
     (sheet.value !== undefined &&
       (payeeExample(sheet.value, settings.value) !== null ||
+        payeeNameExample(sheet.value, settings.value, named.value!) !== null ||
         categoryExample(
           sheet.value,
           settings.value,
@@ -314,6 +337,7 @@ watch(
     rates.value = new Map()
     // the wallet's history may have grown since the last file
     categorise.value = null
+    named.value = null
     forgetRows()
     if (!chosen) {
       return
@@ -436,6 +460,7 @@ async function reviewRows() {
           rows: sourceRows.value,
           decisions: decisions.value,
           autoCategorise: autoCategorise.value,
+          walletPayees: walletPayees.value,
           rates: given,
           unnamedAccount: t('components.importRowsModal.unnamedAccount'),
         })
@@ -451,9 +476,9 @@ async function reviewRows() {
   )
 }
 
-// payee cleaning and automatic categories change the rows, so the review runs again
+// payee cleaning, payee names and automatic categories change the rows, so the review runs again
 watch(
-  () => [settings.value.cleanText, autoCategorise.value],
+  () => [settings.value.cleanText, walletPayees.value, autoCategorise.value],
   () => {
     if (step.value === 'smart' && sheet.value) {
       advance(async () => {
@@ -577,6 +602,7 @@ async function remember() {
       sheet: chosen.name,
       ...settings.value,
       autoCategorise: autoCategorise.value,
+      walletPayees: walletPayees.value,
       findRecurring: findRecurring.value,
       accounts: previous?.accounts ?? {},
       categories: previous?.categories ?? {},
@@ -732,11 +758,13 @@ const lg = useBreakpoint('lg')
 
         <div v-else-if="step === 'smart' && review" class="flex flex-col gap-6">
           <ImportSmart
-            v-if="sheet && categorise"
+            v-if="sheet && categorise && named"
             v-model:settings="settings"
             v-model:auto-categorise="autoCategorise"
+            v-model:wallet-payees="walletPayees"
             :sheet="sheet"
             :categorise="categorise"
+            :named="named"
             :missing-id="missingId"
             :categories="categories"
             :busy="busy"
@@ -863,7 +891,7 @@ const lg = useBreakpoint('lg')
           {{ $t('components.importRowsModal.keepImporting') }}
         </UButton>
         <UButton color="error" block @click="discard()">
-          {{ $t('components.importRowsModal.discard') }}
+          {{ $t('general.discard') }}
         </UButton>
       </div>
     </template>

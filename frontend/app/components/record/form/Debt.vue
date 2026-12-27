@@ -21,7 +21,7 @@ const props = defineProps<{
   amounts: FormAmounts
   debt: FormDebtLink
   shares: FormShares
-  withShare: RecordFormProps['withShare']
+  withShare?: RecordFormProps['withShare']
 }>()
 
 const { t } = useI18n()

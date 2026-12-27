@@ -12,7 +12,7 @@ import {
   insertDebt,
   linkDebt,
 } from '~/lib/debts'
-import { type Money, moneyText, moneyToNumber, readDecimal } from '~/lib/money'
+import { type Money, moneyText, moneyToNumber, readAmount } from '~/lib/money'
 import {
   deletePlanned,
   insertPlanned,
@@ -51,6 +51,8 @@ import { useAmounts } from '~/composables/recordForm/useAmounts'
 import { useDebtLink } from '~/composables/recordForm/useDebtLink'
 import { emptyShare, useShares } from '~/composables/recordForm/useShares'
 import { useLabels } from '~/composables/recordForm/useLabels'
+import { unsigned } from '~/composables/recordForm/movedParts'
+import { useMovedParts } from '~/composables/recordForm/useMovedParts'
 import { useSamePayeeOffer } from '~/composables/recordForm/useSamePayeeOffer'
 import { useFormColors } from '~/composables/recordForm/useFormColors'
 
@@ -68,7 +70,23 @@ const emit = defineEmits<{
 }>()
 
 const open = defineModel<boolean>('open', { required: true })
-useModalHistory(open)
+// true while we ask the user to confirm closing without saving
+const discarding = ref(false)
+/**
+ * `open`, for every way the user can close the form. Once they moved a part of the record, we ask first, because the move is only stored on save
+ */
+const shown = computed({
+  get: () => open.value,
+  set: (value) => {
+    if (value || moved.parts.length === 0) {
+      open.value = value
+    } else if (!busy.value) {
+      discarding.value = true
+    }
+  },
+})
+useModalHistory(shown)
+useModalHistory(discarding)
 
 const { t } = useI18n()
 const failed = useErrorToast()
@@ -85,6 +103,7 @@ const schedule = useSchedule(props, state, open)
 const amounts = useAmounts(props, state, { accounts, peer, schedule })
 const debt = useDebtLink(props, state, { amounts, schedule })
 const shares = useShares(props, state, { accounts, amounts, debt })
+const moved = useMovedParts(props, state, { accounts, amounts, debt, shares })
 const labels = useLabels(props, state)
 const offerSamePayee = useSamePayeeOffer(props, state, { accounts, debt })
 const colors = useFormColors(
@@ -113,7 +132,7 @@ const formSchema = computed(() =>
       ),
       // blank is zero
       amount: coercedString.pipe(
-        z.string().refine((text) => text === '' || readDecimal(text) !== null, {
+        z.string().refine((text) => text === '' || readAmount(text) !== null, {
           error: t('validation.number'),
         }),
       ),
@@ -290,6 +309,7 @@ function loadShares(
 watch(open, () => {
   peer.reset()
   shares.reset()
+  moved.reset()
   Object.assign(state, blank())
   amounts.filled = { amount: null, toAmount: null }
   labels.reset()
@@ -418,6 +438,32 @@ function plannedFields(): Omit<PlannedInput, 'debtId'> {
   }
 }
 
+/**
+ * Follow the link to the planned payment of the record, unless moved parts would be lost
+ */
+function leave(event: Event) {
+  if (moved.parts.length > 0) {
+    event.preventDefault()
+  }
+  shown.value = false
+}
+
+function discard() {
+  discarding.value = false
+  open.value = false
+}
+
+const movingPart = ref(false)
+
+/**
+ * Whether no part of the record can move to another category. Transfers and records on a debt have no category of their own
+ */
+const moveBlocked = computed(
+  () =>
+    !filling.value &&
+    (amounts.transfer || debt.onDebt || moved.movable === null),
+)
+
 const busy = ref(false)
 const confirmingDelete = ref(false)
 /**
@@ -516,7 +562,10 @@ async function store() {
   }
   if (record) {
     await peer.offerChange(record.id)
-    await offerSamePayee({ table: 'records', id: record.id }, record)
+    // a payee the user just spread over several categories has no single one to offer, and the offer would move the new records back
+    if (moved.parts.length === 0) {
+      await offerSamePayee({ table: 'records', id: record.id }, record)
+    }
   }
   if (planned) {
     await offerSamePayee({ table: 'planned', id: planned.id }, planned)
@@ -598,9 +647,10 @@ async function write(tx: LocalTx) {
         recurrenceRule: schedule.rule,
         autoValidate: state.autoValidate,
       })
-      return
+    } else {
+      await writeRecord(tx, record, fields, links)
     }
-    await writeRecord(tx, record, fields, links)
+    await moved.store(tx, record, debtRecordFields())
     return
   }
 
@@ -699,7 +749,7 @@ const title = computed(() => {
 <template>
   <UModal
     :fullscreen="!md"
-    v-model:open="open"
+    v-model:open="shown"
     :close="false"
     :content="colors.modalContent"
     :ui="{
@@ -795,7 +845,7 @@ const title = computed(() => {
             :record="record"
             :planned="planned"
             class="mt-2"
-            @leave="open = false"
+            @leave="leave"
           />
 
           <UFormField
@@ -834,11 +884,36 @@ const title = computed(() => {
               square
               class="rounded-full p-5 shadow-lg"
               color="neutral"
-              variant="subtle"
-              @click="open = false"
+              :variant="moved.parts.length > 0 ? 'soft' : 'subtle'"
+              @click="shown = false"
               icon="material-symbols:close-rounded"
               :ui="{ leadingIcon: 'size-5!' }"
             />
+
+            <TapTooltip
+              v-if="record"
+              arrow
+              :text="$t('components.recordFormModal.movePartBlocked')"
+              :disabled="!moveBlocked"
+              :content="{ side: 'top' }"
+            >
+              <span class="ms-auto">
+                <IconButton
+                  type="button"
+                  :label="$t('components.recordMovePartModal.title')"
+                  :tooltip="{ content: { side: 'top' } }"
+                  square
+                  class="rounded-full p-5 shadow-lg disabled:pointer-events-none"
+                  color="neutral"
+                  variant="soft"
+                  :disabled="moveBlocked"
+                  :loading="filling"
+                  @click="movingPart = true"
+                  icon="material-symbols:drive-file-move-outline-rounded"
+                  :ui="{ leadingIcon: 'size-5!' }"
+                />
+              </span>
+            </TapTooltip>
 
             <IconButton
               v-if="record || planned"
@@ -846,7 +921,8 @@ const title = computed(() => {
               :label="deleteLabel"
               :tooltip="{ content: { side: 'top' } }"
               square
-              class="ms-auto rounded-full p-5 shadow-lg"
+              :class="{ 'ms-auto': !record }"
+              class="rounded-full p-5 shadow-lg"
               color="neutral"
               variant="soft"
               @click="confirmingDelete = true"
@@ -867,6 +943,38 @@ const title = computed(() => {
           </div>
         </div>
       </UForm>
+    </template>
+  </UModal>
+
+  <RecordMovePartModal
+    v-model:open="movingPart"
+    :categories="accounts.chosenCategories"
+    :total="unsigned(amounts.value)"
+    :movable="moved.movable ?? '0'"
+    :currency="amounts.currency ?? ''"
+    :decimals="accounts.accountsById.get(state.accountId)?.decimals ?? 2"
+    @move="moved.move"
+  />
+
+  <UModal
+    v-model:open="discarding"
+    :title="$t('components.recordFormModal.discardTitle')"
+  >
+    <template #body>
+      <p>{{ $t('components.recordFormModal.discardWarning') }}</p>
+      <div class="mt-6 flex gap-2">
+        <UButton
+          color="neutral"
+          block
+          variant="subtle"
+          @click="discarding = false"
+        >
+          {{ $t('components.recordFormModal.keepEditing') }}
+        </UButton>
+        <UButton color="error" block @click="discard">
+          {{ $t('general.discard') }}
+        </UButton>
+      </div>
     </template>
   </UModal>
 

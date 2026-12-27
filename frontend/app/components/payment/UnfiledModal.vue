@@ -116,7 +116,7 @@ function close(outcome: 'later' | 'discard') {
             />
           </MenuSelect>
           <IconButton
-            :label="$t('components.paymentUnfiledModal.discard')"
+            :label="$t('general.discard')"
             color="neutral"
             variant="soft"
             square
@@ -136,7 +136,7 @@ function close(outcome: 'later' | 'discard') {
       <p>{{ $t('components.paymentUnfiledModal.discardDescription') }}</p>
       <div class="mt-6 flex gap-2">
         <UButton color="error" block @click="discard()">
-          {{ $t('components.paymentUnfiledModal.discard') }}
+          {{ $t('general.discard') }}
         </UButton>
         <UButton
           color="neutral"

@@ -7,7 +7,6 @@ import {
   type Tip,
   type TipId,
 } from '~/lib/tips'
-import { noOpenAutoFocus } from '~/utils'
 
 // shows one registered tip at a time, in a single popover that `useTour` moves between the tip's steps
 
@@ -268,7 +267,7 @@ const centred = computed(() => tour.current.value?.target === null)
       },
       // a tip never takes the focus from the field the user is typing in, nor gives it to the target when it closes
       onCloseAutoFocus: (event: Event) => event.preventDefault(),
-      ...noOpenAutoFocus,
+      onOpenAutoFocus: (event: Event) => event.preventDefault(),
     }"
     @update:open="
       (open: boolean) => {

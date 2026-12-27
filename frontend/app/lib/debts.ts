@@ -76,7 +76,7 @@ export async function linkDebt(tx: LocalTx, walletId: string, link: DebtLink) {
 /**
  * Sum of the shares with the same sign as `amount`, and of those with the opposite sign
  */
-function shareSums(amount: Money, shares: Money[]) {
+export function shareSums(amount: Money, shares: Money[]) {
   let same = ZERO_MONEY
   let opposite = ZERO_MONEY
   for (const share of shares) {

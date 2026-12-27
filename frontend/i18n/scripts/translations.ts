@@ -5,8 +5,8 @@
 // with `--all`, both treat the locale file as empty, so every key is translated again and apply writes the whole file in en.ts order
 // a key is stale when its value or comment in en.ts changed since the key was last edited in the locale file
 // git blame on the locale file tells us when that edit happened, uncommitted changes included. We compare en.ts at that commit with en.ts now
-// a translation can still fit after en.ts changed. Its line then stays the same, and git blame can't tell it was checked
-// apply records such a key in confirmed.json, with a fingerprint of the English it was checked against
+// a translation can still fit after en.ts changed. Copying a new comment from en.ts is then enough for git blame to see that we checked the key
+// when the comment is also the same, no line changes. apply then records the key in confirmed.json, with a fingerprint of the English it was checked against
 // apply only touches the lines of the keys it inserts, replaces or removes, so git blame keeps the dates of every other translation
 
 import { execFileSync } from 'node:child_process'
@@ -28,7 +28,7 @@ const reference = 'en'
 const confirmedPath = join(i18nDir, 'confirmed.json')
 
 /**
- * The translations checked as still correct after en.ts changed, by locale then key. Each holds the fingerprint of the English they were checked against
+ * Fingerprints of the English text each translation was checked against, by locale then key. Only holds the checks that changed no line of the locale file
  */
 type Confirmed = Record<string, Record<string, string>>
 
@@ -638,20 +638,6 @@ async function apply(dir: string, requested: string[]) {
     }
     const untranslated = [...pending].filter((key) => !translations.has(key))
 
-    const localeConfirmed = (confirmed[locale] ??= {})
-    for (const [key, previous] of analysis.stale) {
-      if (translations.get(key) === previous.translation) {
-        localeConfirmed[key] = fingerprint(find(enFile.root, key) as Leaf)
-      }
-    }
-    // an entry is only needed while it matches en.ts
-    for (const [key, hash] of Object.entries(localeConfirmed)) {
-      const en = find(enFile.root, key)
-      if (en?.kind !== 'leaf' || fingerprint(en) !== hash) {
-        delete localeConfirmed[key]
-      }
-    }
-
     const changes = edits(enFile, target, analysis, translations).sort(
       (a, b) => b.start - a.start || b.end - a.end,
     )
@@ -659,6 +645,14 @@ async function apply(dir: string, requested: string[]) {
     for (const change of changes)
       text = text.slice(0, change.start) + change.text + text.slice(change.end)
     writeFileSync(target.path, text)
+
+    // a translated key is only still stale when none of its lines changed
+    const { stale } = analyse(enFile, readLocale(locale))
+    confirmed[locale] = Object.fromEntries(
+      [...stale.keys()]
+        .filter((key) => !untranslated.includes(key))
+        .map((key) => [key, fingerprint(find(enFile.root, key) as Leaf)]),
+    )
 
     console.log(
       `${locale}: ${translations.size} written, ${analysis.obsolete.length} obsolete removed, ${untranslated.length} still waiting`,

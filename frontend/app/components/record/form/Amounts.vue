@@ -96,7 +96,7 @@ defineExpose({
         amounts.toCurrency
       }}</label>
     </template>
-    <div class="flex min-w-0 items-center gap-2">
+    <div class="relative flex min-w-0 items-center gap-2">
       <label
         for="amount"
         :style="{ fontSize: `${fontSize}px` }"
@@ -113,7 +113,11 @@ defineExpose({
           ref="amountInput"
           class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-current/25 bg-transparent text-end focus:border-current/60 focus:ring-0 focus:outline-none [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
           :class="[
-            amounts.exchanging ? 'px-1' : 'ps-2 pe-[15%]',
+            amounts.exchanging
+              ? 'px-1'
+              : amounts.results.amount === null
+                ? 'ps-2 pe-[15%]'
+                : 'px-2',
             // the Settle tab fixes the amount, so it doesn't look like a field
             {
               'border-transparent!':
@@ -139,6 +143,16 @@ defineExpose({
           placeholder="0"
         />
       </UTooltip>
+      <output
+        v-if="amounts.results.amount !== null"
+        for="amount"
+        :class="
+          amounts.exchanging
+            ? 'absolute inset-e-1 top-full text-base'
+            : 'shrink-0 text-lg sm:text-2xl'
+        "
+        >={{ amounts.results.amount }}</output
+      >
       <label v-if="!amounts.exchanging" for="amount" class="text-3xl">{{
         amounts.currency
       }}</label>
@@ -178,7 +192,7 @@ defineExpose({
           class="text-current hover:bg-current/10"
         />
       </div>
-      <div class="flex min-w-0 items-center gap-2">
+      <div class="relative flex min-w-0 items-center gap-2">
         <label
           for="toAmount"
           :style="{ fontSize: `${toFontSize}px` }"
@@ -199,7 +213,7 @@ defineExpose({
             v-model="state.toAmount"
             :readonly="amounts.lockedAmount === 'toAmount'"
             type="text"
-            inputmode="numeric"
+            inputmode="decimal"
             placeholder="0"
             :aria-label="$t('components.recordFormAmounts.toAmount')"
             class="min-w-0 grow [appearance:textfield] border-0 border-b-2 border-current/25 bg-transparent px-1 text-end focus:border-current/60 focus:ring-0 focus:outline-none"
@@ -217,6 +231,12 @@ defineExpose({
             @blur="clickedAmount = null"
           />
         </UTooltip>
+        <output
+          v-if="amounts.results.toAmount !== null"
+          for="toAmount"
+          class="absolute inset-e-1 top-full text-base"
+          >={{ amounts.results.toAmount }}</output
+        >
       </div>
     </template>
   </div>

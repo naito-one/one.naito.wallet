@@ -1,4 +1,4 @@
-import type { Categoriser } from './categorise'
+import type { Categoriser, PayeeNamer } from './categorise'
 import {
   readRows,
   type ReadSettings,
@@ -22,6 +22,26 @@ export function payeeExample(
   )
   const i = changed.find((one) => found[one]!.description) ?? changed[0]
   return i === undefined ? null : { on: found[i]!, off: raw[i]! }
+}
+
+/**
+ * Get the first row whose payee the wallet spells another way, with the payee it gets with the option on and off. Null without such a row
+ *
+ * We find the row as if payees were taken out of the descriptions, so the example stays in place while the user toggles that. Both payees follow `settings.cleanText`, so they are equal when the row has no payee without it
+ */
+export function payeeNameExample(
+  sheet: Sheet,
+  settings: ReadSettings,
+  named: PayeeNamer,
+): { on: string | null; off: string | null } | null {
+  const i = readRows(sheet, { ...settings, cleanText: true }).findIndex(
+    (row) => named(row.payee) !== row.payee,
+  )
+  if (i === -1) {
+    return null
+  }
+  const { payee } = readRows(sheet, settings)[i]!
+  return { on: named(payee), off: payee }
 }
 
 /**

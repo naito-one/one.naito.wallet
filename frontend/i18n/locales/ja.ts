@@ -273,7 +273,7 @@ export default {
      */
     recordsAndPlanned: '{records}と{planned}',
     /**
-     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation. When {to} is {from} without its store number, the entries with other store numbers count too
      */
     renameSamePayee:
       '他の{count}件の項目でも「{from}」を「{to}」に変更しますか?',
@@ -645,6 +645,10 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'キャンセル',
+    /**
+     * Label of the button that drops something for good without saving it: the changes of a form, an import, or an Apple Pay payment
+     */
+    discard: '破棄',
     /**
      * Warning shown before taking over a key rotation another device started and never finished, in the take over modal and in the password change confirmation
      *
@@ -2312,7 +2316,7 @@ export default {
        */
       empty: 'このウォレットに予算はありません。',
       /**
-       * Shown in place of the list when the wallet has budgets but none matches the search
+       * Shown in place of the list when the wallet has budgets but none matches the filter and the search
        */
       noMatch: '一致する予算はありません。',
       emptyTab: {
@@ -2897,11 +2901,11 @@ export default {
     budgetFormModal: {
       kinds: {
         /**
-         * Tab of the budget form for a budget counting expenses
+         * Tab of the budget form for a budget counting expenses, and option of the budgets page's filter that leaves only those budgets
          */
         expense: '支出',
         /**
-         * Tab of the budget form for a budget counting income
+         * Tab of the budget form for a budget counting income, and option of the budgets page's filter that leaves only those budgets
          */
         income: '収入',
       },
@@ -3127,10 +3131,6 @@ export default {
        * Button keeping the Apple Pay payment, to offer it again the next time the app opens
        */
       later: 'あとで',
-      /**
-       * Button dropping the Apple Pay payment for good
-       */
-      discard: '破棄',
     },
     recordFilter: {
       /**
@@ -3138,11 +3138,11 @@ export default {
        */
       accounts: '口座',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's categories
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's categories
        */
       categories: 'カテゴリ',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's labels
        */
       labels: 'ラベル',
       /**
@@ -3332,6 +3332,60 @@ export default {
        * Title of the error notification shown when the planned payment could not be deleted
        */
       deletePlannedFailed: '予定支払いを削除できませんでした',
+      /**
+       * Tooltip of the disabled button moving part of a record to another category, when the record is a transfer or on a debt, or when it has no amount left to move
+       */
+      movePartBlocked: '移動できるものがありません',
+      /**
+       * Title of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardTitle: '保存せずに閉じますか?',
+      /**
+       * Body of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardWarning:
+        'この記録の一部を別のカテゴリに移動したため、金額が減っています。保存せずに閉じると移動は取り消され、記録の金額は元のままになります。',
+      /**
+       * Button of the confirmation that closes it and returns to the record form
+       */
+      keepEditing: '編集を続ける',
+    },
+    recordMovePartModal: {
+      /**
+       * Hint of the amount to move: the field also takes a calculation with + - * and /, and shows its result. Keep the example as it is
+       */
+      calculate: '4.5+12のような計算も入力できます',
+      /**
+       * Title of the modal moving part of the amount of a record to another category, and label of the button opening it
+       */
+      title: '一部を別のカテゴリに移動',
+      /**
+       * Description of the modal moving part of the amount of a record to another category
+       */
+      description:
+        '移動する分は、保存すると同じ日付・口座・支払先の別の記録になります。',
+      /**
+       * Under the amount field, while it holds no amount that can move. {amount} is the amount the moved part has to stay below
+       */
+      limit: '{amount}未満',
+      /**
+       * Under the amount field. {amount} is what stays on the record once the part has moved
+       */
+      rest: 'この記録には{amount}が残ります',
+      /**
+       * Button moving the part to the category
+       */
+      move: '移動',
+      tip: {
+        /**
+         * Title of the tip shown the first time the user opens the modal
+         */
+        title: '移動する?分ける?',
+        /**
+         * Text of the tip, telling moving a part apart from sharing a payment with other people. {split} is the label of the record form's button for the latter, `recordShares.add`
+         */
+        body: '靴下と食料品を一緒に買ったときのように、この記録の一部が別のカテゴリに当たる場合は「移動」を使います。支出を誰かと分け合う場合は、この画面を閉じて、記録の「{split}」を使ってください。',
+      },
     },
     recordFormKinds: {
       /**
@@ -3853,10 +3907,6 @@ export default {
        * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
        */
       record: '記録',
-      /**
-       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
-       */
-      discard: '破棄',
       /**
        * Title of the confirmation before dropping one Apple Pay payment of the list
        */
@@ -4402,6 +4452,10 @@ export default {
        */
       autoCategorise: 'カテゴリを自動で選択',
       /**
+       * Label of the switch that replaces the payee of each row by the name the wallet already uses for it, such as "Migros" for "MIGROS 4471"
+       */
+      walletPayees: 'ウォレットの支払先名を使用',
+      /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
       needsColumns: '日付の列と金額の列を選んでください。',
@@ -4445,10 +4499,6 @@ export default {
        * Button of the confirmation that closes it and returns to the import modal
        */
       keepImporting: 'インポートを続ける',
-      /**
-       * Button of the confirmation that closes the import modal without importing
-       */
-      discard: '破棄',
       /**
        * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Warnings and Skipped are the names of tabs
        */

@@ -273,7 +273,7 @@ export default {
      */
     recordsAndPlanned: '{records} и {planned}',
     /**
-     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation. When {to} is {from} without its store number, the entries with other store numbers count too
      */
     renameSamePayee:
       'Также переименовать «{from}» в «{to}» в {count} другой записи? | Также переименовать «{from}» в «{to}» в {count} других записях? | Также переименовать «{from}» в «{to}» в {count} других записях?',
@@ -648,6 +648,10 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Отмена',
+    /**
+     * Label of the button that drops something for good without saving it: the changes of a form, an import, or an Apple Pay payment
+     */
+    discard: 'Отменить',
     /**
      * Warning shown before taking over a key rotation another device started and never finished, in the take over modal and in the password change confirmation
      *
@@ -2319,7 +2323,7 @@ export default {
        */
       empty: 'В этом кошельке нет бюджетов.',
       /**
-       * Shown in place of the list when the wallet has budgets but none matches the search
+       * Shown in place of the list when the wallet has budgets but none matches the filter and the search
        */
       noMatch: 'Нет подходящих бюджетов.',
       emptyTab: {
@@ -2909,11 +2913,11 @@ export default {
     budgetFormModal: {
       kinds: {
         /**
-         * Tab of the budget form for a budget counting expenses
+         * Tab of the budget form for a budget counting expenses, and option of the budgets page's filter that leaves only those budgets
          */
         expense: 'Расходы',
         /**
-         * Tab of the budget form for a budget counting income
+         * Tab of the budget form for a budget counting income, and option of the budgets page's filter that leaves only those budgets
          */
         income: 'Доходы',
       },
@@ -3144,10 +3148,6 @@ export default {
        * Button keeping the Apple Pay payment, to offer it again the next time the app opens
        */
       later: 'Позже',
-      /**
-       * Button dropping the Apple Pay payment for good
-       */
-      discard: 'Отменить',
     },
     recordFilter: {
       /**
@@ -3155,11 +3155,11 @@ export default {
        */
       accounts: 'Счета',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's categories
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's categories
        */
       categories: 'Категории',
       /**
-       * Placeholder and accessible name of the control narrowing the records to some of the wallet's labels
+       * Placeholder and accessible name of the control narrowing a list, such as the records or the budgets, to some of the wallet's labels
        */
       labels: 'Метки',
       /**
@@ -3349,6 +3349,60 @@ export default {
        * Title of the error notification shown when the planned payment could not be deleted
        */
       deletePlannedFailed: 'Не удалось удалить плановый платёж',
+      /**
+       * Tooltip of the disabled button moving part of a record to another category, when the record is a transfer or on a debt, or when it has no amount left to move
+       */
+      movePartBlocked: 'Переносить нечего',
+      /**
+       * Title of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardTitle: 'Закрыть без сохранения?',
+      /**
+       * Body of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardWarning:
+        'Вы перенесли часть этой записи в другую категорию, и её сумма уменьшилась. Если закрыть без сохранения, перенос пропадёт, а у записи останется прежняя сумма.',
+      /**
+       * Button of the confirmation that closes it and returns to the record form
+       */
+      keepEditing: 'Продолжить',
+    },
+    recordMovePartModal: {
+      /**
+       * Hint of the amount to move: the field also takes a calculation with + - * and /, and shows its result. Keep the example as it is
+       */
+      calculate: 'Можно посчитать, например 4.5+12',
+      /**
+       * Title of the modal moving part of the amount of a record to another category, and label of the button opening it
+       */
+      title: 'Перенести часть в другую категорию',
+      /**
+       * Description of the modal moving part of the amount of a record to another category
+       */
+      description:
+        'При сохранении эта часть станет отдельной записью с той же датой, счётом и получателем.',
+      /**
+       * Under the amount field, while it holds no amount that can move. {amount} is the amount the moved part has to stay below
+       */
+      limit: 'Меньше {amount}',
+      /**
+       * Under the amount field. {amount} is what stays on the record once the part has moved
+       */
+      rest: 'В этой записи останется {amount}',
+      /**
+       * Button moving the part to the category
+       */
+      move: 'Перенести',
+      tip: {
+        /**
+         * Title of the tip shown the first time the user opens the modal
+         */
+        title: 'Перенести или разделить?',
+        /**
+         * Text of the tip, telling moving a part apart from sharing a payment with other people. {split} is the label of the record form's button for the latter, `recordShares.add`
+         */
+        body: 'Переносите, когда часть записи относится к другой категории, например носки, купленные вместе с продуктами. А если это общий с кем-то расход, закройте это окно и нажмите «{split}» в записи.',
+      },
     },
     recordFormKinds: {
       /**
@@ -3873,10 +3927,6 @@ export default {
        * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
        */
       record: 'Записать',
-      /**
-       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
-       */
-      discard: 'Отменить',
       /**
        * Title of the confirmation before dropping one Apple Pay payment of the list
        */
@@ -4426,6 +4476,10 @@ export default {
        */
       autoCategorise: 'Выбирать категории автоматически',
       /**
+       * Label of the switch that replaces the payee of each row by the name the wallet already uses for it, such as "Migros" for "MIGROS 4471"
+       */
+      walletPayees: 'Брать имена получателей из кошелька',
+      /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
       needsColumns: 'Выберите столбец с датой и столбец с суммой.',
@@ -4471,10 +4525,6 @@ export default {
        * Button of the confirmation that closes it and returns to the import modal
        */
       keepImporting: 'Продолжить импорт',
-      /**
-       * Button of the confirmation that closes the import modal without importing
-       */
-      discard: 'Отменить',
       /**
        * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Warnings and Skipped are the names of tabs
        */

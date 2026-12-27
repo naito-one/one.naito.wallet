@@ -6,6 +6,21 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 
 ## [Unreleased]
 
+### Added
+
+- Part of a record can be moved to another category from its edit form, such as the household items of a supermarket payment. The part becomes a record of its own when you save
+- Importing a bank file can use the payee names of your wallet, such as "Migros" for "MIGROS 4471"
+- The amount of a record, and the amount you move to another category, can be a calculation, such as 4.5+12 or 12/3, with the result shown next to it
+
+### Changed
+
+- Payees that only differ by a store or order number count as the same payee, when picking categories, finding recurring payments, matching planned payments and offering to change the category of a payee's other records
+- Your changes reach your other devices faster, especially if you have several wallets
+
+### Fixed
+
+- Opening a window moves the keyboard and screen reader focus into it, instead of leaving it on the button behind
+
 ## [1.3.1] - 2026-12-27
 
 ### Added

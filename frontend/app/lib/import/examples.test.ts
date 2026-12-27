@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categoryExample, payeeExample } from './examples'
+import { categoryExample, payeeExample, payeeNameExample } from './examples'
 import { analyseSheet, readSheets } from './sheet'
 
 describe('the example of finding the payee', () => {
@@ -43,6 +43,41 @@ describe('the example of finding the payee', () => {
 
     expect(example?.off.payee).toBeNull()
     expect(example?.on.payee).toBeTruthy()
+  })
+})
+
+describe('the example of using the payee names of the wallet', () => {
+  const named = (payee: string | null) =>
+    payee?.startsWith('MIGROS') ? 'Migros' : payee
+
+  it('keeps its row while payees stay in the descriptions, where the option changes nothing', async () => {
+    const csv = [
+      'Date;Text;Amount',
+      '01.11.2026;"Achat carte de débit 01.11.2026 09:12\nCOOP GENEVE";-12.40',
+      '03.11.2026;"Achat carte de débit 03.11.2026 12:41\nMIGROS M GENEVE";-35.45',
+    ].join('\n')
+    const [sheet] = await readSheets(new TextEncoder().encode(csv), 'bank.csv')
+    const layout = analyseSheet(sheet!)
+    const settings = {
+      ...layout,
+      dateOrder: layout.dateOrder!,
+      decimal: layout.decimal!,
+    }
+
+    const taken = payeeNameExample(
+      sheet!,
+      { ...settings, cleanText: true },
+      named,
+    )
+    const left = payeeNameExample(
+      sheet!,
+      { ...settings, cleanText: false },
+      named,
+    )
+
+    expect(taken?.on).toBe('Migros')
+    expect(taken?.off).toMatch(/^MIGROS/)
+    expect(left).toEqual({ on: null, off: null })
   })
 })
 

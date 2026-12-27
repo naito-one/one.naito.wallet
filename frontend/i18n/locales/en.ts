@@ -271,7 +271,7 @@ export default {
      */
     recordsAndPlanned: '{records} and {planned}',
     /**
-     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation
+     * Offer shown after the user changed the spelling of a payee in the record form. Accepting renames {from} to {to} on the {count} other records, planned payments and debts spelled {from}, whatever the case, accents and punctuation. When {to} is {from} without its store number, the entries with other store numbers count too
      */
     renameSamePayee:
       'Also rename "{from}" to "{to}" in the other entry? | Also rename "{from}" to "{to}" in the {count} other entries?',
@@ -645,6 +645,10 @@ export default {
      * Label of the button that closes a modal without doing anything
      */
     cancel: 'Cancel',
+    /**
+     * Label of the button that drops something for good without saving it: the changes of a form, an import, or an Apple Pay payment
+     */
+    discard: 'Discard',
     /**
      * Warning shown before taking over a key rotation another device started and never finished, in the take over modal and in the password change confirmation
      *
@@ -3139,10 +3143,6 @@ export default {
        * Button keeping the Apple Pay payment, to offer it again the next time the app opens
        */
       later: 'Later',
-      /**
-       * Button dropping the Apple Pay payment for good
-       */
-      discard: 'Discard',
     },
     recordFilter: {
       /**
@@ -3344,6 +3344,60 @@ export default {
        * Title of the error notification shown when the planned payment could not be deleted
        */
       deletePlannedFailed: 'Could not delete the planned payment',
+      /**
+       * Tooltip of the disabled button moving part of a record to another category, when the record is a transfer or on a debt, or when it has no amount left to move
+       */
+      movePartBlocked: 'Nothing can be moved',
+      /**
+       * Title of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardTitle: 'Close without saving?',
+      /**
+       * Body of the confirmation shown when the user closes the record form without saving, after moving part of the record to another category
+       */
+      discardWarning:
+        'You moved part of this record to another category, which lowered its amount. If you close without saving, the move is lost and the record keeps its original amount.',
+      /**
+       * Button of the confirmation that closes it and returns to the record form
+       */
+      keepEditing: 'Keep editing',
+    },
+    recordMovePartModal: {
+      /**
+       * Hint of the amount to move: the field also takes a calculation with + - * and /, and shows its result. Keep the example as it is
+       */
+      calculate: 'You can do math, such as 4.5+12',
+      /**
+       * Title of the modal moving part of the amount of a record to another category, and label of the button opening it
+       */
+      title: 'Move part to another category',
+      /**
+       * Description of the modal moving part of the amount of a record to another category
+       */
+      description:
+        'The part becomes its own record when you save, with the same date, account and payee.',
+      /**
+       * Under the amount field, while it holds no amount that can move. {amount} is the amount the moved part has to stay below
+       */
+      limit: 'Less than {amount}',
+      /**
+       * Under the amount field. {amount} is what stays on the record once the part has moved
+       */
+      rest: '{amount} stays on this record',
+      /**
+       * Button moving the part to the category
+       */
+      move: 'Move',
+      tip: {
+        /**
+         * Title of the tip shown the first time the user opens the modal
+         */
+        title: 'Move or split?',
+        /**
+         * Text of the tip, telling moving a part apart from sharing a payment with other people. {split} is the label of the record form's button for the latter, `recordShares.add`
+         */
+        body: 'Move when part of this record should be in another category, like socks and groceries bought together. If instead the expense is shared with someone, close this and use "{split}" in the record instead.',
+      },
     },
     recordFormKinds: {
       /**
@@ -3865,10 +3919,6 @@ export default {
        * Tooltip of the button on each Apple Pay payment of the list, opening the record form filled from it, when the user has a single wallet
        */
       record: 'Record',
-      /**
-       * Tooltip of the button on each Apple Pay payment of the list that drops it, after a confirmation. Also the button confirming it
-       */
-      discard: 'Discard',
       /**
        * Title of the confirmation before dropping one Apple Pay payment of the list
        */
@@ -4418,6 +4468,10 @@ export default {
        */
       autoCategorise: 'Pick categories automatically',
       /**
+       * Label of the switch that replaces the payee of each row by the name the wallet already uses for it, such as "Migros" for "MIGROS 4471"
+       */
+      walletPayees: 'Use the payee names of your wallet',
+      /**
        * Shown when the columns hold no date or no amount yet, so the user can't go on
        */
       needsColumns:
@@ -4463,10 +4517,6 @@ export default {
        * Button of the confirmation that closes it and returns to the import modal
        */
       keepImporting: 'Keep importing',
-      /**
-       * Button of the confirmation that closes the import modal without importing
-       */
-      discard: 'Discard',
       /**
        * Above the tabs of the import's rows step, saying what will be imported and what is worth checking first. Warnings and Skipped are the names of tabs
        */

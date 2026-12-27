@@ -159,6 +159,63 @@ export function readDecimal(text: string): string | null {
   return /^-?\d+(\.\d+)?$/.test(plain) ? plain : null
 }
 
+// a number after an operator can have a sign of its own, such as 5*-3
+const CALCULATION = /^[-+]?[\d.,'’]+([-+*/][-+]?[\d.,'’]+)*$/
+const CALCULATION_STEP = /([-+*/]?)([-+]?[\d.,'’]+)/g
+
+/**
+ * Read an amount the user typed, as a number or as a calculation such as `4.5+12` or `12/3`
+ *
+ * Multiplications and divisions come first. An operator at the end is ignored, since the user is still typing
+ *
+ * @returns the result as plain decimal text, or null if the text is neither, or divides by zero
+ */
+export function readAmount(text: string): string | null {
+  const number = readDecimal(text)
+  if (number !== null) {
+    return number
+  }
+  const calculation = text
+    .replace(/\s/g, '')
+    .replaceAll('×', '*')
+    .replaceAll('÷', '/')
+    .replaceAll('−', '-')
+    .replace(/[-+*/]$/, '')
+  if (!CALCULATION.test(calculation)) {
+    return null
+  }
+  const one = toUnits('1')
+  // fractions, so 10/3*3 is exactly 10
+  let sum = { top: 0n, bottom: 1n }
+  let term = { top: 0n, bottom: 1n }
+  const addTerm = () => {
+    sum = {
+      top: sum.top * term.bottom + term.top * sum.bottom,
+      bottom: sum.bottom * term.bottom,
+    }
+  }
+  for (const [, operator, typed] of calculation.matchAll(CALCULATION_STEP)) {
+    const plain = readDecimal(typed!)
+    if (plain === null) {
+      return null
+    }
+    const units = toUnits(toMoney(plain))
+    if (operator === '*') {
+      term = { top: term.top * units, bottom: term.bottom * one }
+    } else if (operator === '/') {
+      if (units === 0n) {
+        return null
+      }
+      term = { top: term.top * one, bottom: term.bottom * units }
+    } else {
+      addTerm()
+      term = { top: operator === '-' ? -units : units, bottom: one }
+    }
+  }
+  addTerm()
+  return moneyText(fromUnits(divideRounded(sum.top * one, sum.bottom)))
+}
+
 /**
  * Read an amount to store, rounded to `decimals` when it has more
  *
@@ -187,6 +244,19 @@ export function toMoney(
       ? digits
       : `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`
   return negative && rounded !== 0n ? `-${result}` : result
+}
+
+/**
+ * Get the result of a calculation the user typed, to show next to the field. Rounded to `decimals`, like the amount we store
+ *
+ * @returns null if the text is a single number, or can't be read
+ */
+export function calculationResult(
+  text: string,
+  decimals?: number,
+): string | null {
+  const result = readDecimal(text) === null ? readAmount(text) : null
+  return result === null ? null : moneyText(toMoney(result, decimals))
 }
 
 /**

@@ -1029,6 +1029,54 @@ describe('sync engine', () => {
     ])
   })
 
+  it('uploads a parent with its child even while the outbox counts only show rows of the child table', async () => {
+    const existing = account()
+    await createLocalStore(db).applyRemote(syncTables.accounts, [existing])
+    // stop delivering the outbox counts once frozen, like a live query that hasn't caught up
+    let frozen = false
+    type LiveQuery = (
+      sql: string,
+      params: unknown[],
+      callback: (results: unknown) => void,
+    ) => ReturnType<typeof pg.live.query>
+    const query = pg.live.query.bind(pg.live) as LiveQuery
+    const delayed: LiveQuery = (sql, params, callback) =>
+      query(sql, params, (results) => {
+        if (!frozen || !sql.includes('sync_outbox')) {
+          callback(results)
+        }
+      })
+    const spy = vi
+      .spyOn(pg.live, 'query')
+      .mockImplementation(delayed as typeof pg.live.query)
+    await engine.start(USER)
+    spy.mockRestore()
+
+    let release!: () => void
+    server.ackGate = new Promise((resolve) => (release = resolve))
+    await db.insert(schema.records).values(record({ accountId: existing.id }))
+    await server.until(() => server.log.includes(`send ${WALLET}`))
+
+    // the upload loop is waiting for the server, so it reads the next batch without new counts
+    frozen = true
+    const parent = account()
+    const child = record({ accountId: parent.id })
+    await db.transaction(async (tx) => {
+      await tx.insert(schema.accounts).values(parent)
+      await tx.insert(schema.records).values(child)
+    })
+    release()
+    await server.until(() => server.stored.some((r) => r.id === child.id))
+
+    const batch = server.opened(WALLET).flatMap((s) => s.sent)[1]!
+    expect(
+      batch.segments.map(({ table, rows }) => [table, rows.map((r) => r.id)]),
+    ).toEqual([
+      ['accounts', [parent.id]],
+      ['records', [child.id]],
+    ])
+  })
+
   it("forgets the key of a deleted wallet it owns once the server stores the wallet's deleted grant", async () => {
     const own = grant()
     const store = createLocalStore(db)
@@ -1249,6 +1297,32 @@ describe('sync engine', () => {
     engine.setDemand('test', [SHARED_WALLET])
     await server.until(() => server.current(WALLET) === undefined)
     expect(server.opened(SHARED_WALLET)).toHaveLength(1)
+  })
+
+  it('uploads an edit without starting an upload on the other open wallets', async () => {
+    claimWallet(SHARED_WALLET)
+    await engine.start(USER)
+    engine.setDemand('test', [WALLET, SHARED_WALLET])
+    await synced(WALLET)
+    await synced(SHARED_WALLET)
+
+    const uploading = new Set<string>()
+    const stop = watch(
+      () => [...engine.status.uploading],
+      (domainIds) => {
+        for (const domainId of domainIds) {
+          uploading.add(domainId)
+        }
+      },
+      { flush: 'sync' },
+    )
+    const row = account()
+    await db.insert(schema.accounts).values(row)
+    await server.until(() => server.stored.some((r) => r.id === row.id))
+    await engine.idle()
+    stop()
+
+    expect([...uploading]).toEqual([WALLET])
   })
 
   it.each(['permission_denied', 'invalid_argument'] as const)(

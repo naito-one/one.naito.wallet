@@ -348,8 +348,13 @@ export function createLocalStore(db: LocalDb) {
             ...rows.map((row) => row.id as string),
           ])
         }
+        // the engine's outbox counts can be older than this transaction. relying on them could send a child without its parent
+        const waiting = await tx
+          .selectDistinct({ name: syncOutbox.tableName })
+          .from(syncOutbox)
+        const names = new Set(waiting.map((entry) => entry.name))
         let left = limit
-        for (const table of tables) {
+        for (const table of tables.filter((t) => names.has(t.sqlName))) {
           const seen = picked.get(table.sqlName) ?? []
           const rows =
             left > 0

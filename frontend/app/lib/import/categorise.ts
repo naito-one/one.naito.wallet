@@ -24,6 +24,11 @@ export interface CategorisedRow {
  */
 export type Categoriser = (row: CategorisedRow) => string
 
+/**
+ * Gives a payee the spelling the wallet uses for it, or returns it as it is
+ */
+export type PayeeNamer = (payee: string | null) => string | null
+
 // categories the fallbacks pick, by path
 const INCOME_PATH = 'Income'
 const REFUNDS_PATH = 'Income/Refunds (tax, purchase)'
@@ -693,12 +698,33 @@ export function nameKey(text: string | null): string | null {
 }
 
 /**
- * Get the payee of a row as the categoriser compares it: the payee, or the description when there is no payee
+ * Returns true if `word` is a code a bank adds to a payee, such as a store or order number: at least 3 digits, or at least 5 letters and digits with 2 digits among them
+ */
+function isCode(word: string): boolean {
+  const digits = word.match(/\p{N}/gu)?.length ?? 0
+  return digits === word.length ? digits >= 3 : digits >= 2 && word.length >= 5
+}
+
+/**
+ * Get the given payee as `nameKey` does, without the codes after its first word, so `MIGROS 4471` equals `Migros`
+ */
+export function payeeNameKey(payee: string | null): string | null {
+  return (
+    (payee &&
+      words(payee)
+        .filter((word, i) => i === 0 || !isCode(word))
+        .join(' ')) ||
+    null
+  )
+}
+
+/**
+ * Get the payee of a row as we compare it: the payee without its codes, or the description when there is no payee. A description keeps its codes, since they often tell two payments apart, such as invoice numbers
  */
 export function payeeKey(
   row: Pick<CategorisedRow, 'payee' | 'description'>,
 ): string | null {
-  return nameKey(row.payee ?? row.description)
+  return row.payee === null ? nameKey(row.description) : payeeNameKey(row.payee)
 }
 
 /**
@@ -746,6 +772,35 @@ export function learnedRecords(tx: LocalDb | LocalTx, walletId: string) {
         isNull(schema.categories.key),
       ),
     )
+}
+
+/**
+ * Build the function giving a payee the spelling the wallet uses most for it. A payee the wallet only knows with a code, or doesn't know, stays as it is
+ */
+export async function createPayeeNamer(
+  tx: LocalDb | LocalTx,
+  walletId: string,
+): Promise<PayeeNamer> {
+  // uses of each spelling, by payee
+  const spellings = new Map<string, Map<string, number>>()
+  for (const { payee } of await learnedRecords(tx, walletId)) {
+    const key = payeeNameKey(payee)
+    if (!payee || !key || nameKey(payee) !== key) {
+      continue
+    }
+    const counts = spellings.get(key) ?? new Map<string, number>()
+    counts.set(payee, (counts.get(payee) ?? 0) + 1)
+    spellings.set(key, counts)
+  }
+  const names = new Map(
+    [...spellings].map(([key, counts]) => [
+      key,
+      [...counts].sort(
+        (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
+      )[0]![0],
+    ]),
+  )
+  return (payee) => names.get(payeeNameKey(payee) ?? '') ?? payee
 }
 
 /**

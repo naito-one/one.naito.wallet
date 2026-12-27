@@ -117,7 +117,7 @@ function endPayment(outcome: 'saved' | 'later' | 'discard') {
           {{ $t('components.recordCreateButton.later') }}
         </UButton>
         <UButton color="error" block @click="endPayment('discard')">
-          {{ $t('components.recordCreateButton.discard') }}
+          {{ $t('general.discard') }}
         </UButton>
       </div>
     </template>

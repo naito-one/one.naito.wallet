@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import * as schema from '~/db/schema'
-import type { Categoriser } from '~/lib/import/categorise'
-import { categoryExample, payeeExample } from '~/lib/import/examples'
+import type { Categoriser, PayeeNamer } from '~/lib/import/categorise'
+import {
+  categoryExample,
+  payeeExample,
+  payeeNameExample,
+} from '~/lib/import/examples'
 import type { ReadSettings, Sheet } from '~/lib/import/sheet'
 
-const { sheet, categorise, missingId, categories } = defineProps<{
+const { sheet, categorise, named, missingId, categories } = defineProps<{
   sheet: Sheet
   /**
    * Picks the category of a row as the import would
    */
   categorise: Categoriser
+  /**
+   * Gives a payee its name in the wallet as the import would
+   */
+  named: PayeeNamer
   missingId: string
   categories: schema.Category[]
   /**
@@ -23,7 +31,13 @@ const autoCategorise = defineModel<boolean>('autoCategorise', {
   required: true,
 })
 
+const walletPayees = defineModel<boolean>('walletPayees', { required: true })
+
 const payeeSample = computed(() => payeeExample(sheet, settings.value))
+
+const nameSample = computed(() =>
+  payeeNameExample(sheet, settings.value, named),
+)
 
 const categoriesById = computed(
   () => new Map(categories.map((category) => [category.id, category])),
@@ -67,6 +81,22 @@ const shownCategory = computed(() =>
           (settings.cleanText ? payeeSample.on : payeeSample.off).description ??
           '—'
         }}
+      </dd>
+    </dl>
+  </div>
+  <div v-if="nameSample" class="flex flex-col gap-2">
+    <USwitch
+      v-model="walletPayees"
+      :label="$t('components.importRowsModal.walletPayees')"
+      :loading="busy"
+      :disabled="busy"
+    />
+    <dl
+      class="bg-elevated grid grid-cols-[auto_1fr] gap-x-3 rounded-md p-3 text-sm"
+    >
+      <dt class="text-muted">{{ $t('general.payee') }}</dt>
+      <dd class="truncate font-medium">
+        {{ (walletPayees ? nameSample.on : nameSample.off) ?? '—' }}
       </dd>
     </dl>
   </div>

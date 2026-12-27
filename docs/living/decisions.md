@@ -170,6 +170,8 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Dropping `uploadRequests`** with the per-table upload loops. A loop that finds nothing left ends, and rows a trigger queues meanwhile reach the engine through the outbox live query after the loop checked. The pass they schedule finds the loop still running, so without a request to check the outbox again, the rows wait for the next change.
 
+**Choosing the tables of an upload batch from the engine's outbox counts**, instead of reading the table names inside the batch's transaction. The counts come from a live query and can be older than the transaction. A parent and a child written together could then show only the child's table, and the child would be sent without its parent. The engine does use these counts to choose which streams start an upload, where an old count only delays the upload: the live query schedules another pass when it catches up. Reading every table without checking the outbox first costs about 70 ms per batch in the browser, since each query is a round trip to PGlite's worker.
+
 **Local foreign keys on the client.** A wallet's stream sends parents first, but a row this device can't open is kept in `sync_undecoded` rather than stored, so its children would be refused, and an initial sync cut short leaves children whose parents never arrived. **`DEFERRABLE` local constraints** only cover rows in the same transaction, and each message is stored in its own. **Holding back a row the local database refuses** needs somewhere outside the database to keep it, for a constraint that then protects nothing.
 
 **Foreign keys on `records.transfer_id` and `categories.category_id`.** The two halves of a transfer name each other, so neither can be stored first. A category tree could be ordered by uploading each depth in its own batch, but that burdens the client for nothing. **Writing one half then linking with a second write** needs two round-trips and leaves a window where other devices see a half-linked transfer. **Protecting a batch as one unit**, accepting a reference to a sibling in it, makes `protect` depend on the batch around a row and the order rows are applied in, to guard a link that protects nothing confidential.
@@ -518,6 +520,16 @@ Each entry names a design someone could reasonably reach for again, and says wha
 
 **Storing the account of the other side.** It goes stale once someone moves the other record to another account. A device holding the other side reads its account from it, and one that doesn't only says another wallet.
 
+**Merging the payees of a wallet on a page of their own.** Payees are plain text on each record, and a page listing them would ask the user to clean up by hand what a comparison ignoring store numbers finds on its own. A name that also holds a town, such as `COOP 2204 LAUSANNE`, stays a payee of its own, since a word can't be told from a part of the name.
+
+### Records
+
+**A record holding several categories.** Every total, budget and statistic would have to read a list of amounts instead of one category per record, and the record form would need a row per category. A receipt is entered as one record per category, and an imported payment gives part of its amount to a new record.
+
+**Linking a moved part to the record it came from.** The link would only serve to show the original payment again or give the amount back when the part is deleted, and each edit of either record would have to keep the other one right. The parts are independent records, so deleting one doesn't give its amount back.
+
+**Storing a moved part before the form is saved.** The form may hold other changes the user hasn't decided on, so we can't save it for them, and storing the new record alone would count its amount twice if they closed the form.
+
 ### Debts
 
 **A debt amount on the record itself.** A column saying how much of a record someone owes would make every balance a sum with exceptions: the account counts the whole record, the category only my part, the debt only the share. A share is a record of its own instead, so each balance stays a plain sum, and a record split with several people needs no list in a column.
@@ -545,6 +557,10 @@ Things the design does not defend against, or pays for, on purpose. None of thes
 **A rolling budget's carry follows today's rates and past records.** Records convert to the main currency at the account's current rate, so changing a rate, or editing a record of the last 2 years, changes what carries into today's period.
 
 **An older client resets rollover.** A release without the `rollover` column seals a budget without it when it edits the budget, even only its name, so every device then reads it as off.
+
+**Importing a planned payment's bank row can undo a moved part.** A row paying a planned payment replaces the record the planned payment wrote on its date, amount included. If the user moved part of that record before importing the row, the record gets its full amount back and the part counts twice. A record imported from the bank first is recognised by its id and doesn't have this problem.
+
+**Two payees that differ only by a number count as one.** A number that belongs to the name, such as in `Cafe 1900`, can't be told from a store number, so `Cafe 1900` and `Cafe` share their categories. For the same reason, a booked payment at one store can match a pending payment at another store of the same payee up to ten days away. Its row then comes unchecked and shows the pending amount, so the user decides.
 
 **Budgets that cross can overestimate a projection.** A budget on a category and one on a label some of its records carry each expect their full amount. A record both count goes to the first one in `compare`'s order only, so the other still expects its whole amount. Working out how much of each amount the other already covers would need the user to say how they overlap, which they never set.
 
