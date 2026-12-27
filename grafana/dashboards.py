@@ -53,6 +53,19 @@ CLASS_COLOURS = [
     {'matcher': {'id': 'byName', 'options': name}, 'properties': [{'id': 'color', 'value': {'mode': 'fixed', 'fixedColor': colour}}]}
     for name, colour in [('sync streams', 'blue'), ('2xx', 'green'), ('3xx', 'purple'), ('4xx', 'orange'), ('5xx', 'red')]
 ]
+STARTS_LINES = [
+    {'matcher': {'id': 'byName', 'options': name}, 'properties': [
+        {'id': 'color', 'value': {'mode': 'fixed', 'fixedColor': colour}},
+        {'id': 'custom.drawStyle', 'value': 'line'}, {'id': 'custom.lineWidth', 'value': 2}, {'id': 'custom.fillOpacity', 'value': 0},
+        {'id': 'custom.stacking', 'value': {'mode': 'none'}},
+    ]}
+    for name, colour in [('browser starts', 'yellow'), ('native starts', '#ff6ec7')]
+]
+# an hour with requests but no start counts 0, so the lines have no gap there
+STARTS = """SELECT hour AS time, source || ' starts' AS metric, sum(count) AS value FROM (
+  SELECT hour, source, count FROM stats_starts
+  UNION ALL SELECT hour, source, 0 FROM stats_requests, (VALUES ('browser'), ('native')) AS sources (source)
+) AS starts WHERE $__timeFilter(hour) GROUP BY 1, 2"""
 BARS = {'custom': {'drawStyle': 'bars', 'fillOpacity': 80, 'stacking': {'mode': 'normal'}, 'lineWidth': 0}}
 PG_VAR = db_variable(PG, '/Wallet/')
 
@@ -68,12 +81,12 @@ write(dashboard('wallet-overview', 'naito Wallet · Overview', [
           'Share of the requests answered 400 or more', defaults={'unit': 'percent', 'decimals': 1, 'thresholds': {'mode': 'absolute', 'steps': [{'color': 'green', 'value': None}, {'color': 'orange', 'value': 2}]}}),
     panel('Most accounts in an hour', 'stat', sql('SELECT max(accounts) AS "accounts" FROM stats_active WHERE $__timeFilter(hour)', 'table'), 12, 0, 6, 4),
     panel('Most sessions in an hour', 'stat', sql('SELECT max(sessions) AS "sessions" FROM stats_active WHERE $__timeFilter(hour)', 'table'), 18, 0, 6, 4),
-    panel('Requests per hour, by answer', 'timeseries', sql(f'SELECT hour AS time, {STATUS_CLASS} AS metric, sum(count) AS value FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1, 2 ORDER BY 1'), 0, 4, 24, 9,
-          'A sync stream counts once, when it closes', defaults=BARS, overrides=CLASS_COLOURS, legend={'displayMode': 'list', 'placement': 'bottom'}, tooltip={'mode': 'multi'}),
+    panel('Requests per hour, by answer', 'timeseries', sql(f'SELECT hour AS time, {STATUS_CLASS} AS metric, sum(count) AS value FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1, 2 UNION ALL {STARTS} ORDER BY 1'), 0, 4, 24, 9,
+          'A sync stream counts once, when it closes. The lines count the starts of the app in a browser and as a native app, with or without an account, which the bars leave out', defaults=BARS, overrides=CLASS_COLOURS + STARTS_LINES, legend={'displayMode': 'list', 'placement': 'bottom'}, tooltip={'mode': 'multi'}),
     panel('Failed requests per hour', 'timeseries', sql('SELECT hour AS time, 100.0 * coalesce(sum(count) FILTER (WHERE status >= 400), 0) / sum(count) AS "failed" FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1'), 0, 13, 12, 8,
           'Share of the requests answered 400 or more', defaults={'unit': 'percent', 'min': 0, 'color': {'mode': 'fixed', 'fixedColor': 'orange'}}),
     panel('Active per hour', 'timeseries', sql('SELECT hour AS time, sessions, accounts FROM stats_active WHERE $__timeFilter(hour) ORDER BY 1'), 12, 13, 12, 8,
-          'Sessions and accounts that made a request. During the hour of a deploy, a lower bound', defaults={'min': 0}),
+          'Sessions and accounts that made a request. During the hour of a deploy, a lower bound', defaults={'min': 0}, tooltip={'mode': 'multi'}),
     panel('Requests per day, by hour of the day', 'barchart', sql(f'SELECT lpad(extract(hour FROM hour)::int::text, 2, \'0\') AS "hour (UTC)", round(sum(count) / {DAYS}) AS requests FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1', 'table'), 0, 21, 12, 9,
           'Average over the range', xField='hour (UTC)'),
     panel('Requests per day, by day of the week', 'barchart', sql(f'SELECT extract(isodow FROM hour)::int || \' \' || to_char(hour, \'Dy\') AS day, round(sum(count) / ({DAYS} / 7)) AS requests FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1 ORDER BY 1', 'table'), 12, 21, 12, 9,

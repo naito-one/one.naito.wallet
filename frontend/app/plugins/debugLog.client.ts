@@ -4,7 +4,7 @@ import {
   record,
   setOpenBetaEnd,
 } from '~/lib/debugLog'
-import getRequestClient from '~/lib/getRequestClient'
+import { serverHealth } from '~/lib/serverHealth'
 
 // records what the app does for the debug report, during the open beta. it runs before the plugins that start the app, so it sees their errors
 export default defineNuxtPlugin(() => {
@@ -32,8 +32,7 @@ export default defineNuxtPlugin(() => {
 
   // the server says whether the open beta runs, before anyone logs in
   const sent = Date.now()
-  getRequestClient()
-    .health.check()
+  serverHealth()
     .then((health) => {
       const received = Date.now()
       clockOffset.value = new Date(health.now).getTime() - (sent + received) / 2

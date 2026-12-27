@@ -1,4 +1,4 @@
-import getRequestClient from '~/lib/getRequestClient'
+import { serverHealth } from '~/lib/serverHealth'
 import { APP_STORE_ID, buildStore } from '~/lib/store'
 
 // the server runs the latest release, so a device running an older version is told to update before it falls too far behind
@@ -12,7 +12,7 @@ export default defineNuxtPlugin(() => {
   const toast = useToast()
 
   async function check() {
-    const { version } = await getRequestClient().health.check()
+    const { version } = await serverHealth()
     if (!newer(version, current)) {
       return
     }

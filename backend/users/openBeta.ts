@@ -58,7 +58,7 @@ const NATIVE_ORIGINS = ['https://localhost', 'capacitor://localhost']
 /**
  * Returns true if the current request comes from a native app. False outside a request
  */
-function fromNativeApp(): boolean {
+export function fromNativeApp(): boolean {
   const request = currentRequest()
   const origin =
     request?.type === 'api-call' ? request.headers.origin : undefined

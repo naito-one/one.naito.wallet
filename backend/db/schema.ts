@@ -432,6 +432,21 @@ export const statsActive = p.pgTable('stats_active', {
 })
 
 /**
+ * Times the app was started per hour, with or without an account, in a browser or as a native app. Never linked to an account. The cleanup deletes a row after `STATS_RETENTION`
+ */
+export const statsStarts = p.pgTable(
+  'stats_starts',
+  {
+    hour: p.timestamp({ withTimezone: true }).notNull(),
+    source: p.text({ enum: ['browser', 'native'] }).notNull(),
+    count: p.integer().notNull(),
+  },
+  (table) => [p.primaryKey({ columns: [table.hour, table.source] })],
+)
+
+export type StartSource = (typeof statsStarts.$inferSelect)['source']
+
+/**
  * Invite links, which let someone sign up while registration is closed. Signing up deletes the invite. Never synced
  */
 export const signupInvites = p.pgTable('signup_invites', {

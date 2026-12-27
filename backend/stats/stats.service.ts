@@ -1,7 +1,14 @@
 import { inArray, sql } from 'drizzle-orm'
 import { DateTime, Duration } from 'luxon'
 import { db, type Executor } from '../db/database'
-import { statsActive, statsFailures, statsRequests, users } from '../db/schema'
+import {
+  statsActive,
+  statsFailures,
+  statsRequests,
+  statsStarts,
+  users,
+  type StartSource,
+} from '../db/schema'
 import log from '../lib/log'
 
 // the counts build up in memory and `flushStats` adds them to Postgres every minute, so a request never waits on the stats
@@ -24,6 +31,11 @@ const MINUTE = Duration.fromObject({ minutes: 1 }).toMillis()
  * Requests per hour and status, keyed by `${hour} ${status}`
  */
 let requests = new Map<string, number>()
+
+/**
+ * Starts of the app per hour and source, keyed by `${hour} ${source}`
+ */
+let starts = new Map<string, number>()
 
 /**
  * Failures per day, source and status, keyed by `${day} ${status} ${source}`
@@ -90,6 +102,13 @@ export function recordRequest(
 }
 
 /**
+ * Count a start of the app
+ */
+export function recordStart(source: StartSource, now = Date.now()) {
+  add(starts, `${hourOf(now)} ${source}`)
+}
+
+/**
  * Count the session `sessionId` of the account `userId` as active this hour
  */
 export function recordActive(
@@ -143,8 +162,10 @@ export function reportFailure(
  */
 export async function flushStats(executor: Executor = db, now = Date.now()) {
   const flushedRequests = requests
+  const flushedStarts = starts
   const flushedFailures = failures
   requests = new Map()
+  starts = new Map()
   failures = new Map()
   // a set keeps growing until its hour ends, so we write its size again each time, and only the larger one counts
   const sizes = [...active].map(([hour, { sessions, accounts }]) => ({
@@ -170,6 +191,24 @@ export async function flushStats(executor: Executor = db, now = Date.now()) {
           .onConflictDoUpdate({
             target: [statsRequests.hour, statsRequests.status],
             set: { count: sql`${statsRequests.count} + excluded.count` },
+          })
+      }
+      if (flushedStarts.size) {
+        await tx
+          .insert(statsStarts)
+          .values(
+            [...flushedStarts].map(([key, count]) => {
+              const [hour, source] = key.split(' ')
+              return {
+                hour: new Date(Number(hour) * HOUR),
+                source: source as StartSource,
+                count,
+              }
+            }),
+          )
+          .onConflictDoUpdate({
+            target: [statsStarts.hour, statsStarts.source],
+            set: { count: sql`${statsStarts.count} + excluded.count` },
           })
       }
       if (flushedFailures.size) {
@@ -211,6 +250,9 @@ export async function flushStats(executor: Executor = db, now = Date.now()) {
   } catch (err) {
     for (const [key, count] of flushedRequests) {
       add(requests, key, count)
+    }
+    for (const [key, count] of flushedStarts) {
+      add(starts, key, count)
     }
     for (const [key, count] of flushedFailures) {
       add(failures, key, count)

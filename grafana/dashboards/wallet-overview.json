@@ -185,7 +185,7 @@
     {
       "title": "Requests per hour, by answer",
       "type": "timeseries",
-      "description": "A sync stream counts once, when it closes",
+      "description": "A sync stream counts once, when it closes. The lines count the starts of the app in a browser and as a native app, with or without an account, which the bars leave out",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "${db}"
@@ -206,7 +206,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT hour AS time, CASE WHEN status < 200 THEN 'sync streams' WHEN status < 300 THEN '2xx' WHEN status < 400 THEN '3xx' WHEN status < 500 THEN '4xx' ELSE '5xx' END AS metric, sum(count) AS value FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1, 2 ORDER BY 1"
+          "rawSql": "SELECT hour AS time, CASE WHEN status < 200 THEN 'sync streams' WHEN status < 300 THEN '2xx' WHEN status < 400 THEN '3xx' WHEN status < 500 THEN '4xx' ELSE '5xx' END AS metric, sum(count) AS value FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1, 2 UNION ALL SELECT hour AS time, source || ' starts' AS metric, sum(count) AS value FROM (\n  SELECT hour, source, count FROM stats_starts\n  UNION ALL SELECT hour, source, 0 FROM stats_requests, (VALUES ('browser'), ('native')) AS sources (source)\n) AS starts WHERE $__timeFilter(hour) GROUP BY 1, 2 ORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -292,6 +292,72 @@
                 "value": {
                   "mode": "fixed",
                   "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "browser starts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "native starts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ff6ec7"
+                }
+              },
+              {
+                "id": "custom.drawStyle",
+                "value": "line"
+              },
+              {
+                "id": "custom.lineWidth",
+                "value": 2
+              },
+              {
+                "id": "custom.fillOpacity",
+                "value": 0
+              },
+              {
+                "id": "custom.stacking",
+                "value": {
+                  "mode": "none"
                 }
               }
             ]
@@ -383,7 +449,11 @@
         },
         "overrides": []
       },
-      "options": {},
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
       "id": 7
     },
     {

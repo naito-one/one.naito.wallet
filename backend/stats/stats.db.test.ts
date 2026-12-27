@@ -2,7 +2,12 @@ import { and, eq, gte, lt } from 'drizzle-orm'
 import { DateTime } from 'luxon'
 import { afterAll, describe, expect, it } from 'vitest'
 import { db, subscriber, type Executor } from '../db/database'
-import { statsActive, statsFailures, statsRequests } from '../db/schema'
+import {
+  statsActive,
+  statsFailures,
+  statsRequests,
+  statsStarts,
+} from '../db/schema'
 import { PayrexxError } from '../deposits/payrexx'
 import { createFixtures } from '../sync/tables/fixtures'
 import {
@@ -11,6 +16,7 @@ import {
   flushStats,
   recordActive,
   recordRequest,
+  recordStart,
   reportFailure,
 } from './stats.service'
 
@@ -26,6 +32,7 @@ const failing = {
 afterAll(async () => {
   const end = DateTime.utc(2002, 1, 1)
   await db.delete(statsRequests).where(lt(statsRequests.hour, end.toJSDate()))
+  await db.delete(statsStarts).where(lt(statsStarts.hour, end.toJSDate()))
   await db.delete(statsActive).where(lt(statsActive.hour, end.toJSDate()))
   await db.delete(statsFailures).where(lt(statsFailures.day, end.toISODate()!))
   await subscriber.close()
@@ -88,6 +95,27 @@ async function activeOn(n: number) {
   }))
 }
 
+/**
+ * Get the starts of the app stored for day `n` of 2001, by hour and source
+ */
+async function startsOn(n: number) {
+  const rows = await db
+    .select()
+    .from(statsStarts)
+    .where(
+      and(
+        gte(statsStarts.hour, day(n).toJSDate()),
+        lt(statsStarts.hour, day(n + 1).toJSDate()),
+      ),
+    )
+    .orderBy(statsStarts.hour, statsStarts.source)
+  return rows.map(({ hour, source, count }) => ({
+    hour: hour.getUTCHours(),
+    source,
+    count,
+  }))
+}
+
 describe('flushStats', () => {
   it('totals requests per hour and status, and the failed ones per day and endpoint', async () => {
     recordRequest('wallets.find', 200, undefined, at(1, 10, 15))
@@ -130,6 +158,22 @@ describe('flushStats', () => {
 
     expect(await requestsOn(3)).toEqual([{ hour: 10, status: 200, count: 1 }])
     expect(await activeOn(3)).toEqual([{ hour: 10, sessions: 1, accounts: 1 }])
+  })
+
+  it('totals the starts of the app per hour and source, over several flushes and a failed one', async () => {
+    recordStart('browser', at(7, 10, 1))
+    recordStart('native', at(7, 10, 2))
+    await flushStats(db, at(7, 10, 3))
+    recordStart('browser', at(7, 10, 4))
+    recordStart('native', at(7, 11, 1))
+    await expect(flushStats(failing, at(7, 11, 2))).rejects.toThrow()
+    await flushStats(db, at(7, 11, 3))
+
+    expect(await startsOn(7)).toEqual([
+      { hour: 10, source: 'browser', count: 2 },
+      { hour: 10, source: 'native', count: 1 },
+      { hour: 11, source: 'native', count: 1 },
+    ])
   })
 
   it('counts a failure outside a request under the status of the provider that refused it, or 0', async () => {

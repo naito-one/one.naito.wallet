@@ -25,6 +25,7 @@ import {
   statsActive,
   statsFailures,
   statsRequests,
+  statsStarts,
   storeSubscriptions,
   supportProofs,
   users,
@@ -686,6 +687,11 @@ describe('cleanUp', () => {
         .insert(statsRequests)
         .values(hours.map((hour) => ({ hour, status: 299, count: 1 })))
       await tx
+        .insert(statsStarts)
+        .values(
+          hours.map((hour) => ({ hour, source: 'browser' as const, count: 1 })),
+        )
+      await tx
         .insert(statsActive)
         .values(hours.map((hour) => ({ hour, sessions: 1, accounts: 1 })))
       await tx.insert(statsFailures).values(
@@ -704,6 +710,11 @@ describe('cleanUp', () => {
         .from(statsRequests)
         .where(inArray(statsRequests.hour, hours))
       expect(requests).toEqual([{ hour: hours[1] }])
+      const starts = await tx
+        .select({ hour: statsStarts.hour })
+        .from(statsStarts)
+        .where(inArray(statsStarts.hour, hours))
+      expect(starts).toEqual([{ hour: hours[1] }])
       const active = await tx
         .select({ hour: statsActive.hour })
         .from(statsActive)

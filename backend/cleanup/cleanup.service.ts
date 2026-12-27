@@ -25,6 +25,7 @@ import {
   statsActive,
   statsFailures,
   statsRequests,
+  statsStarts,
   storeSubscriptions,
   supportProofs,
   users,
@@ -230,6 +231,7 @@ export async function cleanUp(
 
     const statsCutoff = new Date(now - STATS_RETENTION)
     await tx.delete(statsRequests).where(lt(statsRequests.hour, statsCutoff))
+    await tx.delete(statsStarts).where(lt(statsStarts.hour, statsCutoff))
     await tx.delete(statsActive).where(lt(statsActive.hour, statsCutoff))
     await tx
       .delete(statsFailures)
