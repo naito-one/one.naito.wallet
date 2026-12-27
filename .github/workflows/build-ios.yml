@@ -78,19 +78,19 @@ jobs:
           gh api meta --jq '.ssh_keys[] | "github.com \(.)"' >> ~/.ssh/known_hosts
           cd frontend/ios/App && fastlane ios build
 
-      # build-push-deploy.yml's deploy job runs the tests, and its result can only be read by asking for it. The job's timeout ends the wait if it never finishes
+      # build-push-deploy.yml's build job runs the tests, and its result can only be read by asking for it. The job's timeout ends the wait if it never finishes
       - name: Wait for the tests
         if: env.TESTFLIGHT == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          deploy_conclusion() {
-            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" --jq '.jobs[] | select(.name == "build-push-deploy") | .conclusion // empty'
+          build_conclusion() {
+            gh api "repos/${{ github.repository }}/actions/runs/${{ github.run_id }}/jobs" --jq '.jobs[] | select(.name == "build") | .conclusion // empty'
           }
-          while [ -z "$(deploy_conclusion)" ]; do
+          while [ -z "$(build_conclusion)" ]; do
             sleep 20
           done
-          [ "$(deploy_conclusion)" = success ]
+          [ "$(build_conclusion)" = success ]
 
       - name: Upload to TestFlight
         if: env.TESTFLIGHT == 'true'

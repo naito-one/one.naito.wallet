@@ -20,13 +20,151 @@ env:
   ENCORE_CLI_VER: ${{ vars.ENCORE_CLI_VER }}
 
 jobs:
-  build-push-deploy:
+  # Runs the tests and builds the web files. Nothing here can publish, so a dependency's code can't either
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+
+      - name: Download Encore CLI script
+        run: curl -fsSL https://encore.dev/install.sh --output install.sh
+
+      - name: Install Encore CLI
+        run: bash install.sh ${{ env.ENCORE_CLI_VER }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version: ^26.12.1
+
+      - name: Install frontend dependencies
+        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        with:
+          working-directory: frontend
+
+      - name: Run frontend tests
+        run: cd frontend && pnpm test --run
+
+      # The app of an environment is built with its branch's name, which `nuxt.config.ts`'s `$env` overrides match, so `import.meta.appEnv` and the base URL follow the environment being deployed. The files take the place of the dev symlink, to include them in the docker image
+      - name: Generate frontend
+        # who takes the payments, as shown for bank and cash deposits and on a payment confirmation. Kept in repository variables, out of the repo
+        env:
+          NUXT_PUBLIC_DEPOSIT_IBAN: ${{ vars.DEPOSIT_IBAN }}
+          NUXT_PUBLIC_DEPOSIT_HOLDER: ${{ vars.DEPOSIT_HOLDER }}
+          NUXT_PUBLIC_DEPOSIT_STREET: ${{ vars.DEPOSIT_STREET }}
+          NUXT_PUBLIC_DEPOSIT_NUMBER: ${{ vars.DEPOSIT_NUMBER }}
+          NUXT_PUBLIC_DEPOSIT_POSTCODE: ${{ vars.DEPOSIT_POSTCODE }}
+          NUXT_PUBLIC_DEPOSIT_CITY: ${{ vars.DEPOSIT_CITY }}
+          NUXT_PUBLIC_DEPOSIT_COUNTRY: ${{ vars.DEPOSIT_COUNTRY }}
+          NUXT_PUBLIC_DEPOSIT_EMAIL: ${{ vars.DEPOSIT_EMAIL }}
+        run: |
+          rm backend/spa/dist
+          scripts/build-web.sh "$GITHUB_SHA" "$GITHUB_REF_NAME" backend/spa/dist
+          tar --create --file "$RUNNER_TEMP/web.tar" --directory backend/spa/dist .
+
+      - name: Install backend dependencies
+        run: cd backend && npm ci
+
+      # Runs after the frontend is generated: `encore test` parses the whole app, and spa.controller.ts fails to compile until backend/spa/dist exists
+      - name: Run backend tests
+        run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore test
+
+      - name: Upload the web files
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: web
+          path: ${{ runner.temp }}/web.tar
+
+  # Signs the web files for WEBCAT, see docs/living/webcat.md. Without a domain for the branch in WEBCAT_ORIGINS, it does nothing. We skip its steps rather than the job, because GitHub would then skip every job that comes after the deploy too
+  sign:
+    needs: build
+    runs-on: ubuntu-latest
+    # `signing-dev` holds the key. `signing-prod` holds none, and waits for a maintainer to sign and approve
+    environment: signing-${{ github.ref_name }}
+    permissions:
+      contents: write
+    env:
+      # a JSON object mapping a branch to its domain, e.g. {"dev": "dev.wallet.naito.one"}
+      DOMAIN: ${{ fromJson(vars.WEBCAT_ORIGINS || '{}')[github.ref_name] }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: env.DOMAIN != ''
+
+      # every signature we ever made, in one folder per domain
+      - name: Checkout the signatures
+        if: env.DOMAIN != ''
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          ref: webcat
+          path: webcat
+
+      - name: Install the WEBCAT CLI
+        if: env.DOMAIN != ''
+        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+        with:
+          version: 12.3.1
+
+      - name: Install the Sigsum tools
+        if: env.DOMAIN != ''
+        run: |
+          go install sigsum.org/sigsum-go/cmd/sigsum-key@v1.0.0
+          go install sigsum.org/sigsum-go/cmd/sigsum-submit@v1.0.0
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      - name: Download the web files
+        if: env.DOMAIN != ''
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: web
+
+      # the extension refuses a version lower than the last one it saw, and the run's number grows with every deploy
+      - name: Unpack the web files
+        if: env.DOMAIN != ''
+        run: |
+          mkdir web && tar --extract --file web.tar --directory web
+          echo "VERSION=$(jq -r .version package.json).$GITHUB_RUN_NUMBER.$GITHUB_RUN_ATTEMPT" >> "$GITHUB_ENV"
+
+      - name: Sign with the key of dev
+        if: env.DOMAIN != '' && github.ref_name == 'dev'
+        env:
+          WEBCAT_KEY: ${{ secrets.WEBCAT_KEY }}
+        run: |
+          (umask 077 && echo "$WEBCAT_KEY" > "$RUNNER_TEMP/key")
+          ssh-keygen -y -f "$RUNNER_TEMP/key" > "$RUNNER_TEMP/key.pub"
+          node scripts/webcat/webcat.mjs sign "webcat/$DOMAIN" web "$VERSION" "$RUNNER_TEMP/key"
+          rm "$RUNNER_TEMP/key"
+          cd webcat
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add "$DOMAIN"
+          git commit --message "Sign $DOMAIN $VERSION"
+          git push
+
+      - name: Check the signature
+        if: env.DOMAIN != ''
+        run: node scripts/webcat/webcat.mjs check "webcat/$DOMAIN" web "$VERSION"
+
+      - name: Upload the signatures
+        if: env.DOMAIN != ''
+        uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        with:
+          name: webcat
+          path: webcat/${{ env.DOMAIN }}
+
+  deploy:
+    needs: [build, sign]
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
       attestations: write
       id-token: write
+    env:
+      WEBCAT_DOMAIN: ${{ fromJson(vars.WEBCAT_ORIGINS || '{}')[github.ref_name] }}
     steps:
       - name: Checkout repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
@@ -56,34 +194,27 @@ jobs:
         with:
           node-version: ^26.12.1
 
-      - name: Install frontend dependencies
-        uses: pnpm/setup@703c52620218391530e48b9e8870d5c0082e1b9b # v2.1.0
+      - name: Download the web files
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
         with:
-          working-directory: frontend
+          name: web
+          path: ${{ runner.temp }}
 
-      - name: Run frontend tests
-        run: cd frontend && pnpm test --run
+      # they take the place of the dev symlink, to include them in the docker image
+      - name: Unpack the web files
+        run: |
+          rm backend/spa/dist && mkdir backend/spa/dist
+          tar --extract --file "$RUNNER_TEMP/web.tar" --directory backend/spa/dist
 
-      # Generate frontend and copy output in place of the dev symlink to include it in the docker image. `--envName` is the branch name, which `nuxt.config.ts`'s `$env` overrides match, so `import.meta.appEnv` and the base URL follow the environment being deployed
-      - name: Generate frontend
-        # who takes the payments, as shown for bank and cash deposits and on a payment confirmation. Kept in repository variables, out of the repo
-        env:
-          NUXT_PUBLIC_DEPOSIT_IBAN: ${{ vars.DEPOSIT_IBAN }}
-          NUXT_PUBLIC_DEPOSIT_HOLDER: ${{ vars.DEPOSIT_HOLDER }}
-          NUXT_PUBLIC_DEPOSIT_STREET: ${{ vars.DEPOSIT_STREET }}
-          NUXT_PUBLIC_DEPOSIT_NUMBER: ${{ vars.DEPOSIT_NUMBER }}
-          NUXT_PUBLIC_DEPOSIT_POSTCODE: ${{ vars.DEPOSIT_POSTCODE }}
-          NUXT_PUBLIC_DEPOSIT_CITY: ${{ vars.DEPOSIT_CITY }}
-          NUXT_PUBLIC_DEPOSIT_COUNTRY: ${{ vars.DEPOSIT_COUNTRY }}
-          NUXT_PUBLIC_DEPOSIT_EMAIL: ${{ vars.DEPOSIT_EMAIL }}
-        run: cd frontend && pnpm generate --envName ${{ steps.meta.outputs.tag-names }} && rm ../backend/spa/dist  && cp -r .output/public ../backend/spa/dist
+      - name: Add the signatures
+        if: env.WEBCAT_DOMAIN != ''
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          name: webcat
+          path: backend/spa/dist/.well-known/webcat
 
       - name: Install backend dependencies
         run: cd backend && npm ci
-
-      # Runs after the frontend is generated: `encore test` parses the whole app, and spa.controller.ts fails to compile until backend/spa/dist exists
-      - name: Run backend tests
-        run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore test
 
       - name: Build Docker image
         run: cd backend && /home/runner/.encore/bin/encore telemetry disable && /home/runner/.encore/bin/encore build docker myapp --config infra.${{ steps.meta.outputs.tag-names }}.json --base node:26-bookworm
@@ -158,7 +289,7 @@ jobs:
 
   # Uploads the Play bundle once the tests have passed. `dev` builds are released straight to the internal testing track. `prod` builds go to the production track as a draft, rolled out by hand in Play Console. Skipped until the service account's secret exists
   google-play:
-    needs: [version, build-push-deploy, android]
+    needs: [version, deploy, android]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -191,7 +322,7 @@ jobs:
   ios:
     needs: version
     if: needs.version.outputs.release == 'true'
-    # to read the result of the deploy job
+    # to read the result of the build job
     permissions:
       contents: read
       actions: read
@@ -200,7 +331,7 @@ jobs:
 
   # Tests the SDK, which compiles the frontend's code, on every push. When `prod` releases, publishes it to npm under the release's version, once the server it talks to is deployed. npm trusts this workflow through OIDC, so no token is stored
   sdk:
-    needs: [version, build-push-deploy]
+    needs: [version, deploy]
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -268,7 +399,7 @@ jobs:
 
   # Creates a GitHub Release from CHANGELOG.md, with the OSS APK attached — see CHANGELOG.md for the release process.
   release:
-    needs: [version, build-push-deploy, android]
+    needs: [version, deploy, android]
     if: needs.version.outputs.release == 'true'
     runs-on: ubuntu-latest
     permissions:

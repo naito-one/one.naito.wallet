@@ -70,6 +70,10 @@ Repository secrets, under Settings → Secrets and variables → Actions. `GITHU
 - **`COOLIFY_TOKEN`** is a Coolify API token with permission to deploy, created in Coolify under Keys & Tokens → API tokens. `build-push-deploy.yml` sends it to start a deploy after pushing the image.
 - **`PAT_WWW_TOKEN`** is a GitHub personal access token that can dispatch workflows on `naito-one/one.naito.www`. `build-push-deploy.yml` uses it to rebuild naito.one after a release. Create a fine-grained token in GitHub under Settings → Developer settings → Personal access tokens, for that repository only, with read and write access to its contents.
 
+### WEBCAT
+
+- **`WEBCAT_KEY`** signs the web files of `dev`, and lives in the environment `signing-dev`. [WEBCAT](../living/webcat.md#setting-up-a-domain) tells how to create it.
+
 ### Android
 
 - **`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD`** sign the APK and the AAB. They are the upload keystore in base64 (`base64 -w0 upload.jks`), its password, the name of the key inside it and that key's password. A PKCS12 keystore, the default since Java 9, uses the keystore password for the key too. `keytool -list -keystore upload.jks` shows the alias. The keystore was made with:

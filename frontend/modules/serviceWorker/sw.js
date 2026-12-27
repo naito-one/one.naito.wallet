@@ -27,6 +27,13 @@ self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return
   const path = cachedPath(event.request)
   if (!path) return
+  const url = new URL(event.request.url)
+  // the server redirects a page to its address with a slash. WEBCAT only accepts the page there
+  if (path === `${url.pathname}/index.html`) {
+    url.pathname += '/'
+    event.respondWith(Response.redirect(url, 307))
+    return
+  }
   event.respondWith(
     caches
       .open(CACHE)

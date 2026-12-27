@@ -49,6 +49,9 @@ const appVersion = JSON.parse(
 
 // https://nuxt.com/docs/api/configuration/nuxt-config
 export default defineNuxtConfig({
+  // scripts/build-web.sh sets the commit, so that two builds of a commit give the same files. Nuxt picks a random id otherwise
+  buildId: process.env.BUILD_ID,
+
   $env: {
     dev: envConfig('dev'),
     prod: envConfig('prod'),
@@ -176,6 +179,8 @@ export default defineNuxtConfig({
     // the other routes are client-side pages. search engines don't list them
     excludeAppSources: true,
     urls: indexedPages,
+    // the comment they add holds the time of the build
+    credits: false,
   },
   robots: {
     enabled: true,

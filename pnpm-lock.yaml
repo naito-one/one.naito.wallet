@@ -8,6 +8,9 @@ importers:
 
   .:
     devDependencies:
+      '@freedomofpress/webcat-cli':
+        specifier: 1.0.1
+        version: 1.0.1
       husky:
         specifier: ^9.1.7
         version: 9.1.7
@@ -28,6 +31,11 @@ packages:
 
   '@emnapi/runtime@1.11.3':
     resolution: {integrity: sha512-Xz4Tpyki7XyrpbUK1jR1AhdAdaXyhhY4lZ3neLodmhpuWfy2PAQN5B46sAiU4liOXGLkHypn/qU+jvfWSCYYLA==}
+
+  '@freedomofpress/webcat-cli@1.0.1':
+    resolution: {integrity: sha512-6OnEiCmmRk3J8QKdwBz1BmcCSG0Z4bMkFP/wxnlqjsU4QfbTdQgvso1BHDrIY4G3eoTtudnv7kOt8O31SA6vdA==}
+    engines: {node: '>=22.12.0'}
+    hasBin: true
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -415,6 +423,8 @@ snapshots:
     dependencies:
       tslib: 2.9.1
     optional: true
+
+  '@freedomofpress/webcat-cli@1.0.1': {}
 
   '@img/colour@1.1.0': {}
 

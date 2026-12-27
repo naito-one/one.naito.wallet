@@ -57,7 +57,7 @@ jobs:
           NUXT_PUBLIC_DEPOSIT_CITY: ${{ vars.DEPOSIT_CITY }}
           NUXT_PUBLIC_DEPOSIT_COUNTRY: ${{ vars.DEPOSIT_COUNTRY }}
           NUXT_PUBLIC_DEPOSIT_EMAIL: ${{ vars.DEPOSIT_EMAIL }}
-        run: cd frontend && pnpm exec nuxt generate --envName ${{ github.ref_name == 'prod' && 'prod' || 'dev' }}
+        run: scripts/build-web.sh "$GITHUB_SHA" ${{ github.ref_name == 'prod' && 'prod' || 'dev' }} frontend/.output/public
 
       - name: Copy the frontend into the Android project
         run: cd frontend && pnpm exec cap sync android

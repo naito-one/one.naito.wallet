@@ -521,7 +521,7 @@ What an API key is, what it holds and what a rotation does to it is Section 8.4 
 
 **Offline** — `frontend/modules/serviceWorker/` writes `sw.js` after the build, carrying the SHA-256 of every generated file. The service worker downloads them all when it installs, refuses any whose hash doesn't match, and reuses unchanged files from the previous version. It then answers every precached path from its cache, and every navigation outside `/api/` with the page the server would send, so the app opens without a network. A new version waits until every tab has closed, or until the user accepts the toast `useServiceWorker` shows, which reloads every tab into it at once, so tabs sharing the local database never run two versions. `site.webmanifest` makes the app installable.
 
-**Hosting** — Coolify on an Infomaniak VPS, with `dev` and `prod` apps driven from branches of the same name by `.github/workflows/build-push-deploy.yml`, which pushes the image and calls Coolify's deploy webhook. `self-hosting.md` sets up a new environment, and the `deploy-naito-wallet` skill lets an agent follow it.
+**Hosting** — Coolify on an Infomaniak VPS, with `dev` and `prod` apps driven from branches of the same name by `.github/workflows/build-push-deploy.yml`, which builds the web files, signs them for [WEBCAT](../living/webcat.md) when the branch has a domain there, pushes the image and calls Coolify's deploy webhook. `self-hosting.md` sets up a new environment, and the `deploy-naito-wallet` skill lets an agent follow it.
 
 **Database** — Postgres, one instance per environment, created and configured as `self-hosting.md` describes.
 
