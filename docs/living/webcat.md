@@ -71,7 +71,7 @@ Three things stay out of reach. A malicious commit pushed to `prod` is built the
 - **The time of the build** is written in the generated pages and in `_nuxt/builds/`. `frontend/modules/buildTime.ts` replaces it with the time of the commit, before `sw.js` is written, since `sw.js` holds the hash of every page.
 - **The deposit details** come from repository variables, which `scripts/sign.mjs` reads with `gh`. The app shows them to everyone, so they are no secret.
 
-Once this holds between CI and a second machine, the manifest can also name our repository as its `source`, so that anyone can rebuild and compare. WEBCAT then wants a git tag for each version we deploy.
+CI and a maintainer's machine gave the same files for the first `dev` build made this way, commit `56d720a`. The manifest can therefore also name our repository as its `source`, so that anyone can rebuild and compare. WEBCAT then wants a git tag for each version we deploy.
 
 ## Versions and history
 
@@ -87,7 +87,7 @@ Once this holds between CI and a second machine, the manifest can also name our 
 
 ## Order of work
 
-1. On `dev`, set up the key, the domain's TXT record, the enrollment and `WEBCAT_ORIGINS`, as [below](#setting-up-a-domain). Compare the files CI built with a build of the same commit on the maintainer's machine.
+1. On `dev`, set up the key, the domain's TXT record, the enrollment and `WEBCAT_ORIGINS`, as [below](#setting-up-a-domain).
 2. Gandalf submits the enrollment of `dev.wallet.naito.one`.
 3. In Firefox with the extension, Gandalf tries: first visit, login, an expired session, sync, offline, at least two deploys with a tab left open, and a page on another site that calls our API through the SDK, since the extension checks those responses too.
 4. Write `scripts/sign.mjs`, and use it on `prod` for the web app and the APK. The enrollment of `prod` waits.
