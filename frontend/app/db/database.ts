@@ -13,7 +13,9 @@ import type { PgColumn, PgSelectConfig } from 'drizzle-orm/pg-core'
 import { PgDialect } from 'drizzle-orm/pg-core/dialect'
 import { drizzle, type PgliteDatabase } from 'drizzle-orm/pglite'
 import { computed, onScopeDispose, shallowRef, watch } from 'vue'
+import { hasWebcat } from '../lib/webcat'
 import { deferredClient } from './deferred'
+import { answerFileRequest, FILE_REQUEST } from './files'
 import {
   BOOT_REPORT,
   DRAIN_REPLY,
@@ -156,6 +158,8 @@ async function connect() {
   const connected = (await PGliteWorker.create(made, {
     id: DB_NAME,
     extensions: { live },
+    // the worker can't see the extension
+    meta: { webcat: hasWebcat() },
   })) as LocalPg
   if (mine !== generation) {
     forget(made)
@@ -228,6 +232,10 @@ function forget(worker: Worker) {
 function onWorkerMessage(event: MessageEvent) {
   // ignore late reports from a terminated worker
   if (event.target !== holder) {
+    return
+  }
+  if (event.data?.type === FILE_REQUEST) {
+    void answerFileRequest(event)
     return
   }
   if (event.data?.type === BOOT_REPORT) {

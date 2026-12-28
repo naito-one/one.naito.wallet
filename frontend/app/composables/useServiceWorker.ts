@@ -1,5 +1,6 @@
 import { Duration } from 'luxon'
 import { NaitoOneLink } from '#components'
+import { hasWebcat } from '~/lib/webcat'
 
 const TOAST_ID = 'app-update'
 
@@ -62,8 +63,8 @@ export default function useServiceWorker() {
 
   // after the app is up, so the download doesn't slow its start
   onNuxtReady(async () => {
-    // WEBCAT's extension sets `hasWebcat`. sw.js answers less when it is there
-    const webcat = 'hasWebcat' in window
+    // sw.js answers less when the extension is there
+    const webcat = hasWebcat()
     const registration = await navigator.serviceWorker.register(
       webcat ? '/sw.js?webcat' : '/sw.js',
     )

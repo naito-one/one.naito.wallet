@@ -23,6 +23,7 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 - Changing the category of one payment of a recurring payment found in an import changes it for all of its payments
 - Opening a window moves the keyboard and screen reader focus into it, instead of leaving it on the button behind
 - Syncing starts right away when you open the app or come back online, instead of sometimes up to a second later
+- The web app opens without a network in Firefox
 
 ## [1.3.1] - 2026-12-27
 

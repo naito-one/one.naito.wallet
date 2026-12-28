@@ -1,6 +1,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { worker } from '@electric-sql/pglite/worker'
 import { drizzle } from 'drizzle-orm/pglite'
+import { fetchThroughPage } from './files'
 import {
   BOOT_REPORT,
   createFlushScheduler,
@@ -68,8 +69,9 @@ async function openForBackup(): Promise<PGlite> {
 // `init` runs on the leader only, so migrations run once per election
 // the `live` extension is declared on `PGliteWorker` in the main thread, where live queries subscribe
 worker({
-  async init() {
+  async init({ meta }) {
     postMessage({ type: BOOT_REPORT })
+    fetchThroughPage(meta.webcat)
     // no `relaxedDurability`, because it ignores write failures. we schedule flushes ourselves below
     const pg = new PGlite(`idb://${DB_NAME}`, {
       initDbStartParams: INITDB_PARAMS,

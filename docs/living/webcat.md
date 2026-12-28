@@ -1,6 +1,6 @@
 # WEBCAT
 
-The design for supporting [WEBCAT](https://webcat.tech) on `dev.wallet.naito.one`, then on `wallet.naito.one`. `dev` is signed on every deploy and enrolled on WEBCAT's chain, and waits for the tests in Firefox. `prod` has no signing yet. We use version 1.0.1 of WEBCAT's CLI. What this page says about the extension comes from its source, read on 2026-12-27.
+The design for supporting [WEBCAT](https://webcat.tech) on `dev.wallet.naito.one`, then on `wallet.naito.one`. `dev` is signed on every deploy and enrolled on WEBCAT's chain, and waits for the tests in Firefox. `prod` has no signing yet. We use version 1.0.1 of WEBCAT's CLI. What this page says about the extension comes from its source and from tests with version 3.3.0 in Firefox 153.
 
 With WEBCAT's Firefox extension, the browser only runs our web app if every file matches a manifest we signed. Our signing keys are enrolled for the domain in WEBCAT's public list. A user without the extension notices nothing.
 
@@ -82,6 +82,7 @@ CI and a maintainer's machine gave the same files for the first `dev` build made
 
 - **The service worker** has a separate mode for the extension, described [below](#offline-with-the-extension).
 - **`scripts/webcat/wasm.json`** lists the WebAssembly code that PGlite compiles from elsewhere than a `.wasm` file. The extension blocks any code missing from the manifest, and the database then never opens. `frontend/app/db/webcat.test.ts` fails when an upgrade of PGlite changes the list.
+- **The database's worker** gets PGlite's files through the page (`frontend/app/db/files.ts`), because its own downloads never end. Before it hands over a file of the manifest, the extension waits for Firefox to report the request as completed (`onCompleted`). For a request of a worker, Firefox only does so once the extension has handed over the file. The extension skips the wait for service workers, which have the same problem, but not for the workers of a page.
 - **`200.html`** is the manifest's only fallback, the page accepted at any address. WEBCAT wants it at `/.well-known/webcat/hashes/<hash>`. Encore doesn't serve files without an extension, but answers unknown paths with `200.html`, which is the right content.
 - **Leaving WEBCAT** needs `/.well-known/webcat/enrollment.json` to answer 404, and today a missing file answers with `200.html`. We add that endpoint if we ever leave.
 - **The policy** needs no change: `webcat csp check` accepts it.
@@ -90,7 +91,7 @@ CI and a maintainer's machine gave the same files for the first `dev` build made
 
 The extension receives the right content of a file that a service worker answers with, but empties it. It waits for a marker that it writes when the response headers arrive (`onHeadersReceived`), and Firefox never sends that event for these files. Files from the browser's HTTP cache do send it.
 
-So `useServiceWorker` installs `/sw.js?webcat` when `window.hasWebcat` is set, and in that mode `sw.js` only answers page loads while the browser is offline. The scripts, the styles and the database's files come from the HTTP cache, which the install fills. Online, every file reaches the extension as if there were no service worker. In a test in Firefox 153, with an extension that filters files the way WEBCAT does, the app opened offline with its database.
+So `useServiceWorker` installs `/sw.js?webcat` when `window.hasWebcat` is set, and in that mode `sw.js` only answers page loads while the browser is offline. The scripts, the styles and the database's files come from the HTTP cache, which the install fills. Online, every file reaches the extension as if there were no service worker. The app then opens offline with its database.
 
 The offline use of these users has limits that other users don't have:
 
@@ -99,7 +100,11 @@ The offline use of these users has limits that other users don't have:
 - **When the browser evicts a file** from its HTTP cache, the app can't open offline until it has been online again.
 - **Offline, the extension doesn't check the page itself**, because Firefox gives it no access to a page that a service worker answers with. `sw.js` is signed, and only stores a page whose hash it knows.
 
-Two changes in the extension would lift most of them, and we ask the WEBCAT team for both: accept a file without a marker when its whole content matches the manifest, and keep the verified manifest across restarts.
+## What we ask the WEBCAT team
+
+- Accept a file without a marker when its whole content matches the manifest. The service worker could then answer with every file.
+- Keep the verified manifest across restarts of the browser.
+- Skip the wait for `onCompleted` for the workers of a page too. We could then drop the detour through the page while online.
 
 ## Order of work
 
