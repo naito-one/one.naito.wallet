@@ -11,7 +11,7 @@ const NOT_PRECACHED = [
   'robots.txt',
   'sitemap.xml',
   '__sitemap__/**',
-  // Nuxt reads it to learn about a newer build. A cached copy would always describe the running build
+  // only Nuxt's check for a newer build reads it, and nuxt.config.ts turns that off
   '_nuxt/builds/latest.json',
 ]
 

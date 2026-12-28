@@ -10,7 +10,10 @@ Both come from reading the extension's code, and still need the tests in Firefox
 
 **Every response needs the Content-Security-Policy, API errors included.** The extension replaces the whole page with an error when a response lacks the header, and Encore sends errors without it, such as the 401 of an expired session. So Traefik sets the policy on every response, with a `customResponseHeaders` label on the app in Coolify, which replaces the one Encore sends. `dev` has it. `prod` needs it before its enrollment, and a change to the policy in `backend/lib/headers.ts` has to reach the label too. WebSocket handshakes don't get the header, and the extension doesn't check them.
 
-**A deploy may reload the tabs that are already open.** The extension keeps the manifest for the browser session. When a tab then loads a file that the deploy changed, the extension fetches the new manifest and reloads the tab without asking, so the user could lose a form they are filling in. We see on `dev` how it behaves.
+**After a deploy, open tabs reload without asking.** The user then loses a form they were filling in. It happens in two ways:
+
+- **When another tab opens the app**, as seen on `dev`. The extension notices the new version and removes the site's service workers. The new tab installs the new service worker, which takes over the other tabs, and `useServiceWorker` reloads them. We keep that reload, because two versions must never share the local database.
+- **When an open tab downloads a file the deploy changed.** According to its source, the extension fetches the new manifest and reloads that tab. The app shouldn't do that: the service worker already stored every hashed file in the HTTP cache, we don't ask for a new `sw.js` under the extension, and `nuxt.config.ts` turns off Nuxt's hourly request for `builds/latest.json`. The browser may still evict a file from its cache.
 
 ## What we sign
 

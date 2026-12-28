@@ -87,7 +87,12 @@ export default defineNuxtConfig({
   devtools: { enabled: true },
   // the Content-Security-Policy blocks inline scripts, and an import map can only be inline. `modules/externalScripts.ts` moves the other inline scripts into files
   // the prerendered pages load no data, so they need no payload files
-  experimental: { entryImportMap: false, payloadExtraction: false },
+  // `useServiceWorker` offers new versions. Nuxt's hourly check would reload the app on the next page change, and would make WEBCAT's extension reload the tab at once (docs/living/webcat.md)
+  experimental: {
+    entryImportMap: false,
+    payloadExtraction: false,
+    checkOutdatedBuildInterval: false,
+  },
 
   runtimeConfig: {
     public: {
