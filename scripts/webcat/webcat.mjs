@@ -45,6 +45,11 @@ function contentSecurityPolicy() {
 }
 
 /**
+ * Hashes of the WebAssembly code that PGlite compiles without a .wasm file: libraries of Postgres packed in pglite.data, and small wrappers it generates. The CLI only finds the .wasm files, and the extension blocks everything else. frontend/app/db/webcat.test.ts checks the list
+ */
+const wasm = readJson(fileURLToPath(new URL('wasm.json', import.meta.url)))
+
+/**
  * Write the unsigned manifest of the web files into the directory `work`, and return its path
  */
 function generateManifest(work, webFiles, version) {
@@ -57,6 +62,7 @@ function generateManifest(work, webFiles, version) {
       default_csp: contentSecurityPolicy(),
       // the page the server sends at any address without a file
       fallbacks: ['/200.html'],
+      wasm,
     }),
   )
   webcat(

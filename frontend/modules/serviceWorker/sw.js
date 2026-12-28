@@ -4,6 +4,10 @@
 
 const CACHE = `app-${VERSION}`
 
+// useServiceWorker installs us as `/sw.js?webcat` when the browser has WEBCAT's extension. The extension empties every file a service worker answers with, except pages (docs/living/webcat.md)
+// so we only answer page loads, and only offline. The browser's HTTP cache holds the other files
+const WEBCAT = location.search === '?webcat'
+
 self.addEventListener('install', (event) => event.waitUntil(precache()))
 
 // every open tab reloads into the new version, so no tab needs the files of the old one any more
@@ -25,15 +29,10 @@ self.addEventListener('message', (event) => {
 
 self.addEventListener('fetch', (event) => {
   if (event.request.method !== 'GET') return
+  // online, the extension checks the page against the signed manifest
+  if (WEBCAT && (event.request.mode !== 'navigate' || navigator.onLine)) return
   const path = cachedPath(event.request)
   if (!path) return
-  const url = new URL(event.request.url)
-  // the server redirects a page to its address with a slash. WEBCAT only accepts the page there
-  if (path === `${url.pathname}/index.html`) {
-    url.pathname += '/'
-    event.respondWith(Response.redirect(url, 307))
-    return
-  }
   event.respondWith(
     caches
       .open(CACHE)
@@ -71,7 +70,8 @@ async function precache() {
   await Promise.all(
     Object.entries(PRECACHE).map(async ([path, hash]) => {
       // most files didn't change since the previous version, and PGlite alone is 16 MB, so we reuse what we already hold
-      const previous = await caches.match(path)
+      // with WEBCAT we download them all, which also stores them in the HTTP cache
+      const previous = WEBCAT ? undefined : await caches.match(path)
       const response =
         (await verified(previous, hash)) ?? (await download(path, hash))
       await cache.put(path, response)

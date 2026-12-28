@@ -20,9 +20,12 @@ beforeEach(async () => {
 afterEach(() => rm(publicDir, { recursive: true }))
 
 /**
- * Navigate to `path` with the built service worker in control. Its cache holds the path of each file as the content
+ * Send a request for `path` through the built service worker. Its cache holds the path of each file as the content. Returns undefined if it leaves the request to the browser
  */
-async function navigate(path: string) {
+async function request(
+  path: string,
+  { mode = 'navigate', search = '', onLine = true } = {},
+) {
   await writeServiceWorker(publicDir)
   const listeners = new Map<string, (event: unknown) => void>()
   runInNewContext(await readFile(join(publicDir, 'sw.js'), 'utf8'), {
@@ -33,29 +36,35 @@ async function navigate(path: string) {
     caches: {
       open: async () => ({ match: async (file: string) => new Response(file) }),
     },
-    location: { origin: ORIGIN },
+    location: { origin: ORIGIN, search },
+    navigator: { onLine },
     URL,
     Response,
   })
-  return new Promise<Response>((resolve) =>
-    listeners.get('fetch')!({
-      request: { method: 'GET', mode: 'navigate', url: `${ORIGIN}${path}` },
-      respondWith: resolve,
-    }),
-  )
+  let response: Promise<Response> | undefined
+  listeners.get('fetch')!({
+    request: { method: 'GET', mode, url: `${ORIGIN}${path}` },
+    respondWith: (answer: Promise<Response>) => (response = answer),
+  })
+  return response
 }
-
-it('redirects a prerendered page to its address with a slash, like the server', async () => {
-  const response = await navigate('/login?next=1')
-  expect(response.status).toBe(307)
-  expect(response.headers.get('Location')).toBe(`${ORIGIN}/login/?next=1`)
-})
 
 it.each([
   ['/', '/index.html'],
+  ['/login', '/login/index.html'],
   ['/login/', '/login/index.html'],
   ['/wallets/x', '/200.html'],
 ])('answers %s with %s from the cache', async (path, file) => {
-  const response = await navigate(path)
-  expect(await response.text()).toBe(file)
+  const response = await request(path)
+  expect(await response?.text()).toBe(file)
+})
+
+it("with WEBCAT's extension, answers only page loads, and only offline", async () => {
+  const webcat = { search: '?webcat' }
+  const offline = { ...webcat, onLine: false }
+  expect(await request('/', webcat)).toBeUndefined()
+  expect(
+    await request('/200.html', { ...offline, mode: 'cors' }),
+  ).toBeUndefined()
+  expect(await (await request('/', offline))?.text()).toBe('/index.html')
 })

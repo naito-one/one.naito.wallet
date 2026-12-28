@@ -26,6 +26,142 @@
   },
   "panels": [
     {
+      "title": "Accounts",
+      "type": "stat",
+      "description": "Registered right now, whatever the range",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${db}"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${db}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS \"accounts\" FROM users"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "id": 1
+    },
+    {
+      "title": "Paying accounts",
+      "type": "stat",
+      "description": "Paid through the website or an app store until later than now, whatever the range",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${db}"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 0,
+        "w": 8,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${db}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS \"accounts\" FROM users u WHERE u.paid_until > now() OR (EXISTS (SELECT FROM store_subscriptions s WHERE s.user_id = u.id AND s.expires_at > now()))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "id": 2
+    },
+    {
+      "title": "Paying on the web",
+      "type": "stat",
+      "description": "Paid through the website until later than now, and no running app store subscription",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${db}"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${db}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS \"accounts\" FROM users u WHERE u.paid_until > now() AND NOT (EXISTS (SELECT FROM store_subscriptions s WHERE s.user_id = u.id AND s.expires_at > now()))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "id": 3
+    },
+    {
+      "title": "Paying in an app",
+      "type": "stat",
+      "description": "An app store subscription running until later than now, whatever the website time",
+      "datasource": {
+        "type": "grafana-postgresql-datasource",
+        "uid": "${db}"
+      },
+      "gridPos": {
+        "x": 20,
+        "y": 0,
+        "w": 4,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "grafana-postgresql-datasource",
+            "uid": "${db}"
+          },
+          "editorMode": "code",
+          "format": "table",
+          "rawQuery": true,
+          "rawSql": "SELECT count(*) AS \"accounts\" FROM users u WHERE (EXISTS (SELECT FROM store_subscriptions s WHERE s.user_id = u.id AND s.expires_at > now()))"
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "options": {},
+      "id": 4
+    },
+    {
       "title": "Requests",
       "type": "stat",
       "description": "",
@@ -35,7 +171,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 0,
+        "y": 4,
         "w": 6,
         "h": 4
       },
@@ -62,7 +198,7 @@
         "overrides": []
       },
       "options": {},
-      "id": 1
+      "id": 5
     },
     {
       "title": "Failed",
@@ -74,7 +210,7 @@
       },
       "gridPos": {
         "x": 6,
-        "y": 0,
+        "y": 4,
         "w": 6,
         "h": 4
       },
@@ -112,7 +248,7 @@
         "overrides": []
       },
       "options": {},
-      "id": 2
+      "id": 6
     },
     {
       "title": "Most accounts in an hour",
@@ -124,7 +260,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 0,
+        "y": 4,
         "w": 6,
         "h": 4
       },
@@ -146,7 +282,7 @@
         "overrides": []
       },
       "options": {},
-      "id": 3
+      "id": 7
     },
     {
       "title": "Most sessions in an hour",
@@ -158,7 +294,7 @@
       },
       "gridPos": {
         "x": 18,
-        "y": 0,
+        "y": 4,
         "w": 6,
         "h": 4
       },
@@ -180,19 +316,19 @@
         "overrides": []
       },
       "options": {},
-      "id": 4
+      "id": 8
     },
     {
       "title": "Requests per hour, by answer",
       "type": "timeseries",
-      "description": "A sync stream counts once, when it closes. The lines count the starts of the app in a browser and as a native app, with or without an account, which the bars leave out",
+      "description": "A sync stream counts once, when it closes. The starts of the app are left out",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "${db}"
       },
       "gridPos": {
         "x": 0,
-        "y": 4,
+        "y": 8,
         "w": 24,
         "h": 9
       },
@@ -206,7 +342,7 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT hour AS time, CASE WHEN status < 200 THEN 'sync streams' WHEN status < 300 THEN '2xx' WHEN status < 400 THEN '3xx' WHEN status < 500 THEN '4xx' ELSE '5xx' END AS metric, sum(count) AS value FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1, 2 UNION ALL SELECT hour AS time, source || ' starts' AS metric, sum(count) AS value FROM (\n  SELECT hour, source, count FROM stats_starts\n  UNION ALL SELECT hour, source, 0 FROM stats_requests, (VALUES ('browser'), ('native')) AS sources (source)\n) AS starts WHERE $__timeFilter(hour) GROUP BY 1, 2 ORDER BY 1"
+          "rawSql": "SELECT hour AS time, CASE WHEN status < 200 THEN 'sync streams' WHEN status < 300 THEN '2xx' WHEN status < 400 THEN '3xx' WHEN status < 500 THEN '4xx' ELSE '5xx' END AS metric, sum(count) AS value FROM stats_requests WHERE $__timeFilter(hour) GROUP BY 1, 2 ORDER BY 1"
         }
       ],
       "fieldConfig": {
@@ -295,72 +431,6 @@
                 }
               }
             ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "browser starts"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "yellow"
-                }
-              },
-              {
-                "id": "custom.drawStyle",
-                "value": "line"
-              },
-              {
-                "id": "custom.lineWidth",
-                "value": 2
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 0
-              },
-              {
-                "id": "custom.stacking",
-                "value": {
-                  "mode": "none"
-                }
-              }
-            ]
-          },
-          {
-            "matcher": {
-              "id": "byName",
-              "options": "native starts"
-            },
-            "properties": [
-              {
-                "id": "color",
-                "value": {
-                  "mode": "fixed",
-                  "fixedColor": "#ff6ec7"
-                }
-              },
-              {
-                "id": "custom.drawStyle",
-                "value": "line"
-              },
-              {
-                "id": "custom.lineWidth",
-                "value": 2
-              },
-              {
-                "id": "custom.fillOpacity",
-                "value": 0
-              },
-              {
-                "id": "custom.stacking",
-                "value": {
-                  "mode": "none"
-                }
-              }
-            ]
           }
         ]
       },
@@ -373,7 +443,7 @@
           "mode": "multi"
         }
       },
-      "id": 5
+      "id": 9
     },
     {
       "title": "Failed requests per hour",
@@ -385,7 +455,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 13,
+        "y": 17,
         "w": 12,
         "h": 8
       },
@@ -413,20 +483,24 @@
         },
         "overrides": []
       },
-      "options": {},
-      "id": 6
+      "options": {
+        "tooltip": {
+          "mode": "multi"
+        }
+      },
+      "id": 10
     },
     {
       "title": "Active per hour",
       "type": "timeseries",
-      "description": "Sessions and accounts that made a request. During the hour of a deploy, a lower bound",
+      "description": "Sessions and accounts that made a request, a lower bound during the hour of a deploy, and starts of the app in a browser and as a native app, with or without an account",
       "datasource": {
         "type": "grafana-postgresql-datasource",
         "uid": "${db}"
       },
       "gridPos": {
         "x": 12,
-        "y": 13,
+        "y": 17,
         "w": 12,
         "h": 8
       },
@@ -440,21 +514,82 @@
           "editorMode": "code",
           "format": "time_series",
           "rawQuery": true,
-          "rawSql": "SELECT hour AS time, sessions, accounts FROM stats_active WHERE $__timeFilter(hour) ORDER BY 1"
+          "rawSql": "SELECT hour AS time, metric, value FROM stats_active, LATERAL (VALUES ('sessions', sessions), ('accounts', accounts)) AS counts (metric, value)\nWHERE $__timeFilter(hour) UNION ALL SELECT hour AS time, source || ' starts' AS metric, sum(count) AS value FROM (\n  SELECT hour, source, count FROM stats_starts\n  UNION ALL SELECT hour, source, 0 FROM stats_requests, (VALUES ('browser'), ('native')) AS sources (source)\n) AS starts WHERE $__timeFilter(hour) GROUP BY 1, 2 ORDER BY 1"
         }
       ],
       "fieldConfig": {
         "defaults": {
           "min": 0
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "sessions"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "green"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "accounts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "blue"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "browser starts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "yellow"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "native starts"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "#ff6ec7"
+                }
+              }
+            ]
+          }
+        ]
       },
       "options": {
         "tooltip": {
           "mode": "multi"
         }
       },
-      "id": 7
+      "id": 11
     },
     {
       "title": "Requests per day, by hour of the day",
@@ -466,7 +601,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 21,
+        "y": 25,
         "w": 12,
         "h": 9
       },
@@ -490,7 +625,7 @@
       "options": {
         "xField": "hour (UTC)"
       },
-      "id": 8
+      "id": 12
     },
     {
       "title": "Requests per day, by day of the week",
@@ -502,7 +637,7 @@
       },
       "gridPos": {
         "x": 12,
-        "y": 21,
+        "y": 25,
         "w": 12,
         "h": 9
       },
@@ -526,193 +661,7 @@
       "options": {
         "xField": "day"
       },
-      "id": 9
-    },
-    {
-      "type": "row",
-      "title": "Beta",
-      "collapsed": false,
-      "gridPos": {
-        "x": 0,
-        "y": 30,
-        "w": 24,
-        "h": 1
-      },
-      "panels": [],
-      "id": 10
-    },
-    {
-      "title": "Accounts",
-      "type": "stat",
-      "description": "Registered right now, whatever the range",
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "${db}"
-      },
-      "gridPos": {
-        "x": 0,
-        "y": 31,
-        "w": 6,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "${db}"
-          },
-          "editorMode": "code",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT count(*) AS \"accounts\" FROM users"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "options": {},
-      "id": 11
-    },
-    {
-      "title": "Beta seats taken",
-      "type": "gauge",
-      "description": "Out of OPEN_BETA_SEATS, written here as 15",
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "${db}"
-      },
-      "gridPos": {
-        "x": 6,
-        "y": 31,
-        "w": 6,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "${db}"
-          },
-          "editorMode": "code",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT coalesce((SELECT seats_taken FROM open_beta WHERE id = 1), 0) AS \"seats taken\""
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {
-          "min": 0,
-          "max": 15
-        },
-        "overrides": []
-      },
-      "options": {},
-      "id": 12
-    },
-    {
-      "title": "Paying accounts",
-      "type": "stat",
-      "description": "Paid through the website or an app store until later than now, whatever the range",
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "${db}"
-      },
-      "gridPos": {
-        "x": 12,
-        "y": 31,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "${db}"
-          },
-          "editorMode": "code",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT count(*) AS \"accounts\" FROM users u WHERE u.paid_until > now() OR (EXISTS (SELECT FROM store_subscriptions s WHERE s.user_id = u.id AND s.expires_at > now()))"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "options": {},
       "id": 13
-    },
-    {
-      "title": "Paying on the web",
-      "type": "stat",
-      "description": "Paid through the website until later than now, and no running app store subscription",
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "${db}"
-      },
-      "gridPos": {
-        "x": 16,
-        "y": 31,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "${db}"
-          },
-          "editorMode": "code",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT count(*) AS \"accounts\" FROM users u WHERE u.paid_until > now() AND NOT (EXISTS (SELECT FROM store_subscriptions s WHERE s.user_id = u.id AND s.expires_at > now()))"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "options": {},
-      "id": 14
-    },
-    {
-      "title": "Paying in an app",
-      "type": "stat",
-      "description": "An app store subscription running until later than now, whatever the website time",
-      "datasource": {
-        "type": "grafana-postgresql-datasource",
-        "uid": "${db}"
-      },
-      "gridPos": {
-        "x": 20,
-        "y": 31,
-        "w": 4,
-        "h": 4
-      },
-      "targets": [
-        {
-          "refId": "A",
-          "datasource": {
-            "type": "grafana-postgresql-datasource",
-            "uid": "${db}"
-          },
-          "editorMode": "code",
-          "format": "table",
-          "rawQuery": true,
-          "rawSql": "SELECT count(*) AS \"accounts\" FROM users u WHERE (EXISTS (SELECT FROM store_subscriptions s WHERE s.user_id = u.id AND s.expires_at > now()))"
-        }
-      ],
-      "fieldConfig": {
-        "defaults": {},
-        "overrides": []
-      },
-      "options": {},
-      "id": 15
     },
     {
       "type": "row",
@@ -720,12 +669,12 @@
       "collapsed": false,
       "gridPos": {
         "x": 0,
-        "y": 35,
+        "y": 34,
         "w": 24,
         "h": 1
       },
       "panels": [],
-      "id": 16
+      "id": 14
     },
     {
       "title": "Rows per table",
@@ -737,7 +686,7 @@
       },
       "gridPos": {
         "x": 0,
-        "y": 36,
+        "y": 35,
         "w": 24,
         "h": 20
       },
@@ -763,7 +712,7 @@
         "orientation": "horizontal",
         "showValue": "always"
       },
-      "id": 17
+      "id": 15
     }
   ]
 }
