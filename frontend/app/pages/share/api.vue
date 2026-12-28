@@ -1,13 +1,12 @@
 <script setup lang="ts">
 import { DateTime } from 'luxon'
-import { listApiKeys, type ApiKey } from '~/lib/apiKeys'
+import type { ApiKey } from '~/lib/apiKeys'
 import { preferences } from '~/lib/preferences'
-import { loggedOut, session } from '~/lib/session'
+import { loggedOut } from '~/lib/session'
 import { unpaid } from '~/lib/subscription'
 
 const { t, locale } = useI18n()
 const localePath = useLocalePath()
-const failed = useErrorToast()
 const { $sync } = useNuxtApp()
 
 const { items, peers, queries } = useWalletItems(t('pages.index.sharedWallet'))
@@ -23,21 +22,7 @@ const walletsLoading = useFirstSync(
  */
 const grantsLoading = computed(() => $sync.catchingUp(['wallet_grants_held']))
 
-/**
- * The user's keys, null until loaded
- */
-const keys = ref<ApiKey[] | null>(null)
-
-async function load() {
-  try {
-    keys.value = await listApiKeys()
-  } catch (e) {
-    failed(t('general.apiKeysLoadFailed'), e)
-  }
-}
-
-// opening the records needs the unlocked keys
-void until(session).toBeTruthy().then(load)
+const { keys, failed, load } = useApiKeys()
 
 const creating = ref(false)
 /**
@@ -93,7 +78,20 @@ function lastUsed(key: ApiKey): string {
 
       <ul class="mt-8 flex w-full flex-col gap-2">
         <li
-          v-if="keys === null"
+          v-if="keys === null && (!$sync.status.online || failed)"
+          class="text-muted flex h-22 items-center justify-center italic"
+        >
+          <p class="text-center">
+            {{
+              $sync.status.online
+                ? $t('general.apiKeysLoadFailed')
+                : $t('general.unavailableOffline')
+            }}
+          </p>
+        </li>
+
+        <li
+          v-else-if="keys === null"
           class="bg-elevated flex animate-pulse items-center rounded-md"
         >
           <div class="ms-4 me-auto flex flex-col py-2">
@@ -170,15 +168,33 @@ function lastUsed(key: ApiKey): string {
         </li>
       </ul>
 
-      <UButton
-        block
-        class="mt-6"
-        :loading="keys === null || grantsLoading"
-        :disabled="!preferences.apiAccess || loggedOut || unpaid"
-        @click="creating = true"
+      <!-- the span takes the taps a disabled button ignores, so they open the tooltip -->
+      <TapTooltip
+        arrow
+        :disabled="$sync.status.online"
+        :text="$t('general.unavailableOffline')"
       >
-        {{ $t('pages.share-api.create') }}
-      </UButton>
+        <span class="mt-6 flex">
+          <UButton
+            block
+            :loading="
+              $sync.status.online &&
+              ((keys === null && !failed) || grantsLoading)
+            "
+            :disabled="
+              !preferences.apiAccess ||
+              loggedOut ||
+              unpaid ||
+              !$sync.status.online ||
+              (keys === null && failed)
+            "
+            class="disabled:pointer-events-none"
+            @click="creating = true"
+          >
+            {{ $t('pages.share-api.create') }}
+          </UButton>
+        </span>
+      </TapTooltip>
       <UButton
         :to="localePath('/share')"
         block

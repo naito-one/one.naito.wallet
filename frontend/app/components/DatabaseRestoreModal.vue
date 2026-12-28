@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { forgetRestore, restoreWallets, walletsToRestore } from '~/lib/rescue'
+import { loggedOut } from '~/lib/session'
 
 const { t } = useI18n()
 const toast = useToast()
@@ -23,7 +24,9 @@ onMounted(() => {
   forgetRestore()
   toast.add({
     title: t('components.databaseRestoreModal.title'),
-    description: t('components.databaseRestoreModal.downloading'),
+    description: loggedOut.value
+      ? undefined
+      : t('components.databaseRestoreModal.downloading'),
     color: 'success',
     icon: 'material-symbols:check-circle-outline-rounded',
   })

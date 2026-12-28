@@ -1,10 +1,36 @@
 <script setup lang="ts">
 import { unmigrated } from '~/db/database'
-import { backUp, resetDatabase, type Backup } from '~/lib/rescue'
+import {
+  backUp,
+  needsBackup,
+  resetDatabase,
+  type Backup,
+} from '~/lib/rescue'
 import { saveFile } from '~/utils'
 
 const { t } = useI18n()
 const failed = useErrorToast()
+
+/**
+ * True if this device holds wallets to back up. Null until we checked
+ */
+const hasWallets = ref<boolean | null>(null)
+watch(
+  unmigrated,
+  async (connection) => {
+    if (!connection) {
+      return
+    }
+    try {
+      hasWallets.value = await needsBackup(connection)
+    } catch (e) {
+      console.error('Failed to look for wallets to back up', e)
+      // we can't rule out that there is something to lose
+      hasWallets.value = true
+    }
+  },
+  { immediate: true },
+)
 
 /**
  * The backup of every wallet. Null until we made it
@@ -36,7 +62,7 @@ async function onBackUp() {
   backingUp.value = true
   try {
     backup.value = await backUp(connection)
-    listOpen.value = backup.value.wallets.length > 0
+    listOpen.value = true
   } catch (e) {
     backupFailed.value = true
     failed(t('components.databaseRescueModal.backupFailed'), e)
@@ -78,16 +104,20 @@ async function onReset() {
 <template>
   <!-- not dismissable: the app can't show anything until the local database is reset -->
   <UModal
-    :open="unmigrated !== undefined"
+    :open="unmigrated !== undefined && hasWallets !== null"
     :title="$t('components.databaseRescueModal.title')"
     :dismissible="false"
     :close="false"
   >
     <template #body>
       <div class="flex flex-col gap-3">
-        <p>{{ $t('components.databaseRescueModal.description') }}</p>
-        <p>{{ $t('components.databaseRescueModal.steps') }}</p>
+        <template v-if="hasWallets">
+          <p>{{ $t('components.databaseRescueModal.description') }}</p>
+          <p>{{ $t('components.databaseRescueModal.steps') }}</p>
+        </template>
+        <p v-else>{{ $t('components.databaseRescueModal.nothingToBackUp') }}</p>
         <UButton
+          v-if="hasWallets"
           block
           class="mt-3"
           :icon="
@@ -106,7 +136,7 @@ async function onReset() {
           color="error"
           variant="outline"
           icon="material-symbols:delete-outline-rounded"
-          :disabled="!backedUp && !backupFailed"
+          :disabled="hasWallets !== false && !backedUp && !backupFailed"
           :loading="resetting"
           @click="onReset"
         >

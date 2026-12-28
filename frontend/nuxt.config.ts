@@ -119,6 +119,16 @@ export default defineNuxtConfig({
       'import.meta.native': JSON.stringify(native),
     },
     plugins: [tailwindcss()],
+    resolve: {
+      alias: [
+        {
+          find: /^zod$/,
+          replacement: fileURLToPath(
+            new URL('./app/lib/zod.ts', import.meta.url),
+          ),
+        },
+      ],
+    },
     optimizeDeps: {
       include: [
         '@noble/ciphers/aes.js',
@@ -143,7 +153,7 @@ export default defineNuxtConfig({
         'drizzle-orm/pg-core',
         'drizzle-orm/pg-core/dialect',
         'drizzle-orm/pglite',
-        'zod',
+        'zod/v4',
         '@iconify/vue',
         '@noble/hashes/hmac.js',
         'colorjs.io',
@@ -155,17 +165,19 @@ export default defineNuxtConfig({
       exclude: ['@electric-sql/pglite'],
     },
     // the timing report only lists plugins we expect to be slow: i18n, the Vue compiler and the PGlite worker
-    build: { rolldownOptions: { checks: { pluginTimings: false } } },
+    build: {
+      rolldownOptions: { checks: { pluginTimings: false } },
+      // Vite embeds small files as `data:` URLs, and the Content-Security-Policy blocks embedded fonts
+      assetsInlineLimit: 0,
+    },
     worker: { rolldownOptions: { checks: { pluginTimings: false } } },
   },
 
   hooks: {
-    // PGlite's worker and the QR decoder fetch their WebAssembly themselves. prefetching 16 MB of it only delays the request that needs it
+    // the Content-Security-Policy blocks prefetching, and the service worker downloads every file anyway
     'build:manifest'(manifest) {
       for (const entry of Object.values(manifest)) {
-        entry.assets = entry.assets?.filter(
-          (asset) => !/\.(?:wasm|data)$/.test(asset),
-        )
+        entry.prefetch = false
       }
     },
   },

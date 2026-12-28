@@ -95,6 +95,7 @@ const instructions = ref<Instructions | null>(null)
 
 const client = authenticatedClient()
 const failed = useErrorToast()
+const { $sync } = useNuxtApp()
 
 /**
  * The user's deposits. Null until the server answers
@@ -102,7 +103,7 @@ const failed = useErrorToast()
 const pending = ref<deposits.DepositView[] | null>(null)
 
 async function loadPending() {
-  if (loggedOut.value) {
+  if (loggedOut.value || !$sync.status.online) {
     return
   }
   try {
@@ -116,7 +117,7 @@ async function loadPending() {
 if (!buildStore) {
   onMounted(loadPending)
   // a credited payment changes the subscription, and also deletes or moves its deposit
-  watch(subscription, loadPending)
+  watch([subscription, () => $sync.status.online], loadPending)
 }
 
 function onCreated(method: PaymentMethodName, deposit: deposits.DepositView) {
@@ -169,15 +170,13 @@ function onCancelled(id: string) {
           <p class="text-highlighted text-xl font-medium">
             {{ status.label }}
           </p>
-          <UButton
+          <SubscriptionAddTimeButton
             v-if="!offering && !buildStore"
             variant="solid"
             class="mt-2"
             :color="status.color"
             @click="makingDeposit = true"
-            block
-            >{{ t('pages.subscription.offer.addTime') }}</UButton
-          >
+          />
         </div>
         <UButton
           v-if="pending?.length"
@@ -231,15 +230,13 @@ function onCancelled(id: string) {
           to="/signup"
           >{{ t('pages.signup.signup') }}</UButton
         >
-        <UButton
+        <SubscriptionAddTimeButton
           v-else
           variant="soft"
-          block
           class="mt-6"
           :disabled="paymentsOff"
           @click="makingDeposit = true"
-          >{{ t('pages.subscription.offer.addTime') }}</UButton
-        >
+        />
       </SubscriptionOffer>
       <p
         v-if="offering || storeOffering"

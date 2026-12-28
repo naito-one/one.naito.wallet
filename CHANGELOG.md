@@ -24,6 +24,9 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 - Opening a window moves the keyboard and screen reader focus into it, instead of leaving it on the button behind
 - Syncing starts right away when you open the app or come back online, instead of sometimes up to a second later
 - The web app opens without a network in Firefox
+- The API keys and subscription pages say when something isn't available offline, and load it once you are back online
+- A device that can't update its local data and holds no wallets can reset it right away, without downloading an empty backup
+- The same error no longer piles up on screen when it happens again
 
 ## [1.3.1] - 2026-12-27
 

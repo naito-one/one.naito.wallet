@@ -3,7 +3,7 @@ import { TranslatedError } from '~/lib/errors'
 import { ERROR_KEYS, type ErrorKey } from '~/lib/shared'
 
 /**
- * Show an error to the user and log it. The returned function has a `clear()` that removes the toasts it showed
+ * Show an error to the user and log it. An error whose title is already on screen replaces it. The returned function has a `clear()` that removes the toasts it showed
  */
 export default function useErrorToast() {
   const toast = useToast()
@@ -26,6 +26,7 @@ export default function useErrorToast() {
   function failed(title: string, e: unknown) {
     console.error(title, e)
     const { id } = toast.add({
+      id: title,
       title,
       description: describe(e),
       color: 'error',

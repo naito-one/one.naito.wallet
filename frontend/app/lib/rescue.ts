@@ -29,11 +29,11 @@ export interface Backup {
 }
 
 /**
- * Export every wallet of a database that failed to migrate, demo wallets aside
+ * Read the wallets of a database that failed to migrate, demo wallets aside
  *
  * The database is on the schema of the last release, so we only read the columns it holds
  */
-export async function backUp(connection: LocalPg): Promise<Backup> {
+async function readWallets(connection: LocalPg) {
   const old = drizzle({ client: connection as unknown as PGlite, schema })
   const { rows } = await connection.query<{
     table_name: string
@@ -46,15 +46,18 @@ export async function backUp(connection: LocalPg): Promise<Backup> {
   )
   const stored = (column: PgColumn) =>
     columns.has(`${getTableName(column.table)}.${column.name}`)
-  const storedColumns = (table: PgTable) =>
-    Object.fromEntries(
-      Object.entries(getTableColumns(table)).filter(([, column]) =>
-        stored(column),
-      ),
-    )
+  // a new database whose first migration failed has no tables
+  if (!stored(schema.wallets.id)) {
+    return { old, stored, wallets: [] }
+  }
 
+  const storedColumns = Object.fromEntries(
+    Object.entries(getTableColumns(schema.wallets)).filter(([, column]) =>
+      stored(column),
+    ),
+  )
   const wallets = (await old
-    .select(storedColumns(schema.wallets))
+    .select(storedColumns)
     .from(schema.wallets)
     .where(not(schema.wallets.deleted))) as unknown as schema.Wallet[]
   const demos = stored(schema.demoWallets.walletId)
@@ -62,21 +65,38 @@ export async function backUp(connection: LocalPg): Promise<Backup> {
         .select({ id: schema.demoWallets.walletId })
         .from(schema.demoWallets)
     : []
+  const demoIds = new Set(demos.map((demo) => demo.id))
+  return {
+    old,
+    stored,
+    wallets: wallets.filter((wallet) => !demoIds.has(wallet.id)),
+  }
+}
+
+/**
+ * Returns true if a database that failed to migrate holds a wallet to back up. Demo wallets don't count
+ */
+export async function needsBackup(connection: LocalPg): Promise<boolean> {
+  const { wallets } = await readWallets(connection)
+  return wallets.length > 0
+}
+
+/**
+ * Export every wallet of a database that failed to migrate, demo wallets aside
+ */
+export async function backUp(connection: LocalPg): Promise<Backup> {
+  const { old, stored, wallets } = await readWallets(connection)
   const granted = stored(schema.walletGrants.walletId)
     ? await old
         .select({ id: schema.walletGrants.walletId })
         .from(schema.walletGrants)
     : []
-  const demoIds = new Set(demos.map((demo) => demo.id))
   const grantedIds = new Set(granted.map((grant) => grant.id))
 
   const store = createLocalStore(old)
   const backedUp: Backup['wallets'] = []
   const unsynced: string[] = []
   for (const wallet of wallets) {
-    if (demoIds.has(wallet.id)) {
-      continue
-    }
     const contents = await store.walletContents(wallet.id, old, stored)
     backedUp.push({
       id: wallet.id,

@@ -10,7 +10,7 @@ import * as schema from '~/db/schema'
 import { moveIntoWalletSchema } from '~/db/legacy'
 import legacyMigrations from '~/db/legacyMigrations.json'
 import { createTestDatabase, type TestDatabase } from '~/db/testing'
-import { backUp, restoreWallets } from './rescue'
+import { backUp, needsBackup, restoreWallets } from './rescue'
 
 // restoring writes to the app's database, so we point it at the in-memory one
 vi.mock('~/db/database', () => ({
@@ -56,6 +56,15 @@ it('restores from the backup every wallet no account holds, from a database miss
       .then((rows) => rows.length)
   expect(count).toBe(2)
   expect(await countRecords(restored)).toBe(await countRecords(old))
+})
+
+it('asks for a backup only when the database holds wallets', async () => {
+  const empty = await PGlite.create()
+  await moveIntoWalletSchema(empty)
+
+  expect(await needsBackup(empty as unknown as LocalPg)).toBe(false)
+  expect(await needsBackup(old.pg as unknown as LocalPg)).toBe(true)
+  await empty.close()
 })
 
 it('skips the backup files of wallets that download again from the account', async () => {

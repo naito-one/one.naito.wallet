@@ -140,9 +140,13 @@ export default {
   } satisfies Record<ErrorKey, string>,
   general: {
     /**
-     * Title of the error toast when the API keys couldn't be loaded
+     * Shown when the API keys couldn't be loaded, as the title of an error toast and in place of their list
      */
     apiKeysLoadFailed: "Couldn't load the API keys",
+    /**
+     * Shown while the device has no network, in place of the list of API keys, and as the tooltip of a disabled control that needs the server, such as the button adding paid time to the account
+     */
+    unavailableOffline: 'Not available while offline',
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -3801,6 +3805,11 @@ export default {
       steps:
         "Download a backup first, then reset. The wallets stored on the server will download again, and the app offers to restore those that don't from the backup. Changes that hadn't uploaded yet are only in the backup.",
       /**
+       * Text of the modal shown when this device couldn't update its local database and holds no wallets, so the user can reset without a backup. Replaces the two other texts
+       */
+      nothingToBackUp:
+        "This device couldn't update its local data to this version of the app. There are no wallets to back up on it, so you can reset it right away.",
+      /**
        * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'Download backup',
@@ -3828,7 +3837,7 @@ export default {
       description:
         'The reset worked. Choose the backup files you downloaded to restore the wallets that were only on this device. The wallets stored on the server download again by themselves.',
       /**
-       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       * Text of the notification shown after the local data was reset, when the user is logged in and no wallet needs the backup
        */
       downloading: 'Your wallets download again from the server.',
       /**

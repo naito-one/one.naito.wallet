@@ -2,7 +2,7 @@
 import * as schema from '~/db/schema'
 import { GREETING_NICKNAME_MAX_LENGTH } from '~/lib/crypto/greeting'
 import { greetingLink, lockedSession, loggedOut, session } from '~/lib/session'
-import { listApiKeys, type ApiKey } from '~/lib/apiKeys'
+import type { ApiKey } from '~/lib/apiKeys'
 import { preferences, setPreferences } from '~/lib/preferences'
 import { appOrigin } from '~/lib/origins'
 import { unpaid } from '~/lib/subscription'
@@ -10,7 +10,7 @@ import { runAfterRedraw } from '~/utils'
 
 const { t } = useI18n()
 const localePath = useLocalePath()
-const failed = useErrorToast()
+const { $sync } = useNuxtApp()
 
 const openGreetingModal = ref(false)
 const openScanModal = ref(false)
@@ -39,27 +39,12 @@ const forgetting = ref<schema.KnownUser | null>(null)
  */
 const rekeying = ref<schema.KnownUser | null>(null)
 
-/**
- * The user's API keys, null until loaded
- */
-const apiKeys = ref<ApiKey[] | null>(null)
-const apiKeysFailed = ref(false)
+const { keys: apiKeys, failed: apiKeysFailed, load: loadApiKeys } = useApiKeys()
 const explainingApi = ref(false)
 /**
  * The keys being revoked by turning API access off
  */
 const revokingApi = ref<ApiKey[] | null>(null)
-
-async function loadApiKeys() {
-  try {
-    apiKeys.value = await listApiKeys()
-  } catch (e) {
-    apiKeysFailed.value = true
-    failed(t('general.apiKeysLoadFailed'), e)
-  }
-}
-// opening the keys needs the unlocked session
-void until(session).toBeTruthy().then(loadApiKeys)
 
 // turning API access on goes through the modal explaining it, and turning it off revokes every key
 function onApiSwitch(value: boolean) {
@@ -217,16 +202,32 @@ async function createLink() {
         {{ $t('pages.share.apiAccess.description') }}
       </h3>
       <div class="flex items-center gap-4">
-        <UTooltip arrow :text="$t('pages.share.apiAccess.enable')">
-          <USwitch
-            size="xl"
-            :aria-label="$t('pages.share.apiAccess.enable')"
-            :model-value="preferences.apiAccess"
-            :loading="!loggedOut && apiKeys === null && !apiKeysFailed"
-            :disabled="apiKeysFailed || loggedOut"
-            @update:model-value="onApiSwitch"
-          />
-        </UTooltip>
+        <!-- the span takes the taps a disabled switch ignores, so they open the tooltip -->
+        <TapTooltip
+          arrow
+          :text="
+            $sync.status.online
+              ? $t('pages.share.apiAccess.enable')
+              : $t('general.unavailableOffline')
+          "
+        >
+          <span class="flex">
+            <USwitch
+              size="xl"
+              :aria-label="$t('pages.share.apiAccess.enable')"
+              :model-value="preferences.apiAccess"
+              :loading="
+                $sync.status.online &&
+                !loggedOut &&
+                apiKeys === null &&
+                !apiKeysFailed
+              "
+              :disabled="!$sync.status.online || apiKeysFailed || loggedOut"
+              :ui="{ base: 'disabled:pointer-events-none' }"
+              @update:model-value="onApiSwitch"
+            />
+          </span>
+        </TapTooltip>
         <CountChip :count="apiKeys?.length ?? null" edge class="grow">
           <UButton
             :to="localePath('/share/api')"
