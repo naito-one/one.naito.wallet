@@ -1,4 +1,4 @@
-// Tells Bing and the other IndexNow search engines that every page in the sitemap of the frontend just generated may have changed. The deploy workflow runs it after each `prod` deploy. Google doesn't read IndexNow; Search Console covers it
+// Tells Bing and the other IndexNow search engines that every page in the sitemap of the deployed web files may have changed. The deploy workflow runs it after each `prod` deploy. Google doesn't read IndexNow; Search Console covers it
 import { readdir, readFile } from 'node:fs/promises'
 
 const site = 'https://wallet.naito.one'
@@ -8,7 +8,7 @@ const [key] = (await readdir(new URL('../frontend/public/', import.meta.url)))
   .filter(Boolean)
 
 const sitemap = await readFile(
-  new URL('../frontend/.output/public/sitemap.xml', import.meta.url),
+  new URL('../backend/spa/dist/sitemap.xml', import.meta.url),
   'utf8',
 )
 const urls = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(

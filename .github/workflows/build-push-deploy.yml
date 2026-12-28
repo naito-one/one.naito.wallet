@@ -246,8 +246,10 @@ jobs:
           subject-name: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
           subject-digest: ${{ steps.push.outputs.digest }}
 
+      # search engines missing one notification is no reason to hold back the release
       - name: Notify IndexNow
         if: github.ref_name == 'prod'
+        continue-on-error: true
         run: node scripts/indexnow.mjs
 
   # A push to `prod` releases its package.json version when no GitHub release has it yet. A redeploy without a version bump, such as a hotfix, releases nothing, so no store gets a second build of a version it already has
