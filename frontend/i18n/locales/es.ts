@@ -139,9 +139,13 @@ export default {
   },
   general: {
     /**
-     * Title of the error toast when the API keys couldn't be loaded
+     * Shown when the API keys couldn't be loaded, as the title of an error toast and in place of their list
      */
     apiKeysLoadFailed: 'No se pudieron cargar las claves de API',
+    /**
+     * Shown while the device has no network, in place of the list of API keys, and as the tooltip of a disabled control that needs the server, such as the button adding paid time to the account
+     */
+    unavailableOffline: 'No disponible sin conexión',
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -3811,6 +3815,11 @@ export default {
       steps:
         'Primero descargue una copia de seguridad y después restablezca. Las carteras guardadas en el servidor se descargarán de nuevo, y la app le ofrecerá restaurar desde la copia las que no estén allí. Los cambios que aún no se habían subido solo están en la copia de seguridad.',
       /**
+       * Text of the modal shown when this device couldn't update its local database and holds no wallets, so the user can reset without a backup. Replaces the two other texts
+       */
+      nothingToBackUp:
+        'Este dispositivo no pudo actualizar sus datos locales a esta versión de la app. No hay carteras en él de las que hacer copia de seguridad, así que puede restablecer los datos ya mismo.',
+      /**
        * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'Descargar copia de seguridad',
@@ -3839,7 +3848,7 @@ export default {
       description:
         'El restablecimiento funcionó. Elija los archivos de copia de seguridad que descargó para restaurar las carteras que solo estaban en este dispositivo. Las carteras guardadas en el servidor se descargan de nuevo por sí solas.',
       /**
-       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       * Text of the notification shown after the local data was reset, when the user is logged in and no wallet needs the backup
        */
       downloading: 'Sus carteras se descargan de nuevo desde el servidor.',
       /**

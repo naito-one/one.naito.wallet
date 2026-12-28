@@ -135,9 +135,13 @@ export default {
   },
   general: {
     /**
-     * Title of the error toast when the API keys couldn't be loaded
+     * Shown when the API keys couldn't be loaded, as the title of an error toast and in place of their list
      */
     apiKeysLoadFailed: 'تعذّر تحميل مفاتيح API',
+    /**
+     * Shown while the device has no network, in place of the list of API keys, and as the tooltip of a disabled control that needs the server, such as the button adding paid time to the account
+     */
+    unavailableOffline: 'غير متاح دون اتصال',
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -3795,6 +3799,11 @@ export default {
       steps:
         'نزّل نسخة احتياطية أولًا، ثم أعد الضبط. تُنزَّل المحافظ المخزّنة على الخادم مجددًا، ويعرض التطبيق استعادة غيرها من النسخة الاحتياطية. التغييرات التي لم تُرفع بعد موجودة في النسخة الاحتياطية فقط.',
       /**
+       * Text of the modal shown when this device couldn't update its local database and holds no wallets, so the user can reset without a backup. Replaces the two other texts
+       */
+      nothingToBackUp:
+        'تعذّر على هذا الجهاز تحديث بياناته المحلية إلى هذا الإصدار من التطبيق. لا توجد عليه محافظ لنسخها احتياطيًا، لذا يمكنك إعادة ضبط بياناته مباشرةً.',
+      /**
        * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'تنزيل نسخة احتياطية',
@@ -3823,7 +3832,7 @@ export default {
       description:
         'نجحت إعادة الضبط. اختر ملفات النسخة الاحتياطية التي نزّلتها لاستعادة المحافظ التي كانت على هذا الجهاز فقط. أما المحافظ المخزّنة على الخادم فتُنزَّل مجددًا من تلقاء نفسها.',
       /**
-       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       * Text of the notification shown after the local data was reset, when the user is logged in and no wallet needs the backup
        */
       downloading: 'تُنزَّل محافظك مجددًا من الخادم.',
       /**

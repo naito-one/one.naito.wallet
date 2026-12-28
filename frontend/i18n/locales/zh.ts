@@ -132,9 +132,13 @@ export default {
   },
   general: {
     /**
-     * Title of the error toast when the API keys couldn't be loaded
+     * Shown when the API keys couldn't be loaded, as the title of an error toast and in place of their list
      */
     apiKeysLoadFailed: '无法加载 API 密钥',
+    /**
+     * Shown while the device has no network, in place of the list of API keys, and as the tooltip of a disabled control that needs the server, such as the button adding paid time to the account
+     */
+    unavailableOffline: '离线时不可用',
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -3741,6 +3745,11 @@ export default {
       steps:
         '请先下载备份，再重置。服务器上存储的钱包会重新下载，不在服务器上的钱包可由应用从备份中恢复。尚未上传的更改只存在于备份中。',
       /**
+       * Text of the modal shown when this device couldn't update its local database and holds no wallets, so the user can reset without a backup. Replaces the two other texts
+       */
+      nothingToBackUp:
+        '此设备无法将本地数据更新到当前版本的应用。此设备上没有需要备份的钱包，因此您可以直接重置数据。',
+      /**
        * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: '下载备份',
@@ -3768,7 +3777,7 @@ export default {
       description:
         '重置成功。请选择您下载的备份文件，以恢复仅存在于此设备上的钱包。服务器上存储的钱包会自动重新下载。',
       /**
-       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       * Text of the notification shown after the local data was reset, when the user is logged in and no wallet needs the backup
        */
       downloading: '您的钱包正在从服务器重新下载。',
       /**

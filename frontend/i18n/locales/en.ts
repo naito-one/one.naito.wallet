@@ -3808,7 +3808,7 @@ export default {
        * Text of the modal shown when this device couldn't update its local database and holds no wallets, so the user can reset without a backup. Replaces the two other texts
        */
       nothingToBackUp:
-        "This device couldn't update its local data to this version of the app. There are no wallets to back up on it, so you can reset it right away.",
+        "This device couldn't update its local data to this version of the app. There are no wallets to back up on it, so you can reset its data right away.",
       /**
        * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */

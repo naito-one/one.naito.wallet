@@ -142,9 +142,13 @@ export default {
   },
   general: {
     /**
-     * Title of the error toast when the API keys couldn't be loaded
+     * Shown when the API keys couldn't be loaded, as the title of an error toast and in place of their list
      */
     apiKeysLoadFailed: 'API-Schlüssel konnten nicht geladen werden',
+    /**
+     * Shown while the device has no network, in place of the list of API keys, and as the tooltip of a disabled control that needs the server, such as the button adding paid time to the account
+     */
+    unavailableOffline: 'Offline nicht verfügbar',
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -3816,6 +3820,11 @@ export default {
       steps:
         'Laden Sie zuerst ein Backup herunter und setzen Sie dann zurück. Die Wallets auf dem Server werden erneut geladen, und die App bietet an, die übrigen aus dem Backup wiederherzustellen. Noch nicht hochgeladene Änderungen sind nur im Backup enthalten.',
       /**
+       * Text of the modal shown when this device couldn't update its local database and holds no wallets, so the user can reset without a backup. Replaces the two other texts
+       */
+      nothingToBackUp:
+        'Dieses Gerät konnte seine lokalen Daten nicht auf diese App-Version aktualisieren. Darauf liegen keine Wallets, die gesichert werden müssten, Sie können die Daten also direkt zurücksetzen.',
+      /**
        * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'Backup herunterladen',
@@ -3844,7 +3853,7 @@ export default {
       description:
         'Das Zurücksetzen hat geklappt. Wählen Sie die heruntergeladenen Backup-Dateien aus, um die Wallets wiederherzustellen, die nur auf diesem Gerät lagen. Die Wallets auf dem Server werden automatisch erneut geladen.',
       /**
-       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       * Text of the notification shown after the local data was reset, when the user is logged in and no wallet needs the backup
        */
       downloading: 'Ihre Wallets werden erneut vom Server geladen.',
       /**

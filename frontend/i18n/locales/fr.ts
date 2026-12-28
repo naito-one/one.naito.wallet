@@ -140,9 +140,13 @@ export default {
   },
   general: {
     /**
-     * Title of the error toast when the API keys couldn't be loaded
+     * Shown when the API keys couldn't be loaded, as the title of an error toast and in place of their list
      */
     apiKeysLoadFailed: "Impossible de charger les clés d'API",
+    /**
+     * Shown while the device has no network, in place of the list of API keys, and as the tooltip of a disabled control that needs the server, such as the button adding paid time to the account
+     */
+    unavailableOffline: 'Indisponible hors ligne',
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -3813,6 +3817,11 @@ export default {
       steps:
         "Téléchargez d'abord une sauvegarde, puis réinitialisez. Les portefeuilles stockés sur le serveur se téléchargeront à nouveau, et l'application vous propose de restaurer les autres depuis la sauvegarde. Les modifications pas encore envoyées ne figurent que dans la sauvegarde.",
       /**
+       * Text of the modal shown when this device couldn't update its local database and holds no wallets, so the user can reset without a backup. Replaces the two other texts
+       */
+      nothingToBackUp:
+        "Cet appareil n'a pas pu mettre à jour ses données locales pour cette version de l'application. Il ne contient aucun portefeuille à sauvegarder, vous pouvez donc réinitialiser ses données tout de suite.",
+      /**
        * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'Télécharger la sauvegarde',
@@ -3841,7 +3850,7 @@ export default {
       description:
         "La réinitialisation a réussi. Choisissez les fichiers de sauvegarde que vous avez téléchargés pour restaurer les portefeuilles qui n'existaient que sur cet appareil. Les portefeuilles stockés sur le serveur se téléchargent à nouveau d'eux-mêmes.",
       /**
-       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       * Text of the notification shown after the local data was reset, when the user is logged in and no wallet needs the backup
        */
       downloading:
         'Vos portefeuilles se téléchargent à nouveau depuis le serveur.',

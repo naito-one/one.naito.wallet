@@ -140,9 +140,13 @@ export default {
   },
   general: {
     /**
-     * Title of the error toast when the API keys couldn't be loaded
+     * Shown when the API keys couldn't be loaded, as the title of an error toast and in place of their list
      */
     apiKeysLoadFailed: 'APIキーを読み込めませんでした',
+    /**
+     * Shown while the device has no network, in place of the list of API keys, and as the tooltip of a disabled control that needs the server, such as the button adding paid time to the account
+     */
+    unavailableOffline: 'オフライン中は利用できません',
     tabs: {
       /**
        * Tab of the items still running or starting later, such as the planned payments with a payment to come or waiting for approval, or the budgets not over yet
@@ -3788,6 +3792,11 @@ export default {
       steps:
         '先にバックアップをダウンロードしてから、リセットしてください。サーバーに保存されているウォレットは再ダウンロードされ、そうでないウォレットはバックアップから復元できます。まだアップロードされていない変更は、バックアップにのみ残っています。',
       /**
+       * Text of the modal shown when this device couldn't update its local database and holds no wallets, so the user can reset without a backup. Replaces the two other texts
+       */
+      nothingToBackUp:
+        'このデバイスは、ローカルデータをこのバージョンのアプリに更新できませんでした。このデバイスにはバックアップするウォレットがないため、すぐにデータをリセットできます。',
+      /**
        * Button opening the list of wallets to download one export file each from, before the user resets the local data. Shows a check once every wallet was downloaded
        */
       backUp: 'バックアップをダウンロード',
@@ -3816,7 +3825,7 @@ export default {
       description:
         'リセットが完了しました。このデバイスにしかなかったウォレットを復元するには、ダウンロードしたバックアップファイルを選択してください。サーバーに保存されているウォレットは自動で再ダウンロードされます。',
       /**
-       * Text of the notification shown after the local data was reset, when every wallet belongs to the user's account
+       * Text of the notification shown after the local data was reset, when the user is logged in and no wallet needs the backup
        */
       downloading: 'ウォレットをサーバーから再ダウンロードしています。',
       /**

@@ -1,19 +1,17 @@
 # WEBCAT
 
-The design for supporting [WEBCAT](https://webcat.tech) on `dev.wallet.naito.one`, then on `wallet.naito.one`. `dev` is signed on every deploy and enrolled on WEBCAT's chain, and waits for the tests in Firefox. `prod` has no signing yet. We use version 1.0.1 of WEBCAT's CLI. What this page says about the extension comes from its source and from tests with version 3.3.0 in Firefox 153.
+The design for supporting [WEBCAT](https://webcat.tech) on `dev.wallet.naito.one`, then on `wallet.naito.one`. `dev` is signed on every deploy, enrolled on WEBCAT's chain, and works in Firefox with the extension. `prod` has no signing yet. We use version 1.0.1 of WEBCAT's CLI. What this page says about the extension comes from its source and from tests with version 3.3.0 in Firefox 153.
 
 With WEBCAT's Firefox extension, the browser only runs our web app if every file matches a manifest we signed. Our signing keys are enrolled for the domain in WEBCAT's public list. A user without the extension notices nothing.
 
-## Blockers to clear first
-
-Both come from reading the extension's code, and still need the tests in Firefox.
+## What the extension imposes
 
 **Every response needs the Content-Security-Policy, API errors included.** The extension replaces the whole page with an error when a response lacks the header, and Encore sends errors without it, such as the 401 of an expired session. So Traefik sets the policy on every response, with a `customResponseHeaders` label on the app in Coolify, which replaces the one Encore sends. `dev` has it. `prod` needs it before its enrollment, and a change to the policy in `backend/lib/headers.ts` has to reach the label too. WebSocket handshakes don't get the header, and the extension doesn't check them.
 
 **After a deploy, open tabs reload without asking.** The user then loses a form they were filling in. It happens in two ways:
 
 - **When another tab opens the app**, as seen on `dev`. The extension notices the new version and removes the site's service workers. The new tab installs the new service worker, which takes over the other tabs, and `useServiceWorker` reloads them. We keep that reload, because two versions must never share the local database.
-- **When an open tab downloads a file the deploy changed.** According to its source, the extension fetches the new manifest and reloads that tab. The app shouldn't do that: the service worker already stored every hashed file in the HTTP cache, we don't ask for a new `sw.js` under the extension, and `nuxt.config.ts` turns off Nuxt's hourly request for `builds/latest.json`. The browser may still evict a file from its cache.
+- **When an open tab downloads a file the deploy changed.** According to its source, the extension fetches the new manifest and reloads that tab. The app shouldn't do that: the service worker already stored every hashed file in the HTTP cache, we don't ask for a new `sw.js` under the extension, and `nuxt.config.ts` turns off Nuxt's hourly request for `builds/latest.json`. A tab left open on `dev` for an hour after a deploy didn't reload. The browser may still evict a file from its cache.
 
 ## What we sign
 
@@ -113,7 +111,7 @@ The offline use of these users has limits that other users don't have:
 
 1. On `dev`, set up the key, the domain's TXT record, the enrollment and `WEBCAT_ORIGINS`, as [below](#setting-up-a-domain).
 2. Gandalf submits the enrollment of `dev.wallet.naito.one`.
-3. In Firefox with the extension, Gandalf tries: first visit, login, an expired session, sync, offline, scanning a QR code, at least two deploys with a tab left open, and a page on another site that calls our API through the SDK, since the extension checks those responses too.
+3. In Firefox with the extension, Gandalf tries a page on another site that calls our API through the SDK, since the extension checks those responses too. The first visit, login, an expired session, sync, offline, scanning a QR code and deploys with a tab left open all work.
 4. Write `scripts/sign.mjs`, and use it on `prod` for the web app and the APK. The enrollment of `prod` waits.
 5. Enroll `wallet.naito.one` once `dev` has gone through several updates without an error and WEBCAT has left its test network. The docs say "coming soon" until then.
 
