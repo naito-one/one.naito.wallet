@@ -17,8 +17,6 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 
 - Payees that only differ by a store or order number count as the same payee, when picking categories, finding recurring payments, matching planned payments and offering to change the category of a payee's other records
 - Your changes reach your other devices faster, especially if you have several wallets
-- Adding time asks for the country you live in, which EU tax law requires, unless you pay by TWINT or bank transfer. The country your IP address points to is kept with the payment too, never the address itself
-- Paying by card no longer asks for your email address
 
 ### Fixed
 
@@ -30,7 +28,6 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 - A device that can't update its local data and holds no wallets can reset it right away, without downloading an empty backup
 - The same error no longer piles up on screen when it happens again
 - Changing page no longer reloads the app when a new version came out more than an hour ago
-- Paying with Alipay and WeChat Pay works, with the price converted to euros
 
 ## [1.3.1] - 2026-12-27
 

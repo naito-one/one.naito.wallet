@@ -12,7 +12,7 @@ The repo root has its own `package.json`, for tooling that spans both workspaces
 pnpm install
 ```
 
-This installs Prettier (with its one plugin, `prettier-plugin-tailwindcss`, for class sorting) and husky, and sets up a git pre-commit hook (`.husky/pre-commit`) that formats every staged file before the commit is made, repo-wide. It needs no further setup once run.
+This installs Prettier (with its one plugin, `prettier-plugin-tailwindcss`, for class sorting) and husky, and sets up a git pre-commit hook (`.husky/pre-commit`) that formats what is staged before the commit is made, repo-wide. Unstaged changes in the same files stay out of the commit. It needs no further setup once run.
 
 ## Backend
 
