@@ -6,6 +6,8 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 
 ## [Unreleased]
 
+## [1.4.0] - 2026-12-28
+
 ### Added
 
 - Part of a record can be moved to another category from its edit form, such as the household items of a supermarket payment. The part becomes a record of its own when you save
