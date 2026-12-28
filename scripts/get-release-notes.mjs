@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// extract one version's section from CHANGELOG.md, for the GitHub Release notes
+// write the GitHub Release notes of a version released today: its section of CHANGELOG.md, then the date its source code becomes Apache 2.0
 // usage: node scripts/get-release-notes.mjs <version> <output-file>
 
 import { readFileSync, writeFileSync } from 'node:fs'
@@ -44,4 +44,21 @@ if (!body) {
   process.exit(1)
 }
 
-writeFileSync(outputFile, body + '\n')
+// LICENSE.md grants Apache 2.0 on the second anniversary of the release
+const apacheDate = new Date()
+apacheDate.setUTCFullYear(apacheDate.getUTCFullYear() + 2)
+const formattedDate = apacheDate.toLocaleDateString('en-GB', {
+  dateStyle: 'long',
+  timeZone: 'UTC',
+})
+const licenseUrl = `https://github.com/naito-one/one.naito.wallet/blob/v${version}/LICENSE.md`
+
+writeFileSync(
+  outputFile,
+  `${body}
+
+---
+
+The source code of this release [becomes Apache 2.0](${licenseUrl}) on ${formattedDate}.
+`,
+)
