@@ -6,6 +6,8 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 
 ## [Unreleased]
 
+## [1.4.1] - 2026-12-29
+
 ### Changed
 
 - If the app closed while starting, it offers to try again the next time you open it, instead of saying your device isn't supported
