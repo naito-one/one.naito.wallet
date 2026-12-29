@@ -3873,19 +3873,19 @@ export default {
     },
     unsupportedDeviceModal: {
       /**
-       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       * Title of the modal shown at the next start after the app closed while loading, because the user closed it or the phone ran out of memory
        */
-      title: 'Appareil non pris en charge',
+      title: "L'app s'est fermée subitement",
       /**
-       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       * Text of the modal shown at the next start after the app closed while loading, because the user closed it or the phone ran out of memory
        */
       description:
-        "L'app s'est fermée pendant le chargement. Cet appareil n'a pas assez de mémoire.",
+        "Vous l'avez peut-être fermée trop vite, ou votre appareil n'a pas assez de mémoire.",
       /**
-       * Recommendation shown in the modal. Firefox Mobile is the Android browser, which runs the web app on such phones
+       * Recommendation shown in the modal, below the text suggesting why the app closed. Firefox Mobile is the Android browser, which runs the web app on such phones
        */
       firefox:
-        "Nous vous conseillons plutôt d'utiliser l'app web dans Firefox Mobile.",
+        "Si le problème persiste, nous vous conseillons d'utiliser l'app web dans Firefox Mobile.",
       /**
        * Button of the modal, in the Android app only, opening the web app in the phone's browser
        */

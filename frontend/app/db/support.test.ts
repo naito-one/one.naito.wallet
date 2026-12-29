@@ -129,7 +129,7 @@ describe('opening the local database', () => {
     expect(workers).toHaveLength(1)
   })
 
-  it('says the device is not supported when the last boot on a 32-bit renderer never finished writing to disk', async () => {
+  it('says the app closed unexpectedly when the last boot on a 32-bit renderer never finished writing to disk', async () => {
     on32BitRenderer()
     await crashDuringBoot()
 
@@ -170,7 +170,7 @@ describe('opening the local database', () => {
     expect(support.crashed.value).toBe(true)
   })
 
-  it('says the device is not supported when a 32-bit renderer that booted before crashed during a later boot', async () => {
+  it('says the app closed unexpectedly when a 32-bit renderer that booted before crashed during a later boot', async () => {
     on32BitRenderer()
     const first = await load()
     await first.database.whenDatabaseReady()
@@ -228,7 +228,7 @@ describe('opening the local database', () => {
     expect(support.crashed.value).toBe(false)
   })
 
-  it('says the device is not supported when the boot after the page was restored never finished', async () => {
+  it('says the app closed unexpectedly when the boot after the page was restored never finished', async () => {
     on32BitRenderer()
     const { database } = await load()
     await database.whenDatabaseReady()

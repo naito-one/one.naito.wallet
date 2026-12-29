@@ -3859,18 +3859,19 @@ export default {
     },
     unsupportedDeviceModal: {
       /**
-       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       * Title of the modal shown at the next start after the app closed while loading, because the user closed it or the phone ran out of memory
        */
-      title: 'Device not supported',
+      title: 'The app closed unexpectedly',
       /**
-       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       * Text of the modal shown at the next start after the app closed while loading, because the user closed it or the phone ran out of memory
        */
       description:
-        "The app closed while loading. This device doesn't have enough memory.",
+        'You might have closed it too fast, or your device might not have enough memory.',
       /**
-       * Recommendation shown in the modal. Firefox Mobile is the Android browser, which runs the web app on such phones
+       * Recommendation shown in the modal, below the text suggesting why the app closed. Firefox Mobile is the Android browser, which runs the web app on such phones
        */
-      firefox: 'We recommend using the web app in Firefox Mobile instead.',
+      firefox:
+        'If it keeps failing, we recommend using the web app in Firefox Mobile.',
       /**
        * Button of the modal, in the Android app only, opening the web app in the phone's browser
        */

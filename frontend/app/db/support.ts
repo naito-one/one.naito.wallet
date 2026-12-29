@@ -1,7 +1,7 @@
 import { shallowRef } from 'vue'
 
 /**
- * Set while a boot of the database on a 32-bit renderer hasn't finished its first write to disk. If it is still set at the next start, the renderer crashed
+ * Set while a boot of the database on a 32-bit renderer hasn't finished its first write to disk. Still set at the next start, it means the renderer crashed or the user closed the app during the boot
  */
 const BOOTING_KEY = 'nt1:db:booting'
 
@@ -53,7 +53,7 @@ async function decide() {
 }
 
 /**
- * Open the database again after a crash
+ * Open the database after a boot that never finished
  */
 export function tryOpening() {
   crashed.value = false

@@ -29,24 +29,19 @@ async function openWebApp() {
       <div class="flex flex-col gap-3">
         <p>{{ $t('components.unsupportedDeviceModal.description') }}</p>
         <p>{{ $t('components.unsupportedDeviceModal.firefox') }}</p>
+        <UButton block class="mt-3" @click="tryOpening">
+          {{ $t('components.unsupportedDeviceModal.tryAgain') }}
+        </UButton>
         <!-- the web app is this page in the browser. of the apps, only Android's can show this modal, since every iPhone runs 64-bit -->
         <UButton
           v-if="native"
           block
-          class="mt-3"
+          color="neutral"
+          variant="soft"
           icon="material-symbols:open-in-new-rounded"
           @click="openWebApp"
         >
           {{ $t('components.unsupportedDeviceModal.openWebApp') }}
-        </UButton>
-        <UButton
-          block
-          :class="native ? undefined : 'mt-3'"
-          color="neutral"
-          variant="subtle"
-          @click="tryOpening"
-        >
-          {{ $t('components.unsupportedDeviceModal.tryAgain') }}
         </UButton>
       </div>
     </template>

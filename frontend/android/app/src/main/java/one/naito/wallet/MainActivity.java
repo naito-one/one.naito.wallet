@@ -48,7 +48,7 @@ public class MainActivity extends BridgeActivity {
                     .build()
             )
         );
-        // a 32-bit renderer can run out of memory loading the local database. unhandled, its death closes the app. we load the page again instead, and it tells the user the device isn't supported
+        // a 32-bit renderer can run out of memory loading the local database. unhandled, its death closes the app. we load the page again instead, and it tells the user the app closed unexpectedly
         getBridge().addWebViewListener(new WebViewListener() {
             @Override
             public boolean onRenderProcessGone(WebView webView, RenderProcessGoneDetail detail) {

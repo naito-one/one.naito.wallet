@@ -3855,17 +3855,18 @@ export default {
     },
     unsupportedDeviceModal: {
       /**
-       * Title of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       * Title of the modal shown at the next start after the app closed while loading, because the user closed it or the phone ran out of memory
        */
-      title: 'الجهاز غير مدعوم',
+      title: 'أُغلق التطبيق بشكل غير متوقع',
       /**
-       * Text of the modal shown when the app closed while loading its local database on a phone whose browser engine is 32-bit
+       * Text of the modal shown at the next start after the app closed while loading, because the user closed it or the phone ran out of memory
        */
-      description: 'أُغلق التطبيق أثناء التحميل. ذاكرة هذا الجهاز غير كافية.',
+      description: 'ربما أغلقته بسرعة كبيرة، أو أن ذاكرة جهازك غير كافية.',
       /**
-       * Recommendation shown in the modal. Firefox Mobile is the Android browser, which runs the web app on such phones
+       * Recommendation shown in the modal, below the text suggesting why the app closed. Firefox Mobile is the Android browser, which runs the web app on such phones
        */
-      firefox: 'ننصح باستخدام تطبيق الويب في Firefox للجوال بدلًا من ذلك.',
+      firefox:
+        'إذا استمرت المشكلة، ننصح باستخدام تطبيق الويب في Firefox للجوال.',
       /**
        * Button of the modal, in the Android app only, opening the web app in the phone's browser
        */
