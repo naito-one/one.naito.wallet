@@ -6,6 +6,15 @@ Add entries under `## [Unreleased]` as you work, grouped under `### Added`, `###
 
 ## [Unreleased]
 
+### Added
+
+- The SDK reads the payments of a bank file in CAMT.053, MT940, OFX or QIF, through `@naito.one/wallet-sdk/statement`. It needs no API key, and also runs in a browser
+
+### Changed
+
+- The app from Google Play shows the yearly subscription before the one for 3 months
+- Adding time in the web app starts on a year, for a single payment and for a recurring one
+
 ## [1.4.1] - 2026-12-29
 
 ### Changed

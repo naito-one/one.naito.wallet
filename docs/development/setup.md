@@ -48,7 +48,9 @@ pnpm test
 
 The SDK, published to npm as `@naito.one/wallet-sdk`, has almost no code of its own: tsdown compiles the frontend's schema, migrations, sync engine and write functions into it, imported through the `~` alias. `sdk/src/database.ts` replaces the app's database module, which needs a browser, so the SDK must pass its own database to every function it calls. Its dependencies are the frontend's, pinned to the exact versions the frontend's lockfile installs, which a test checks. `npm run encore:client:gen` in `backend/` also writes `sdk/src/client.ts`, with only the endpoints tagged `sdk`, the ones an API key may call. CI stages the SDK on npm with every release, under the release's version, and it goes live once a maintainer approves it in the package's Staged Packages tab on npmjs.com.
 
-The SDK exports the client schema and the functions listed in `sdk/src/index.ts` unwrapped, so a change to either can break the programs using it. Such a change gets a changelog entry under `### Breaking changes in the SDK`, which its users are told to read before upgrading.
+`sdk/src/statement.ts` is a second entry, `@naito.one/wallet-sdk/statement`, with the bank statement readers of the import. A browser page loads it without the SDK's dependencies, so the files it compiles in must import no package.
+
+The SDK exports the client schema and the functions listed in `sdk/src/index.ts` and `sdk/src/statement.ts` unwrapped, so a change to either can break the programs using it. Such a change gets a changelog entry under `### Breaking changes in the SDK`, which its users are told to read before upgrading.
 
 ## Local secrets and settings
 

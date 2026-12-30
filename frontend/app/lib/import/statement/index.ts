@@ -165,11 +165,13 @@ function cells(line: StatementLine): Sheet['rows'][number] {
 }
 
 /**
- * Read the bank statements among `files` as one sheet, to read with `STATEMENT_SETTINGS`. Lines of a zero amount, such as a card check, are left out
+ * Read the payments of the bank statements among `files`. Lines of a zero amount, such as a card check, are left out
  *
  * @returns null if no file is a statement
  */
-export function readStatement(files: Uint8Array[]): Sheet | null {
+export function readStatementLines(
+  files: Uint8Array[],
+): StatementLine[] | null {
   const lines: StatementLine[] = []
   let found = false
   for (const bytes of files) {
@@ -186,13 +188,23 @@ export function readStatement(files: Uint8Array[]): Sheet | null {
   if (!found) {
     return null
   }
+  return lines.filter(
+    (line) => line.amount === null || !isZeroMoney(line.amount),
+  )
+}
+
+/**
+ * Read the bank statements among `files` as one sheet, to read with `STATEMENT_SETTINGS`
+ *
+ * @returns null if no file is a statement
+ */
+export function readStatement(files: Uint8Array[]): Sheet | null {
+  const lines = readStatementLines(files)
+  if (!lines) {
+    return null
+  }
   return {
     name: 'Statement',
-    rows: [
-      [...STATEMENT_SETTINGS.roles],
-      ...lines
-        .filter((line) => line.amount === null || !isZeroMoney(line.amount))
-        .map(cells),
-    ],
+    rows: [[...STATEMENT_SETTINGS.roles], ...lines.map(cells)],
   }
 }

@@ -176,6 +176,22 @@ A key can't create, share or delete a wallet, and can't read the account's own d
 
 Deleting the key in the app stops it at once and changes the key of every wallet it reached that you own, so a copy of the key someone kept opens nothing new.
 
+## Reading a bank file
+
+`@naito.one/wallet-sdk/statement` reads the payments of a bank file in CAMT.053, MT940, OFX or QIF, with the readers of the app's import. It needs no API key and loads none of the SDK's dependencies, so it also runs in a browser.
+
+```ts
+import { readFile } from 'node:fs/promises'
+import { moneyText, readStatementLines } from '@naito.one/wallet-sdk/statement'
+
+const lines = readStatementLines([await readFile('statement.xml')])
+for (const line of lines ?? []) {
+  console.log(line.date, line.amount && moneyText(line.amount), line.payee)
+}
+```
+
+`readStatementLines` takes the bytes of one or several files, and returns null when none of them is a bank file. An amount is a `numeric` string, negative for money going out. `moneyText` writes it without its trailing zeros.
+
 ## Versions and breaking changes
 
 The SDK is the app's own client code, and it ships with the app under the same version number. The database schema and the write functions are the app's, unwrapped, so a release that changes them changes the SDK, often in a minor version. Every release that breaks the SDK lists what changed under **Breaking changes in the SDK** in its [release notes](https://github.com/naito-one/one.naito.wallet/releases). Pin an exact version, and read the notes before upgrading.

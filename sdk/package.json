@@ -23,6 +23,10 @@
     ".": {
       "types": "./dist/index.d.mts",
       "import": "./dist/index.mjs"
+    },
+    "./statement": {
+      "types": "./dist/statement.d.mts",
+      "import": "./dist/statement.mjs"
     }
   },
   "files": [

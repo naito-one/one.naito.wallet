@@ -29,7 +29,7 @@ const RECURRENCE_KEYS = {
 } as const
 
 /**
- * The plans of the subscription as the store sells them, shortest period first. Empty until the store answers, or if it doesn't sell any
+ * The plans of the subscription as the store sells them, longest period first. Empty until the store answers, or if it doesn't sell any
  */
 const plans = shallowRef<StorePlan[]>([])
 /**
@@ -41,7 +41,7 @@ const loading = ref(true)
 onMounted(async () => {
   try {
     plans.value = await storePlans()
-    plan.value = plans.value.at(-1) ?? null
+    plan.value = plans.value[0] ?? null
   } catch (err) {
     failed(t('components.subscriptionStoreOffer.productFailed'), err)
   } finally {

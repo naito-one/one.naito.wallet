@@ -167,14 +167,14 @@ function periodLength(plan: Product): number {
 }
 
 /**
- * Get the plans of the subscription as the store sells them to this user, with their price in their currency, shortest period first. Google Play sells one per base plan, the App Store only one
+ * Get the plans of the subscription as the store sells them to this user, with their price in their currency, longest period first. Google Play sells one per base plan, the App Store only one
  */
 export async function storePlans(): Promise<StorePlan[]> {
   if (await usesSamplePlans()) {
     return buildStore === 'google'
       ? [
-          samplePlan('quarterly', 9, 'month', 3),
           samplePlan('yearly', 36, 'year', 1),
+          samplePlan('quarterly', 9, 'month', 3),
         ]
       : [samplePlan(STORE_PRODUCT, 37, 'year', 1)]
   }
@@ -195,7 +195,11 @@ export async function storePlans(): Promise<StorePlan[]> {
       )
       return { base, offer: trial ?? base }
     })
-    .sort((a, b) => periodLength(a.base) - periodLength(b.base))
+    .sort(
+      (a, b) =>
+        periodLength(b.base) - periodLength(a.base) ||
+        a.base.identifier.localeCompare(b.base.identifier),
+    )
 }
 
 /**

@@ -52,11 +52,11 @@ To run one test and see its `console.log` output, use `pnpm exec vitest run <fil
 
 Run from `sdk/`.
 
-| Command          | What it does                                                                                                    |
-| ---------------- | --------------------------------------------------------------------------------------------------------------- |
-| `pnpm test`      | Vitest, against an in-memory PGlite and the frontend's `FakeServer`. About 15 s                                 |
-| `pnpm typecheck` | `tsc` over the SDK and every frontend file it compiles in                                                       |
-| `pnpm build`     | tsdown, into `dist/`. Check that `dist/index.mjs` imports nothing outside `dependencies` after adding an export |
+| Command          | What it does                                                                                                                                                                             |
+| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm test`      | Vitest, against an in-memory PGlite and the frontend's `FakeServer`. About 15 s                                                                                                          |
+| `pnpm typecheck` | `tsc` over the SDK and every frontend file it compiles in                                                                                                                                |
+| `pnpm build`     | tsdown, into `dist/`. After adding an export, check that `dist/index.mjs` imports nothing outside `dependencies`, and that `dist/statement.mjs` and the chunk it loads import no package |
 
 A change to a frontend file the SDK compiles in, such as the schema or a write function, needs `pnpm typecheck` and `pnpm test` here too.
 

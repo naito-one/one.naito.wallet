@@ -184,13 +184,20 @@ const formSchema = computed(() =>
 
 type Schema = z.output<typeof formSchema.value>
 
-const state = reactive<Schema>({
-  type: 'single',
-  amount: PAYREXX_MINIMUM / 100,
-  interval: 3,
-  method: 'iban',
-  accept: false,
-})
+// months a new payment starts on, single or recurring
+const DEFAULT_MONTHS = 12
+
+function initialState(): Schema {
+  return {
+    type: 'single',
+    amount: (DEFAULT_MONTHS * MONTHLY_PRICE) / 100,
+    interval: DEFAULT_MONTHS,
+    method: 'iban',
+    accept: false,
+  }
+}
+
+const state = reactive<Schema>(initialState())
 useRevalidatedForm(state)
 
 const amountCentimes = computed(() => Math.round((state.amount ?? 0) * 100))
@@ -233,11 +240,7 @@ const billedAmount = computed(() =>
 )
 
 function reset() {
-  state.type = 'single'
-  state.amount = PAYREXX_MINIMUM / 100
-  state.interval = 3
-  state.method = 'iban'
-  state.accept = false
+  Object.assign(state, initialState())
 }
 
 watch(open, reset)
